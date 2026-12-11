@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { settings, projects, today, toast } from './store';
 import { quad, blocked, dueStateOf, eventMissed, waitingOn, spentOf, hasLogged, personal, estModel, addressById, personById, addressesOn, type T } from './model';
 import { openDue } from './due';
-import { SlotChip } from './SlotUi';
+import { SlotChip, SlotBefore } from './SlotUi';
 import { OPTS } from '../domain/estimates';
 import { startTask } from './actions';
 import { t, lang, fmtDate, fmtMin, frTypo, type Key } from '../i18n';
@@ -111,6 +111,7 @@ export function Meta({ tk, withQuad }: { tk: T; withQuad?: boolean }) {
     tk.at && <span key="at" class="due">{tk.at}{tk.dur ? '–' + shiftTime(tk.at, tk.dur) : ''}</span>,
     tk.at && eventMissed(tk) && <span key="ms" class="tag missed" data-testid="missed-tag">{t('missedTag')}</span>,
     tk.slot && <SlotChip key="sl" tk={tk} />,
+    tk.due && <SlotBefore key="sb" tk={tk} />,
     tk.due ? (tk.status === 'open' ? <DueChip key="due" tk={tk} /> : <Due key="due" k={tk.due} at={tk.dueAt} />) : tk.urgent && tk.status === 'open' && <span key="u" class="tag urg">{t('urgent')}</span>,
     tk.repeat && <span key="r" class="tag" title={t('repeats')}>↻</span>,
     blocked(tk) && w && <span key="w" class="tag">{t('waitsFor', { what: w.title.length > 40 ? w.title.slice(0, 38) + '…' : w.title })}</span>,

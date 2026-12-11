@@ -2,7 +2,7 @@
 import { computed } from '@preact/signals';
 import { tasks, sessions, projects, days, settings, today, pagePlace, viewAll, here, hereZone, decisions, places, stays, clockNow, addresses, people, type WithId } from './store';
 import type { Task, Day, Session, Address, Person, Slot } from '../data/schema';
-import { dueState, slotState, slotsFor, eventMissed as eventMissedAt, type DueState, type SlotState } from '../domain/slots';
+import { dueState, slotState, slotsFor, eventMissed as eventMissedAt, deadlineGap, needsReslot, passedAppointments, type DueState, type SlotState, type Clock } from '../domain/slots';
 import { fit, predict, type Point, type Prediction } from '../domain/estimates';
 import type { Quadrant } from '../domain/tasks';
 import * as L from '../domain/lists';
@@ -95,7 +95,7 @@ export const byPriority = (a: T, b: T): number => L.byPriority(withChainDue(a), 
 
 export function candidates(k = today.value, place?: string): T[] {
   const plan = new Set(rawPlan(k));
-  return [...tasks.value.values()].filter(t => isOpen(t) && !isObligation(t) && inPlace(t, place) && !blocked(t) && !plan.has(t.id)).sort(byPriority);
+  return [...tasks.value.values()].filter(t => isOpen(t) && !isObligation(t) && inPlace(t, place) && !blocked(t) && !plan.has(t.id) && !reslotDue(t)).sort(byPriority);
 }
 /** Events to ask about today (their nudge day has come), and every open event with what it holds back (src/domain/events.ts). */
 export const nudges = computed(() => nudgesDue(tasks.value.values(), today.value));
@@ -125,30 +125,27 @@ export const yesterdayOpen = (k = today.value) => L.yesterdayOpen({ days: days.v
 
 /**
  * Yesterday's open steps to decide one at a time (Today / Another day / Drop it / Make it a decision): those still open and on no
- * later list, but not the fixed-time items whose time has passed, which are asked on their own (Move / Remove, `missedOn`).
+ * later list. Never an appointment (`at`: a passed one is asked on its own day, Happened / Missed, `appointmentsToAsk`) and never a
+ * card whose slot passed (it asks to be re-slotted, `reslotIds`): one question per card (DECISIONS 2026-12-11).
  */
-export const carriedOn = (k = today.value): string[] => {
-  const missed = new Set(missedOn(addDays(k, -1)));
-  return yesterdayOpen(k).filter(id => !missed.has(id) && isOpen(T(id)));
-};
+export const carriedOn = (k = today.value): string[] =>
+  yesterdayOpen(k).filter(id => { const x = T(id); return isOpen(x) && !x.at && !reslotDue(x); });
 
+/** The clock the three rules read (src/domain/slots.ts): today, the reading where the person is, the day-start rule. */
+export const clockNow3 = (): Clock => ({ today: today.value, now: clockHHMM(), dayStart: settings.value.dayStart });
+/** Rule 1: does this card need a slot before its deadline (`none`), or is its slot after it (`late`)? Not for a card that waits in a chain. */
+export const deadlineGapOf = (tk: T): 'none' | 'late' | null => (blocked(tk) || isWaiting(tk.id) ? null : deadlineGap(tk, clockNow3(), settings.value.urgencyDays));
+/** Rule 3: an open card whose slot passed: not a free card until it is re-slotted, unslotted, played or dropped. */
+export const reslotDue = (tk: T | undefined): boolean => !!tk && needsReslot(tk, clockNow3());
+/** Every card waiting to be re-slotted, the earliest slot first. */
+export const reslotIds = (): string[] => [...tasks.value.values()].filter(reslotDue)
+  .sort((a, b) => String(a.slot!.day + a.slot!.at).localeCompare(String(b.slot!.day + b.slot!.at))).map(x => x.id);
 /**
- * The fixed-time items of a day whose time has passed and that are not done (`missed` of src/domain/dayOrder.ts), whatever the area
- * chip says: a call that was not made is not an area's business. Standing items not placed on the day are never missed; for a past
- * day it is everything of its that was not done, for a future day nothing.
+ * Rule 2: the passed appointments still to answer (Happened / Missed), oldest first, each with its own day (its due date, else its
+ * list's): today's and the last fourteen days'. They are never carried; until answered they stay on their day.
  */
-export function missedOn(k: string = today.value): string[] {
-  const s = settings.value, zone = dayZone(k);
-  const data = { tasks: tasks.value, days: days.value, decisions: decisions.value, places: places.value, stays: stays.value };
-  const fixed: FixedItem[] = fixedOnDay(data, s, k).filter(e => e.taskId && T(e.taskId))
-    .map(e => ({ id: e.taskId!, at: e.at, dur: e.dur, lead: e.lead, standing: !!e.template }));
-  if (!fixed.length) return [];
-  const floor = atOnDay(k, s.dayStart, s.dayStart, zone), rid = fixed.find(f => T(f.id)?.started);
-  return dayOrder({
-    now: clockNow.value, floor, end: floor + 48 * 3_600_000, cards: [], est: () => null, fixed,
-    running: rid ? { id: rid.id, started: startedWithLogged(T(rid.id)!) } : null,
-  }).missed.filter(id => T(id)?.status === 'open');
-}
+export const appointmentsToAsk = (): { id: string; day: string }[] =>
+  passedAppointments(tasks.value.values(), x => x.due ?? L.ownerDay({ days: days.value, tasks: tasks.value }, x.id), clockNow3());
 
 /**
  * The one order of a day (src/domain/dayOrder.ts), for Home's Start here, Today's card and list and the next-step bar: the day's open
@@ -164,7 +161,7 @@ export function dayOrderOf(k: string = today.value, day = dayDoc(k)): DayOrder {
   const timed = new Set(events.map(e => e.taskId!));
   const fixed: FixedItem[] = events.filter(e => showsInArea('today', T(e.taskId!)!))
     .map(e => ({ id: e.taskId!, at: e.at, dur: e.dur, lead: e.lead, standing: !!e.template }));
-  const cards = L.dayCards(data, k, chains.value).filter(id => !timed.has(id) && !isWaiting(id) && isOpen(T(id)) && showsInArea('today', T(id)!));
+  const cards = L.dayCards(data, k, chains.value).filter(id => !timed.has(id) && !isWaiting(id) && isOpen(T(id)) && !reslotDue(T(id)) && showsInArea('today', T(id)!));
   const rid = [...fixed.map(f => f.id), ...cards].find(id => T(id)?.started);
   // The morning's shape: nothing is placed before the start it chose, and the day ends when it said (else at the setting's `dayEnd`).
   const shape = day?.shape, floor = atOnDay(k, s.dayStart, s.dayStart, zone);
@@ -198,7 +195,7 @@ export function proposalFor(k: string = today.value): { proposal: Proposal; know
   const onList = new Set(rawPlan(k));
   const steps: PropStep[] = [...tasks.value.values()]
     // Not a standing item, a fixed-time one (those are the first section's) or a step the person put on a later day.
-    .filter(x => isOpen(x) && !isObligation(x) && !x.at && !timed.has(x.id) && !((L.ownerDay(data, x.id) ?? k) > k))
+    .filter(x => isOpen(x) && !isObligation(x) && !x.at && !timed.has(x.id) && !reslotDue(x) && !((L.ownerDay(data, x.id) ?? k) > k))
     .map(x => ({
       id: x.id, suit: x.suit, project: x.project, quad: quad(x), due: x.due, blocked: blocked(x), order: x.order || 0, onList: onList.has(x.id),
       atPlace: inPlace(x, place), specific: whereOf(x) !== 'any' && inPlace(x, place),

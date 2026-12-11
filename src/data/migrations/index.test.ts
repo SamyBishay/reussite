@@ -230,6 +230,13 @@ describe('migrations 2 → 3, 3 → 4, 4 → 5, 5 → 6, 6 → 7, 7 → 8 and 8 
     expect(part!.d).toEqual({ id: 't', _v: SCHEMA_VERSION, _hlc: { at: 'h1' }, at: '20:00' });
   });
 
+  it('9 → 10 changes nothing: a step reads as not missed', () => {
+    const data = { tasks: [{ id: 'a', _v: 9, _hlc: { at: 'h' }, title: 'Dentist', at: '10:00', status: 'dropped' }], memory: [], exchanges: [] };
+    const out = migrateData(structuredClone(data), 9, 10);
+    expect(out).toEqual(data);
+    expect(out.tasks![0]).not.toHaveProperty('missed');
+  });
+
   it('changes no data: migrations 2 → 3, 3 → 4 and 5 → 6 are the identity', () => {
     const data = { tasks: [{ id: 'a', _v: 2, _hlc: { title: 'h' }, title: 'x', odd: 1 }], memory: [], exchanges: [] };
     expect(migrateData(structuredClone(data), 2, 3)).toEqual(data);

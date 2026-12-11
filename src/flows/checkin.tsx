@@ -1,15 +1,16 @@
 // The morning ritual (brief §5, plan 2 Nov, METHOD "Morning check-in"), one question per screen: yesterday in a line and what is
 // still open from it, today's shape (from when, until when), the four pillars, then the plan laid out in time against the room
 // the day has (src/domain/dayOrder.ts), and the first step alone. Rule-based; with an AI on, "Plan my day" improves the plan.
+import { SlotBefore } from '../app/SlotUi';
 import { More } from '../app/More';
 import { useState } from 'preact/hooks';
 import { today, settings, tasks, here, days, places, stays, decisions, createDoc } from '../app/store';
 import { areaOfStep } from '../app/areas';
 import { areaName, placeName } from '../app/sheets';
 import { areasOnPage, HALF_DAY_AT, type Half, type HalfDay } from '../domain/areas';
-import { T, rawPlan, dayDoc, candidates, isOpen, quad, blocked, inPlace, personal, planEst, lastDoneOf, cardsOn, minutesOn, timeOnDay, dayZone, dayOrderOf, carriedOn, missedOn, type T as Tk } from '../app/model';
+import { T, rawPlan, dayDoc, candidates, isOpen, quad, blocked, inPlace, personal, planEst, lastDoneOf, cardsOn, minutesOn, timeOnDay, dayZone, dayOrderOf, carriedOn, appointmentsToAsk, reslotIds, type T as Tk } from '../app/model';
 import { dayPatch, cloneTemplate, addSession, newTaskDoc, startTask, planDaySlots } from '../app/actions';
-import { CarriedFlow, MissedFlow } from '../app/CarryUi';
+import { CarriedFlow, MissedFlow, ReslotFlow } from '../app/CarryUi';
 import { openSheet, closeSheet } from '../app/sheet';
 import { Title, Meta, Est, Suit, quadName, suitName, timerLabel } from '../app/ui';
 import { flows } from '../app/sheets';
@@ -104,7 +105,7 @@ export async function dealHand(k: string, items: readonly PlanItem[], o: { befor
   return first;
 }
 
-type Screen = 'yesterday' | 'missed' | 'shape' | 'pillars' | 'plan' | 'first';
+type Screen = 'yesterday' | 'missed' | 'reslot' | 'shape' | 'pillars' | 'plan' | 'first';
 interface FixedIn { title: string; at: string; dur: number }
 
 const STEPS = 4;
@@ -129,10 +130,13 @@ function Checkin() {
   const [started] = useState(() => Date.now());
   // Yesterday's open steps and timed items that passed, decided one at a time; fixed when the ritual opens, so the lists don't shift under the cards.
   const [carriedIds] = useState(() => carriedOn(k));
-  const [missedIds] = useState(() => missedOn(y));
-  const [first] = useState<Screen>(carriedIds.length ? 'yesterday' : missedIds.length ? 'missed' : 'shape');
+  // Passed appointments of any recent day (asked on their own day, never carried) and cards whose slot passed (to re-slot).
+  const [missedIds] = useState(() => appointmentsToAsk());
+  const [reslotting] = useState(() => reslotIds());
+  const [first] = useState<Screen>(carriedIds.length ? 'yesterday' : missedIds.length ? 'missed' : reslotting.length ? 'reslot' : 'shape');
   const [screen, setScreen] = useState<Screen>(first);
-  const afterCarried = () => setScreen(missedIds.length ? 'missed' : 'shape');
+  const afterMissed = () => setScreen(reslotting.length ? 'reslot' : 'shape');
+  const afterCarried = () => (missedIds.length ? setScreen('missed') : afterMissed());
   const [start, setStart] = useState(dayDoc(k)?.shape?.start ?? startNow());
   const [preset, setPreset] = useState<Preset>('normal');
   // Until when: this morning's end of the day, which stands in for the `dayEnd` setting.
@@ -173,7 +177,16 @@ function Checkin() {
       <p class="eyebrow">{t('ciStep', { n: 1, of: STEPS })}</p>
       <h3>{t('ciMissedTitle')}</h3>
       {first === 'missed' && <YesterdayLine y={y} />}
-      <MissedFlow ids={missedIds} on={y} onDone={() => setScreen('shape')} />
+      <MissedFlow items={missedIds} onDone={afterMissed} />
+    </div>
+  );
+
+  if (screen === 'reslot') return (
+    <div class="flow" data-testid="ci-reslot">
+      <p class="eyebrow">{t('ciStep', { n: 1, of: STEPS })}</p>
+      <h3>{t('ciReslotTitle')}</h3>
+      {first === 'reslot' && <YesterdayLine y={y} />}
+      <ReslotFlow ids={reslotting} onDone={() => setScreen('shape')} />
     </div>
   );
 
@@ -354,7 +367,7 @@ function Checkin() {
                     <ul class="picklist">{rows.map(it => {
                       const x = T(it.id)!, pe = personal(x);
                       return (
-                        <li data-testid="pillar-step"><div><p><Title s={x.title} /></p><p class="meta">{pe ? '~' + fmtMin(pe.value) : x.est ? fmtMin(x.est) : '—'}{it.at ? ' · ' + it.at : ''}</p></div>
+                        <li data-testid="pillar-step"><div><p><Title s={x.title} /></p><p class="meta">{pe ? '~' + fmtMin(pe.value) : x.est ? fmtMin(x.est) : '—'}{it.at ? ' · ' + it.at : ''}</p><SlotBefore tk={x} still /></div>
                           <div class="go">
                             <button class="btn small ghost" type="button" onClick={() => setSwapping(it.id)}>{t('swap')}</button>
                             <button class="btn small" type="button" onClick={() => cutOut(it.id)} data-testid="pillar-skip">{t('skip')}</button>
@@ -444,7 +457,7 @@ function Checkin() {
                 <>
                 <li class={'role-' + it.role}>
                   <span class="tag">{forced.includes(it.id) ? quadName(quad(x)) : t(ROLE_KEY[it.role])} · {it.at ?? clock(o.start)}</span>
-                  <span><Title s={x.title} />{it.half && areaOfStep(x) && <> <span class="tag area" data-testid="plan-half">{t('planHalf', { half: t(it.half === 'am' ? 'halfAm' : 'halfPm'), area: areaName(areaOfStep(x)!) })}</span></>}{it.breakDown && <> <button type="button" class="tag warn linkish" onClick={() => flows.breakDown(x.id)}>{t('breakDownFirst')}</button></>}</span>
+                  <span><Title s={x.title} />{it.half && areaOfStep(x) && <> <span class="tag area" data-testid="plan-half">{t('planHalf', { half: t(it.half === 'am' ? 'halfAm' : 'halfPm'), area: areaName(areaOfStep(x)!) })}</span></>}{it.breakDown && <> <button type="button" class="tag warn linkish" onClick={() => flows.breakDown(x.id)}>{t('breakDownFirst')}</button></>} <SlotBefore tk={x} still /></span>
                   <span class="due">{pe ? '~' + fmtMin(pe.value) : x.est ? fmtMin(x.est) : '—'}</span>
                   {cutting && <button class="btn small" type="button" onClick={() => cutOut(it.id)}>{t('cut')}</button>}
                   {!cutting && <button class="btn small ghost" type="button" onClick={() => setSwapping(it.id)}>{t('swap')}</button>}

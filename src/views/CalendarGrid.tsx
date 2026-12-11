@@ -13,7 +13,7 @@ import { effect } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { addresses, clockNow, days, hereZone, places, projects, settings, stays, tasks, today } from '../app/store';
 import { moveFixed, setSlot } from '../app/actions';
-import { T } from '../app/model';
+import { T, clockNow3, reslotDue } from '../app/model';
 import { readSlot } from '../domain/slots';
 import { openTask } from '../app/sheets';
 import { dayView } from './Today';
@@ -45,7 +45,7 @@ export function windowAround(date: string): [string, string] {
 const plain = (k: string) => Temporal.PlainDate.from(k);
 
 function labelOf(e: CalViewEvent): string {
-  return e.kind === 'half' ? t('halfIn', { half: t(e.half === 'am' ? 'halfAm' : 'halfPm'), area: e.title }) : e.kind === 'slot' ? t('slotWord') + ' · ' + e.title : e.title;
+  return e.kind === 'half' ? t('halfIn', { half: t(e.half === 'am' ? 'halfAm' : 'halfPm'), area: e.title }) : e.kind === 'slot' ? (e.slotState === 'reslot' ? t('slotReslotWord') : e.slotState === 'late' ? t('slotLateWord') : t('slotWord')) + ' · ' + e.title : e.title;
 }
 
 /** A library event from ours. A fixed-time item is on the grid at its clock reading; a stay and a half day are all-day. */
@@ -53,7 +53,7 @@ function toLibrary(e: CalViewEvent, zone: string, phone: boolean): CalendarEvent
   const base = {
     id: e.id, title: labelOf(e), ...(e.where ? { location: e.where } : {}),
     calendarId: e.kind === 'stay' ? 'stay' : e.suit && (e.kind === 'fixed' || e.kind === 'slot') ? e.suit : 'neutral',
-    _options: { disableDND: phone || !e.movable, disableResize: true, additionalClasses: ['k-' + e.kind, ...(e.done ? ['is-done'] : []), ...(e.running ? ['is-running'] : []), ...(e.time ? ['is-timed'] : [])] },
+    _options: { disableDND: phone || !e.movable, disableResize: true, additionalClasses: ['k-' + e.kind, ...(e.done ? ['is-done'] : []), ...(e.slotState ? ['is-' + e.slotState] : []), ...(e.running ? ['is-running'] : []), ...(e.time ? ['is-timed'] : [])] },
   };
   if (e.time && e.endTime) {
     const at = (time: string) => Temporal.PlainDateTime.from(`${e.date}T${time}:00`).toZonedDateTime(zone);
@@ -126,7 +126,7 @@ export function CalendarGrid({ mode, date }: GridProps) {
           // A slot moves as a slot (its length kept, the move logged); an event moves as an event.
           if (e.kind === 'slot') {
             const cur = readSlot(T(e.taskId)?.slot);
-            void (cur ? setSlot(e.taskId, { day: slot.day, at: slot.at, dur: cur.dur }, 'moved') : Promise.resolve()).finally(sync);
+            void (cur ? setSlot(e.taskId, { day: slot.day, at: slot.at, dur: cur.dur }, reslotDue(T(e.taskId)) ? 'reslotted' : 'moved') : Promise.resolve()).finally(sync);
           } else void moveFixed(e.taskId, slot.day, slot.at).finally(sync);
         },
       },
@@ -137,7 +137,7 @@ export function CalendarGrid({ mode, date }: GridProps) {
       const [from, to] = windowAround(latest.current.date);
       const evs = calViewEvents(
         { tasks: tasks.value, days: days.value, projects: projects.value, places: places.value, stays: stays.value, addresses: addresses.value },
-        { dayStart: settings.value.dayStart, area: areaFilter() },
+        { dayStart: settings.value.dayStart, area: areaFilter(), clock: clockNow3() },
         from, to,
       );
       // Today's planned steps are not drawn here: projectedEvents (src/domain/calView.ts) is kept but shelved (DECISIONS.md, 2026-11-01).

@@ -106,7 +106,7 @@ async function maybeCompleteProject(pid: string, cause: string): Promise<string 
 
 export async function reopen(id: string) {
   const tk = T(id);
-  await patchTask(id, { status: 'open', doneAt: null, doneDay: null }, 'reopen');
+  await patchTask(id, { status: 'open', doneAt: null, doneDay: null, ...(tk?.missed ? { missed: false } : {}) }, 'reopen');
   const p = tk && projects.value.get(tk.project);
   if (p?.status === 'done') await update<Project>('projects', p.id, { status: 'active', doneAt: null }, 'reopen');
 }
@@ -264,6 +264,24 @@ export async function moveFixed(id: string, k: string, at: string) {
   if (!tk) return;
   if (tk.due) await patchTask(id, { at, due: k, dueRule: null }, 'moveFixed');
   else { await planOn(id, k, 'moveFixed'); await patchTask(id, { at }, 'moveFixed'); }
+}
+/**
+ * A passed appointment answered Missed (DECISIONS 2026-12-11): it is closed as missed (`dropped` with `missed: true`, kept for the
+ * history) and, with New time, a new appointment is made on the day and at the time picked, with the same title, suit, project,
+ * length, lead, place, address and person. A repeating one goes on with its next occurrence; the new card is a one-off.
+ */
+export async function missAppointment(id: string, to?: { day: string; at: string }): Promise<{ freed: string[]; newId: string | null }> {
+  const tk = T(id);
+  if (!tk) return { freed: [], newId: null };
+  const freed = await dropTask(id, 'missAppointment');
+  await patchTask(id, { missed: true }, 'missAppointment');
+  if (tk.repeat) await createNext(tk, today.value, 'missAppointment');
+  if (!to) return { freed, newId: null };
+  const newId = await createTask(newTaskDoc(tk.title, tk.suit, tk.project, {
+    at: to.at, dur: tk.dur ?? null, lead: tk.lead ?? null, due: to.day, where: tk.where, addressId: tk.addressId ?? null, personId: tk.personId ?? null,
+    note: tk.note, label: tk.label, urgent: tk.urgent, important: tk.important, est: tk.est, estBy: tk.estBy, prev: id,
+  }), 'missAppointment');
+  return { freed, newId };
 }
 /**
  * Plan my day writes slots, never a time (`at`): once a day's plan is accepted, each open planned step gets the slot the day's order

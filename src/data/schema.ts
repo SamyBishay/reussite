@@ -4,7 +4,7 @@ import type { Repeat } from '../domain/repeat';
 import type { Option } from '../domain/decision';
 export type { Repeat, Option };
 
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 export type SuitId = 'S' | 'D' | 'C' | 'H';
 export type By = 'me' | 'ai';
@@ -106,6 +106,9 @@ export interface Task {
   slot?: Slot | null;
   /** Where the slot has been: the last 20 writes of `slot`, newest last. */
   slotLog?: SlotLogEntry[] | null;
+  // v2, schema 10
+  /** An appointment whose time passed without it: set with `status: 'dropped'` when the person answers Missed (New time makes a new card). */
+  missed?: boolean;
   [extra: string]: unknown;
 }
 

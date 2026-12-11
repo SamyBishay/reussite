@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { importSample, expandSheet, expandSettings, morningDate, appDay, PHONES, LANGS } from './helpers';
+import { importSample, expandSheet, expandSettings, morningDate, appDay, PHONES, LANGS, stubNow } from './helpers';
 
 const sheet = (page: import('@playwright/test').Page) => page.getByTestId('sheet');
 
@@ -152,6 +152,9 @@ test('the calendar shows a fixed-time item and no planned card, due step or mark
 
 test('dragging a step with a time on the hour grid changes its time', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1100 });
+  // At 08:00 the 10:00 appointment is still ahead: a passed one is not dragged, it is asked about (DECISIONS 2026-12-11).
+  const at8 = new Date(); at8.setHours(8, 0, 0, 0);
+  await stubNow(page, at8);
   await importSample(page);
   await page.goto('/#task/t3');
   await sheet(page).locator('input[name=at]').fill('10:00');

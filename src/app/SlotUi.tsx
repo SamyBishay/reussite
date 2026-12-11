@@ -4,10 +4,11 @@ import { useState } from 'preact/hooks';
 import { today, toast, hereZone, clockNow } from './store';
 import { openSheet, closeSheet } from './sheet';
 import { setSlot } from './actions';
-import { T, dayOrderOf, slotStateOf, isOpen } from './model';
+import { T, dayOrderOf, slotStateOf, isOpen, deadlineGapOf } from './model';
 import { t, fmtDate } from '../i18n';
 import { wallOf } from '../domain/zone';
-import { readSlot, slotEnd, MIN_SLOT } from '../domain/slots';
+import { readSlot, slotEnd, slotAfter, MIN_SLOT } from '../domain/slots';
+import { addDays } from '../domain/dates';
 import type { Slot, SlotLogEntry, Task } from '../data/schema';
 
 const dayText = (k: string) => (k === today.value ? '' : fmtDate(k));
@@ -31,7 +32,33 @@ const nextMark = (): string => {
 export function proposeSlot(tk: Task & { id: string }): Slot {
   const x = dayOrderOf(today.value).order.find(o => o.kind === 'step' && o.id === tk.id);
   const at = x ? wallOf(x.start, hereZone.value) : nextMark();
-  return { day: today.value, at, dur: readSlot(tk.slot)?.dur ?? tk.est ?? 30 };
+  const s = { day: today.value, at, dur: readSlot(tk.slot)?.dur ?? tk.est ?? 30 };
+  // Before the deadline (rule 1): a slot that would end after a deadline today starts early enough to end by it, if that is still ahead.
+  if (tk.due === today.value && tk.dueAt && slotAfter(s, tk.due, tk.dueAt)) {
+    const m = Number(tk.dueAt.slice(0, 2)) * 60 + Number(tk.dueAt.slice(3, 5)) - s.dur, n = nextMark();
+    const early = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    if (m >= 0 && early >= n) return { ...s, at: early };
+  }
+  return s;
+}
+
+/** A deadline in words, for "Slot it before …": today 17:00, tomorrow, Fri 12 Dec. */
+export function deadlineWhen(due: string, dueAt?: string | null): string {
+  const d = due === today.value ? t('whenToday') : due === addDays(today.value, 1) ? t('whenTomorrow') : fmtDate(due, { weekday: 'short', day: 'numeric', month: 'short' });
+  return dueAt ? d + ' ' + dueAt : d;
+}
+
+/** Rule 1 on a card: "Slot it before …" when it has a deadline in the urgency window and no slot, or a slot that ends after it. Opens the slot sheet. */
+export function SlotBefore({ tk, still }: { tk: Task & { id: string }; still?: boolean }) {
+  const gap = deadlineGapOf(tk);
+  if (!gap || !tk.due) return null;
+  // In the deal (a flow on screen), a tag only: the slot is set once the hand is dealt, so the flow is not left for a sheet.
+  if (still) return <span class={'slotchip before' + (gap === 'late' ? ' late' : '')} data-testid="slot-before" data-gap={gap}>{t('slotItBefore', { when: deadlineWhen(tk.due, tk.dueAt) })}</span>;
+  return (
+    <button type="button" class={'slotchip before' + (gap === 'late' ? ' late' : '')} data-testid="slot-before" data-gap={gap} onClick={e => { e.stopPropagation(); openSlot(tk.id); }}>
+      {t('slotItBefore', { when: deadlineWhen(tk.due, tk.dueAt) })}
+    </button>
+  );
 }
 
 /** The chip on a card: its slot, or "slot passed" with Re-slot once the end has gone and the step is still open. */
@@ -52,7 +79,7 @@ export function openSlot(id: string) {
 }
 
 /** The slot's three inputs, in a form: a day, a start and a length, and a button that empties them (a time input cannot always be cleared by hand). Read back by `slotFromForm`. */
-export function SlotFields({ value }: { value: Slot | null }) {
+export function SlotFields({ value, due, dueAt }: { value: Slot | null; due?: string | null; dueAt?: string | null }) {
   // The inputs are uncontrolled and made again (a new key) when emptied: WebKit leaves a date or time input that was set to '' by script
   // with bad input, which stops the form from being sent.
   const [vals, setVals] = useState({ day: value?.day ?? '', at: value?.at ?? '', dur: value ? String(value.dur) : '' }), [gen, setGen] = useState(0);
@@ -64,6 +91,11 @@ export function SlotFields({ value }: { value: Slot | null }) {
         <label class="field"><span>{t('slotStart')}</span><input type="time" name="slotAt" defaultValue={vals.at} onInput={on('at')} data-testid="slot-at" /></label>
         <label class="field"><span>{t('slotLen')}</span><input type="number" name="slotDur" min={MIN_SLOT} max="720" inputMode="numeric" defaultValue={vals.dur} onInput={on('dur')} data-testid="slot-dur" /></label>
       </div>
+      {(() => {
+        // Rule 1: a slot that ends after the card's deadline is allowed, and said.
+        const s = due && due >= today.value ? readSlot({ day: vals.day || today.value, at: vals.at, dur: Number(vals.dur) || 30 }) : null;
+        return s && slotAfter(s, due!, dueAt) ? <p class="hint warn" data-testid="slot-late">{t('slotAfterDeadline', { when: deadlineWhen(due!, dueAt) })}</p> : null;
+      })()}
       {(vals.day || vals.at || vals.dur) && <p class="hint"><button class="btn small ghost" type="button" data-testid="slot-clear" onClick={() => { setVals({ day: '', at: '', dur: '' }); setGen(g => g + 1); }}>{t('slotRemove')}</button></p>}
     </>
   );
@@ -113,7 +145,8 @@ function SlotSheet({ id }: { id: string }) {
       <h3>{passed ? t('slotReslotTitle') : t('slotTitle')}</h3>
       <p class="hint">{tk.title}</p>
       <p class="hint">{passed ? t('slotReslotHint') : t('slotHint')}</p>
-      <SlotFields value={start} />
+      {tk.due && tk.due >= today.value && !tk.at && <p class="hint" data-testid="slot-before-hint">{t('slotBeforeHint', { when: deadlineWhen(tk.due, tk.dueAt) })}</p>}
+      <SlotFields value={start} due={tk.at ? null : tk.due} dueAt={tk.dueAt} />
       <div class="actions">
         <button class="btn primary" type="submit" data-testid="slot-save">{passed ? t('slotReslot') : t('slotSet')}</button>
         {cur && <button class="btn ghost" type="button" data-testid="slot-remove" onClick={() => { closeSheet(); void setSlot(id, null, 'cleared'); }}>{t('slotRemove')}</button>}

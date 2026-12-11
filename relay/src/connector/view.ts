@@ -6,6 +6,8 @@ import { fieldsOf } from '../../../src/data/doc';
 import { normDecision, normExchange, normNote } from '../../../src/data/normalize';
 import { withDefaults, type Settings } from '../../../src/data/settings';
 import { whereNow, zoneOfPlace } from '../../../src/domain/places';
+import { wallOf } from '../../../src/domain/zone';
+import type { Clock } from '../../../src/domain/slots';
 import type { Data } from '../../../src/domain/lists';
 import type { Snapshot } from '../../../src/ai/apply';
 import type { Collection } from '../../../src/data/schema';
@@ -72,6 +74,8 @@ export class View {
   }
   get today() { return this.where.today; }
   get zone(): string { return zoneOfPlace(this.places, this.where.here) ?? 'UTC'; }
+  /** The clock the three rules read (src/domain/slots.ts): today, the reading where the person is, the day-start rule. */
+  get clock(): Clock { return { today: this.today, now: wallOf(this.at.getTime(), this.zone), dayStart: this.settings.dayStart }; }
 
   get data(): Data {
     const v = this;

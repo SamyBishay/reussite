@@ -273,6 +273,7 @@ export const enAi = {
   notifyLeaveNow: 'Leave now · {at}',
   notifyLeaveBy: 'leave at {t}',
   notifyCheckin: 'Morning. Deal the day?',
+  notifyLoose: '{n} passed to ask about first.',
   notifyCheckinFree: 'Morning. A free day so far. Deal it?',
   notifyCheckinOne: 'Morning. Today has a fixed time and room for about {room}. Deal it?',
   notifyCheckinMany: 'Morning. Today has {n} fixed times and room for about {room}. Deal it?',

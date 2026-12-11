@@ -1,5 +1,6 @@
-// Carried and missed, one at a time (plan 2 Nov, S3): yesterday's open steps are each decided on their own card, a timed item whose
-// time passed gets Move / Remove, and nothing moves until the person answers. The clock is fixed to Monday 26 October, 15:00.
+// Carried and missed, one at a time (plan 2 Nov, S3): yesterday's open steps are each decided on their own card, an appointment whose
+// time passed is asked once, Happened or Missed (New time makes a new appointment, or Remove; DECISIONS 2026-12-11), and nothing moves
+// until the person answers. The clock is fixed to Monday 26 October, 15:00.
 import { test, expect, type Page } from '@playwright/test';
 import { carryOne, expandSettings, noSideways, dealTheDay } from './helpers';
 
@@ -98,27 +99,33 @@ test('the ritual asks about each left-open step on its own, and nothing moves be
   await expect(page.locator('.toast')).toContainText('Dropped');
   expect((await doc(page, 'tasks', 'c')).status).toBe('dropped');
 
-  // Yesterday's timed item whose time passed: Move or Remove, asked on its own.
+  // Passed appointments, asked on their own, oldest first: yesterday's Missed with a new time (a new card), then today's Happened.
   await expect(page.getByTestId('ci-missed')).toBeVisible();
-  await expect(sheet(page).getByTestId('missed-card')).toContainText('“Call the dentist” was at 14:00.');
+  await expect(sheet(page).getByTestId('missed-card')).toContainText('“Call the dentist” was on Sun 25 at 14:00.');
+  await sheet(page).getByTestId('missed-missed').click();
   await sheet(page).getByTestId('missed-move').click();
   await sheet(page).locator('[data-testid=missed-move-form] [data-day="' + TOMORROW + '"]').click();
   await sheet(page).getByTestId('missed-at').fill('09:30');
   await sheet(page).getByTestId('missed-move-go').click();
-  expect(await doc(page, 'tasks', 'call')).toMatchObject({ at: '09:30', due: TOMORROW, status: 'open' });
+  await expect(sheet(page).getByTestId('missed-card')).toContainText('“Call the bank” was at 10:00.');
+  expect(await doc(page, 'tasks', 'call')).toMatchObject({ at: '14:00', due: YESTERDAY, status: 'dropped', missed: true });
+  expect((await store(page, 'tasks')).find(d => d.prev === 'call')).toMatchObject({ title: 'Call the dentist', at: '09:30', due: TOMORROW, status: 'open', dur: 30 });
+  await sheet(page).getByTestId('missed-done').click();
   await expect(page.getByTestId('ci-shape')).toBeVisible();
+  expect(await doc(page, 'tasks', 'bank')).toMatchObject({ status: 'done', doneDay: TODAY });
 });
 
 test('Remove on a timed item drops it, on a second tap', async ({ page }) => {
   await start(page);
   await ritual(page);
   await carryThree(page);
-  await expect(sheet(page).getByTestId('missed-card')).toContainText('“Call the dentist” was at 14:00.');
+  await expect(sheet(page).getByTestId('missed-card')).toContainText('“Call the dentist” was on Sun 25 at 14:00.');
+  await sheet(page).getByTestId('missed-missed').click();
   await sheet(page).getByTestId('missed-remove').click();
   expect((await doc(page, 'tasks', 'call')).status).toBe('open');
   await sheet(page).getByTestId('missed-remove').click();
-  await expect(page.getByTestId('ci-shape')).toBeVisible();
-  expect((await doc(page, 'tasks', 'call')).status).toBe('dropped');
+  await expect(sheet(page).getByTestId('missed-card')).toContainText('Call the bank');
+  expect(await doc(page, 'tasks', 'call')).toMatchObject({ status: 'dropped', missed: true });
 });
 
 test('Make it a decision opens the decision with the step, on today’s list', async ({ page }) => {
@@ -142,21 +149,25 @@ test('Today and the bell offer the same cards, with no bulk carry', async ({ pag
   expect((await doc(page, 'days', TODAY)).plan).toEqual(['bank', 'a', 'b', 'c']);
 });
 
-test('a timed item that has passed is one small card on the bell page and on Today: Move, then it is gone', async ({ page }) => {
+test('a passed appointment is one small card on the bell page and on Today: Happened, or Missed with a new time, then it is gone', async ({ page }) => {
   await start(page, 'home');
   await expect(page.getByTestId('greeting-hello')).not.toContainText(/missed|passed|carried|behind/i);
   await expect(page.getByTestId('missed-card')).toHaveCount(0); // Home says nothing of it; the bell has the dot
   await expect(page.getByTestId('bell-dot')).toBeVisible();
   await page.getByTestId('home-bell').click();
-  await expect(page.getByTestId('missed-card')).toContainText('“Call the bank” was at 10:00.');
+  await expect(page.getByTestId('missed-card')).toContainText('“Call the dentist” was on Sun 25 at 14:00.');
   await page.getByTestId('tab-today').click();
+  await page.getByTestId('missed-done').click(); // Happened: played on its own day
   await expect(page.getByTestId('missed-card')).toContainText('Call the bank');
+  expect(await doc(page, 'tasks', 'call')).toMatchObject({ status: 'done', doneDay: YESTERDAY });
+  await page.getByTestId('missed-missed').click();
   await page.getByTestId('missed-move').click();
   await expect(page.getByTestId('missed-at')).toHaveValue(/^1[5-9]:\d\d$/); // today again: a time that has not passed
   await page.getByTestId('missed-at').fill('17:00');
   await page.getByTestId('missed-move-go').click();
   await expect(page.getByTestId('missed-card')).toHaveCount(0);
-  expect(await doc(page, 'tasks', 'bank')).toMatchObject({ at: '17:00', due: TODAY });
+  expect(await doc(page, 'tasks', 'bank')).toMatchObject({ at: '10:00', status: 'dropped', missed: true });
+  expect((await store(page, 'tasks')).find(d => d.prev === 'bank')).toMatchObject({ at: '17:00', due: TODAY, status: 'open' });
   await page.getByTestId('tab-home').click();
   await expect(page.getByTestId('missed-card')).toHaveCount(0); // Home never carries it
   await page.getByTestId('home-bell').click();
@@ -169,6 +180,7 @@ for (const width of [320, 375, 430]) {
     await start(page, 'home');
     await page.getByTestId('home-bell').click();
     await noSideways(page, 'the bell page with the missed card');
+    await page.getByTestId('missed-missed').click();
     await page.getByTestId('missed-move').click();
     await noSideways(page, 'the move form');
     await page.getByTestId('tab-today').click();

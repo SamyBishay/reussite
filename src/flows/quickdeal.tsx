@@ -2,6 +2,7 @@
 // swapped with a tap, then Deal. The cards are the planner's (src/domain/planner.ts, through the ritual's `planInput`), topped up from the deck in
 // its usual order when the planner leaves room; the leisure card is the standing item done least recently (Leisure & people), else a card of the
 // second or fourth suit. It deals through the ritual's own `dealHand`, and the whole ritual (src/flows/checkin.tsx) is one tap away.
+import { SlotBefore } from '../app/SlotUi';
 import { useState } from 'preact/hooks';
 import { today, settings } from '../app/store';
 import { T } from '../app/model';
@@ -79,7 +80,7 @@ function QuickDeal() {
           const next = nextFor(r);
           return (
             <li key={r.leisure ? 'leisure' : 'c' + i} class={r.kept ? '' : 'qd-off'} data-testid={r.leisure ? 'qd-leisure' : 'qd-row'}>
-              <div><p><Suit s={x.suit} /> {r.kept ? <Title s={x.title} /> : <s><Title s={x.title} /></s>}</p>{r.leisure && <p class="meta">{t('qdLeisure')}</p>}</div>
+              <div><p><Suit s={x.suit} /> {r.kept ? <Title s={x.title} /> : <s><Title s={x.title} /></s>}</p>{r.leisure && <p class="meta">{t('qdLeisure')}</p>}<SlotBefore tk={x} still /></div>
               <div class="go">
                 <button class="btn small" type="button" aria-pressed={r.kept} onClick={() => set(i, { ...r, kept: !r.kept })} data-testid="qd-keep">{t('qdKeep')}</button>
                 <button class="btn small ghost" type="button" disabled={!next} onClick={() => next && set(i, { ...r, item: next, kept: true })} data-testid="qd-swap">{t('swap')}</button>

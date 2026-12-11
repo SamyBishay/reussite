@@ -342,7 +342,9 @@ export function planChanges(cs: ChangeSet, s: Snapshot, gen: Gen): Plan {
           break;
         }
         if (c.day) { refused.push({ at: ci, text: SKIP_NOT_STANDING }); break; }
-        items.push({ target: 'task', kind: 'drop', title: tk.title, diffs: [], ops: [{ t: 'drop', id: tk.id }] });
+        // An appointment of an earlier day dropped is one that was missed (DECISIONS 2026-12-11): kept as missed, not as dropped by choice.
+        const missed = !!tk.at && !tk.template && !!tk.due && tk.due < s.today;
+        items.push({ target: 'task', kind: 'drop', title: tk.title, diffs: [], ops: [{ t: 'drop', id: tk.id }, ...(missed ? [{ t: 'update' as const, c: 'tasks' as const, id: tk.id, patch: { missed: true } }] : [])] });
         break;
       }
       case 'task.reorder': {

@@ -3,7 +3,7 @@
 //   at (+ dur)      happens then, an event (src/domain/lists.ts `fixedOn`, agenda.ts, calView.ts);
 //   slot            time set aside to work on the step: a day, a start and a length. Movable, never an event.
 // Pure: the clock is a day and an HH:MM reading, the instants come from dayOrder.
-import type { DayKey } from './dates';
+import { addDays, daysBetween, type DayKey } from './dates';
 import { wallOf } from './zone';
 import type { DayOrder } from './dayOrder';
 import type { By, Slot, SlotLogEntry } from '../data/schema';
@@ -48,6 +48,78 @@ export function slotState(s: Slot, today: DayKey, now: string, dayStart = '00:00
   if (s.day < today) return 'passed';
   const from = intoDay(s.at, dayStart), n = intoDay(now, dayStart);
   return n >= from + s.dur ? 'passed' : n >= from ? 'now' : 'ahead';
+}
+
+// ---------- the three rules of 11 Dec 2026 ----------
+/** The clock, as the rules read it: today, the reading (HH:MM), the day-start rule. */
+export interface Clock { today: DayKey; now: string; dayStart?: string }
+
+/** Does a slot end after a deadline (`due` at `dueAt`; with no time, the deadline is the end of its day)? */
+export function slotAfter(s: Slot, due: DayKey, dueAt?: string | null, dayStart = '00:00'): boolean {
+  if (s.day !== due) return s.day > due;
+  if (!dueAt || !HHMM.test(dueAt)) return false;
+  return intoDay(s.at, dayStart) + s.dur > intoDay(dueAt, dayStart);
+}
+
+type Timed = { status?: string; template?: boolean; kind?: string; at?: string | null; fixed?: boolean; due?: DayKey | null; dueAt?: string | null; slot?: unknown };
+/** A card that is worked on (not an appointment, a standing card or something waited for) and still open. */
+const workCard = (t: Timed) => t.status === 'open' && !t.template && t.kind !== 'event' && !t.at && !t.fixed;
+
+/**
+ * Rule 1, a deadline needs a slot before it: `none` (an open card with a deadline in the urgency window and no slot) or `late` (its
+ * slot ends after the deadline); null when there is nothing to say. A deadline already gone (an earlier day, or today past its time)
+ * is not asked about: it is carried over, and a slot "before" it cannot exist.
+ */
+export function deadlineGap(t: Timed, c: Clock, windowDays: number): 'none' | 'late' | null {
+  if (!workCard(t) || !t.due || t.due < c.today || daysBetween(c.today, t.due) > windowDays) return null;
+  if (dueState(t.due, t.dueAt, c.today, c.now, c.dayStart) === 'passed') return null;
+  const s = readSlot(t.slot);
+  if (!s) return 'none';
+  return slotAfter(s, t.due, t.dueAt, c.dayStart) ? 'late' : null;
+}
+
+/**
+ * Rule 3, a slot that passes unplayed must be re-slotted: an open work card whose slot's end has gone. It is not a free card (not in
+ * Start here, the deal or the carry-over) until the person re-slots it, takes the slot off, plays it or drops it. Nothing moves it.
+ */
+export function needsReslot(t: Timed, c: Clock): boolean {
+  if (!workCard(t)) return false;
+  const s = readSlot(t.slot);
+  return !!s && slotState(s, c.today, c.now, c.dayStart) === 'passed';
+}
+
+const hhmm = (m: number) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+/**
+ * Re-slot's quick choices for a passed slot, as long as it was: later today (from the next quarter hour, if it ends by the day's end)
+ * and tomorrow at the same time; each left out (null) when it would end after the card's deadline.
+ */
+export function reslotChoices(s: Slot, c: Clock & { dayEnd: string }, due?: DayKey | null, dueAt?: string | null): { later: Slot | null; tomorrow: Slot | null } {
+  const ds = c.dayStart ?? '00:00';
+  const fits = (x: Slot) => !due || due < c.today || !slotAfter(x, due, dueAt, ds);
+  const start = Math.ceil((mins(c.now) + 1) / 15) * 15;
+  const end = intoDay(c.dayEnd, ds) || 1440;
+  const later: Slot = { day: c.today, at: hhmm(start), dur: s.dur };
+  const laterOk = start < 1440 && intoDay(later.at, ds) >= intoDay(c.now, ds) && intoDay(later.at, ds) + s.dur <= end && fits(later);
+  const tomorrow: Slot = { day: addDays(c.today, 1), at: s.at, dur: s.dur };
+  return { later: laterOk ? later : null, tomorrow: fits(tomorrow) ? tomorrow : null };
+}
+
+/**
+ * Rule 2, a passed appointment is asked about once and never carried: the open appointments (`at`) whose end has gone, today's and
+ * those of the last `lookback` days, oldest first. Each stays on its own day until answered: Happened (played that day) or Missed (New
+ * time, a new card; or Remove). A running one is not asked. `dayOf` is the appointment's day (its due date, else its list's).
+ */
+export function passedAppointments<T extends Timed & { id: string; dur?: number | null; started?: string | null }>(
+  tasks: Iterable<T>, dayOf: (t: T) => DayKey | undefined, c: Clock, lookback = 14,
+): { id: string; day: DayKey }[] {
+  const from = addDays(c.today, -lookback), out: { id: string; day: DayKey; at: string }[] = [];
+  for (const t of tasks) {
+    if (t.status !== 'open' || t.template || t.kind === 'event' || !t.at || t.started) continue;
+    const day = dayOf(t);
+    if (!day || day < from || !eventMissed(day, t.at, t.dur, c.today, c.now, c.dayStart)) continue;
+    out.push({ id: t.id, day, at: t.at });
+  }
+  return out.sort((a, b) => a.day.localeCompare(b.day) || a.at.localeCompare(b.at)).map(({ id, day }) => ({ id, day }));
 }
 
 /** A well-formed slot, or null: a day, a start as HH:MM, a length of at least five minutes (rounded to whole minutes). */

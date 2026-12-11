@@ -366,6 +366,7 @@ export const frAi: Partial<Strings> = {
   notifyLeaveNow: 'Partez maintenant · {at}',
   notifyLeaveBy: 'partir à {t}',
   notifyCheckin: 'Bonjour. On distribue la journée ?',
+  notifyLoose: 'D’abord, {n} passés à régler.',
   notifyCheckinFree: 'Bonjour. Une journée libre pour l’instant. On la distribue ?',
   notifyCheckinOne: 'Bonjour. Aujourd’hui, une heure fixe et environ {room} de libre. On distribue la journée ?',
   notifyCheckinMany: 'Bonjour. Aujourd’hui, {n} heures fixes et environ {room} de libre. On distribue la journée ?',

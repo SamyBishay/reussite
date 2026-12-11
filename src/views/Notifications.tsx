@@ -5,9 +5,9 @@ import { useEffect } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Rings } from '../app/Rings';
 import { today, readOnly, viewingElsewhere } from '../app/store';
-import { decisionsToCheck, carriedOn, greetingNow, missedOn } from '../app/model';
+import { decisionsToCheck, carriedOn, greetingNow, appointmentsToAsk, reslotIds } from '../app/model';
 import { reviewDue } from '../app/ReviewBanner';
-import { openCarried, MissedCard } from '../app/CarryUi';
+import { openCarried, MissedCard, ReslotCard } from '../app/CarryUi';
 import { KeyCard } from '../app/SyncSettings';
 import { syncOn, keySaved } from '../app/sync';
 import { startReview } from '../flows/reviewai';
@@ -40,8 +40,10 @@ export function entries(): Entry[] {
   if (syncOn.value && !keySaved.value) add('key', <KeyCard />);
   for (const dc of decisionsToCheck(k)) add('decision:' + dc.id, <div class="banner" data-testid="decision-check"><p>{t('checkDecision', { title: dc.title })}</p><button class="btn small" type="button" onClick={() => openDecisionPage(dc.id, true)}>{t('checkNow')}</button></div>);
   if (carriedOn(k).length) add('carry:' + k, <div class="banner" data-testid="carry-nudge"><p>{t('carryText')}</p><button class="btn small" type="button" onClick={openCarried}>{t('carryButton')}</button></div>);
-  const missed = missedOn(k)[0];
-  if (missed) add('missed:' + missed, <MissedCard key={missed} id={missed} onNext={() => {}} />);
+  const missed = appointmentsToAsk()[0];
+  if (missed) add('missed:' + missed.id, <MissedCard key={missed.id} id={missed.id} on={missed.day} onNext={() => {}} />);
+  const re = reslotIds()[0];
+  if (re) add('reslot:' + re, <ReslotCard key={re} id={re} onNext={() => {}} />);
   if (reviewDue(k)) add('review:' + k, <div class="banner" data-testid="review-card"><p>{t('reviewToday')}</p><button class="btn small" type="button" onClick={startReview}>{t('startReview')}</button><ChatOffer what="review" small testid="review-chat" /></div>);
   const g = greetingNow.value;
   if (g?.kind === 'plan') {

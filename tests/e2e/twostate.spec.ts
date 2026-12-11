@@ -108,7 +108,8 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     await expect(page.getByTestId('ci-yesterday')).toBeVisible();
     await armed(page, page.getByTestId('carried-drop'), 'carried');
     // Answer the rest of the cards to reach the missed item.
-    await carryAll(page, sheet(page).getByTestId('missed-remove'));
+    await carryAll(page, sheet(page).getByTestId('missed-missed'));
+    await sheet(page).getByTestId('missed-missed').click(); // Remove is behind Missed (DECISIONS 2026-12-11)
     await armed(page, sheet(page).getByTestId('missed-remove'), 'missed');
   });
 

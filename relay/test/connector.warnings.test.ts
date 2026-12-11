@@ -135,6 +135,7 @@ describe('a timed step put on an earlier day than its own', () => {
     const put = await tool(tok, 'apply_changes', { changes: [{ op: 'day.update', date: day(0), add: ['Priest visit'] }] });
     expect(put.text).not.toContain('fixed for a later day'); // it is already on today's list: not new
     const x = await newApp('app0000' + Math.floor(Math.random() * 90 + 10));
+    x.device.add('meta', 'settings', { dayStart: '00:00' }); // today is the UTC date at any hour, as in list()
     x.device.add('projects', 'p1', { name: 'Home', suit: 'C', where: 'any', goal: null, goalBy: null, due: null, order: 1, status: 'active' });
     x.device.add('tasks', 'o3', task('Priest visit', { at: '10:11', due: day(1) }));
     await x.sync();

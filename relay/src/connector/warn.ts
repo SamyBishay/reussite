@@ -7,6 +7,7 @@ import type { ChangeSet } from '../../../src/ai/changeset';
 import type { Task } from '../../../src/data/schema';
 import { addDays } from '../../../src/domain/dates';
 import { isOpen, oneLine, planOf, rawPlan } from '../../../src/domain/lists';
+import { readSlot, slotAfter } from '../../../src/domain/slots';
 import type { View } from './view';
 
 const MAX_NAMED = 6;
@@ -19,7 +20,7 @@ export function dayName(v: View, k: string): string {
   return `${DOW[new Date(k + 'T12:00:00Z').getUTCDay()]} ${k}`;
 }
 
-type Eff = Pick<Task, 'title' | 'status' | 'due' | 'at' | 'template' | 'kind'>;
+type Eff = Pick<Task, 'title' | 'status' | 'due' | 'at' | 'template' | 'kind' | 'dueAt' | 'slot'>;
 
 export function writeWarnings(cs: ChangeSet, plan: Plan, v: View): string[] {
   const d = v.data;
@@ -34,7 +35,7 @@ export function writeWarnings(cs: ChangeSet, plan: Plan, v: View): string[] {
   for (const it of plan.items) for (const op of it.ops) {
     if (op.t === 'task') {
       const key = op.ref ? asRef(op.ref) : `new:${anon++}`;
-      eff.set(key, { title: op.fields.title, status: 'open', due: op.fields.due ?? null, at: op.fields.at ?? null, template: !!op.fields.template, kind: op.fields.kind ?? 'task' });
+      eff.set(key, { title: op.fields.title, status: 'open', due: op.fields.due ?? null, at: op.fields.at ?? null, template: !!op.fields.template, kind: op.fields.kind ?? 'task', dueAt: op.fields.dueAt ?? null, slot: op.fields.slot ?? null });
       touched.add(key);
     } else if (op.t === 'update' && op.c === 'tasks') {
       const cur = get(op.id);
@@ -112,5 +113,26 @@ export function writeWarnings(cs: ChangeSet, plan: Plan, v: View): string[] {
     const ids = l.after.filter(id => !before.has(id) && live(id) && get(id)!.at && get(id)!.due && get(id)!.due! > k);
     if (ids.length) out.push(`Warning: in ${dayName(v, k)}'s hand but fixed for a later day: ${named(ids, id => ` (${dayName(v, get(id)!.due!)} ${get(id)!.at})`)}. It will show on both days. Change its due date if it belongs here, or leave it out of this hand.`);
   }
+
+  // 5. A passed appointment (an earlier day's) put in a later day's hand: it is never carried (DECISIONS 2026-12-11).
+  for (const [k, l] of lists) {
+    const before = new Set(l.before);
+    const ids = l.after.filter(id => !before.has(id) && live(id) && get(id)!.at && get(id)!.due && get(id)!.due! < k && get(id)!.due! <= v.today);
+    if (ids.length) out.push(`Warning: a passed appointment put in ${dayName(v, k)}'s hand: ${named(ids, id => ` (was ${get(id)!.due} ${get(id)!.at})`)}. An appointment is never carried over: ask whether it happened (task.done with its day) or was missed (a new time is a new card; then task.drop this one).`);
+  }
+
+  // 6. A deadline needs a slot before it: a slot written here that ends after the card's deadline, or a card made or changed here with a
+  //    deadline today or tomorrow and no slot.
+  const late: string[] = [], bare: string[] = [];
+  for (const id of touched) {
+    const t = get(id);
+    if (!t || !live(id) || t.at || !t.due || t.due < v.today) continue;
+    const sl = readSlot(t.slot);
+    if (sl && slotAfter(sl, t.due, t.dueAt, v.settings.dayStart)) late.push(id);
+    else if (!sl && t.due <= tomorrow) bare.push(id);
+  }
+  const dl = (id: string) => ` (due ${dayName(v, get(id)!.due!)}${get(id)!.dueAt ? ' ' + get(id)!.dueAt : ''})`;
+  if (late.length) out.push(`Warning: slot ends after the deadline: ${named(late, dl)}. Slot it before, unless the person says otherwise.`);
+  if (bare.length) out.push(`Warning: a deadline with no slot before it: ${named(bare, dl)}. Offer the person a slot before it (task.update slot).`);
   return out;
 }

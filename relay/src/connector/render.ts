@@ -4,7 +4,7 @@ import { createsNote, type Planned } from '../../../src/ai/apply';
 import type { Task } from '../../../src/data/schema';
 import { fit, predict, type Model } from '../../../src/domain/estimates';
 import {
-  blocked, byPriority, decisionsToCheck, estPointsOf, fixedOn, isEvent, isOpen, listOf, oneLine, planOf, projName, quadOf, stepLine, yesterdayOpen, type TaskW,
+  blocked, byPriority, decisionsToCheck, estPointsOf, fixedOn, isEvent, isOpen, listOf, ownerDay, oneLine, planOf, projName, quadOf, stepLine, yesterdayOpen, type TaskW,
 } from '../../../src/domain/lists';
 import { goalLines } from '../../../src/domain/goal';
 import { nudgesDue, waitingList } from '../../../src/domain/events';
@@ -12,7 +12,7 @@ import { addDays } from '../../../src/domain/dates';
 import { fixedOnDay } from '../../../src/domain/agenda';
 import { dayOrder } from '../../../src/domain/dayOrder';
 import { atOnDay, placeOfDay, wallOf } from '../../../src/domain/zone';
-import { readSlot } from '../../../src/domain/slots';
+import { readSlot, deadlineGap, needsReslot, passedAppointments, reslotChoices } from '../../../src/domain/slots';
 import { chainIndex, chainOf, effectiveDue, isWaiting, type ChainIndex } from '../../../src/domain/chains';
 import { noteBlock, noteHead, notesMatching, type Note } from '../../../src/domain/memory';
 import { findByName, norm } from '../../../src/domain/names';
@@ -91,12 +91,41 @@ const waitName = (v: View, id: string): string => { const x = v.tasks.get(id); r
 /** A step's slot, said the way `at` is: the day, the start and the length. Time set aside to work on it, not an appointment. */
 const slotWords = (s: { day: string; at: string; dur: number }): string => `${s.day} ${s.at} for ${mins(s.dur)}`;
 
+/** A deadline in words: "17:00 on 2026-12-12", or the day alone (its end). */
+const deadlineWords = (t: Pick<TaskW, 'due' | 'dueAt'>): string => (t.dueAt ? `${t.dueAt} on ${t.due}` : `${t.due} (end of day)`);
+/**
+ * What the three rules (DECISIONS 2026-12-11) say of a card, or null: a deadline with no slot before it, a slot after its deadline, a
+ * slot that passed unplayed. Said in the hand's lines and the card's own.
+ */
+function ruleWords(v: View, t: TaskW): string | null {
+  if (needsReslot(t, v.clock)) {
+    const ch = reslotChoices(readSlot(t.slot)!, { ...v.clock, dayEnd: v.settings.dayEnd }, t.due, t.dueAt);
+    const offers = [ch.later && `later today ${ch.later.at}`, ch.tomorrow && `tomorrow ${ch.tomorrow.at}`, 'another time'].filter(Boolean).join(', ');
+    return `SLOT PASSED, not played: re-slot it (${offers}${t.due ? `, before the deadline ${deadlineWords(t)}` : ''}), take the slot off (slot: null) or drop it. It is not dealt until then; never move it without the person's yes`;
+  }
+  if (blocked(t, v.tasks) || isWaiting(chains(v), t.id)) return null;
+  const gap = deadlineGap(t, v.clock, v.settings.urgencyDays);
+  if (gap === 'none') return `SLOT IT BEFORE ${deadlineWords(t)}: the deadline has no slot yet`;
+  if (gap === 'late') return `its slot ends after the deadline ${deadlineWords(t)}: slot it before`;
+  return null;
+}
+
+/** The rules' short mark on a hand line: [slot passed: re-slot], [slot it before …]. */
+function handMark(v: View, t: TaskW): string {
+  if (needsReslot(t, v.clock)) return ' [slot passed: re-slot it, not dealt until then]';
+  if (blocked(t, v.tasks) || isWaiting(chains(v), t.id)) return '';
+  const gap = deadlineGap(t, v.clock, v.settings.urgencyDays);
+  return gap === 'none' ? ` [slot it before ${deadlineWords(t)}]` : gap === 'late' ? ` [slot ends after the deadline ${deadlineWords(t)}]` : '';
+}
+
 /** One step with what a person needs to start it. */
 function step(v: View, t: TaskW): string {
   const extra: string[] = [];
   if (t.at) extra.push(`at ${t.at}${t.dur ? ' for ' + mins(t.dur) : ''} [appointment]`);
   const slot = readSlot(t.slot);
   if (slot) extra.push(`slot ${slotWords(slot)} [work time]`);
+  const rule = ruleWords(v, t);
+  if (rule) extra.push(rule);
   if (t.starter) extra.push(`first move: ${oneLine(t.starter)}`);
   if (t.resume) extra.push(`resume: ${oneLine(t.resume)}`);
   if (t.started) extra.push(`timer running since ${t.started.slice(11, 16)} UTC`);
@@ -115,7 +144,7 @@ function startHereToday(v: View, plan: TaskW[]): { task: TaskW; fixed?: { time: 
   const zone = placeOfDay(k, v.stays.values(), s.here, id => zoneOfPlace(v.places, id)).timeZone;
   const events = fixedOnDay({ tasks: v.tasks, days: v.days, decisions: v.decisions, places: v.places, stays: v.stays }, s, k).filter(e => e.taskId && v.tasks.has(e.taskId));
   const timed = new Set(events.map(e => e.taskId!));
-  const cards = plan.filter(t => !timed.has(t.id) && isOpen(t));
+  const cards = plan.filter(t => !timed.has(t.id) && isOpen(t) && !needsReslot(t, v.clock));
   const run = [...events.map(e => v.tasks.get(e.taskId!)!), ...cards].find(t => t.started);
   const optional = new Set(d.days.get(k)?.optional ?? []);
   const floor = atOnDay(k, s.dayStart, s.dayStart, zone);
@@ -150,7 +179,7 @@ export function dayText(v: View, k: string): string {
     const lo = work.reduce((a, t) => a + (personal(v, t)?.lo ?? t.est ?? 0), 0);
     const hi = work.reduce((a, t) => a + (personal(v, t)?.hi ?? t.est ?? 0), 0);
     const total = est > 0 ? ` · estimated ${lo !== hi ? `${mins(est)} (range ${mins(lo)} to ${mins(hi)})` : mins(est)}` : '';
-    L.push(`Hand (${open.length} open of ${plan.length}${total}), in order:\n` + plan.map((t, i) => `${i + 1}. ${line(v, t)}${optional.has(t.id) ? ' [if there is room]' : ''}${t.at ? (t.due && t.due > k && isOpen(t) ? ` [${t.at}, fixed for ${t.due}]` : ` [${t.at}]`) : ''}${readSlot(t.slot) ? ` [slot ${slotWords(readSlot(t.slot)!)}]` : ''}${t.started ? ' [running]' : ''}`).join('\n'));
+    L.push(`Hand (${open.length} open of ${plan.length}${total}), in order:\n` + plan.map((t, i) => `${i + 1}. ${line(v, t)}${optional.has(t.id) ? ' [if there is room]' : ''}${handMark(v, t)}${t.at ? (t.due && t.due > k && isOpen(t) ? ` [${t.at}, fixed for ${t.due}]` : ` [${t.at}]`) : ''}${readSlot(t.slot) ? ` [slot ${slotWords(readSlot(t.slot)!)}]` : ''}${t.started ? ' [running]' : ''}`).join('\n'));
   } else L.push('Hand: empty.');
 
   // The morning's shape (the app's check-in): from when, until when. Launch points no longer exist; a stored one is not shown.
@@ -164,8 +193,14 @@ export function dayText(v: View, k: string): string {
     if (checks.length) L.push(checks.map(t => `Check: ${oneLine(t.title)} (${t.id}, since ${t.nudge}). Ask whether it happened: task.done with the day it did, task.update nudge to ask again later, or task.drop.`).join('\n'));
   }
   if (isToday) {
-    const carried = yesterdayOpen(d, k, addDays(k, -1)).map(id => v.tasks.get(id)!);
+    // Never an appointment (asked on its own day) nor a card whose slot passed (asked to be re-slotted): one question per card.
+    const carried = yesterdayOpen(d, k, addDays(k, -1)).map(id => v.tasks.get(id)!).filter(t => !t.at && !needsReslot(t, v.clock));
     if (carried.length) L.push(`Carried from yesterday, not in today's hand yet (${carried.length}):\n${lines(v, carried, 10)}`);
+    const appts = passedAppointments(v.tasks.values(), t => t.due ?? ownerDay(d, t.id), v.clock);
+    if (appts.length) L.push(`Passed appointments to ask about, one at a time (${appts.length}). Never carry one over or move its time. Ask: did it happen? Happened: task.done with "day" its day. Missed: a new time is a new card (task.create with the same title, "at" and "due" the new day), then task.drop of this one; or just task.drop.\n`
+      + appts.map(a => { const t = v.tasks.get(a.id)!; return `- ${line(v, t)} [was ${a.day} at ${t.at}]`; }).join('\n'));
+    const re = [...v.tasks.values()].filter(t => needsReslot(t, v.clock));
+    if (re.length) L.push(`Slots passed, not played: re-slot each one (${re.length}), or take its slot off, or drop it. They are not dealt until then. Never move one without the person's yes.\n` + re.map(t => `- ${step(v, t)}`).join('\n'));
     const check = decisionsToCheck(v.decisions.values(), k);
     if (check.length) L.push('Decisions to check: ' + check.map(c => `${c.id} ${oneLine(c.title)}`).join('; '));
   }

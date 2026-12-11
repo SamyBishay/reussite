@@ -322,6 +322,8 @@ textarea{min-height:84px;resize:vertical}
 .slotchip{border:1px dashed var(--accent);background:none;border-radius:12px;padding:1px 8px;font:600 12.5px var(--mono);color:var(--ink-2);cursor:pointer;text-align:left;white-space:normal;overflow-wrap:anywhere;max-width:100%;min-width:0}
 .slotchip.passed{border-style:dotted;border-color:var(--line);color:var(--ink-2)}
 .slotchip b{font-weight:700;color:var(--ink)}
+.slotchip.before{font-family:inherit;border-style:dashed;border-color:var(--line)}
+.slotchip.before.late,.hint.warn{border-color:var(--warn);color:var(--warn)}
 .tag.missed{border-style:dashed;color:var(--ink-2)}
 .fieldgroup{border:1px solid var(--line);border-radius:12px;padding:var(--s3);margin:var(--s3) 0}
 .fieldgroup>legend{font:600 13px var(--mono);padding:0 6px;color:var(--ink-2)}

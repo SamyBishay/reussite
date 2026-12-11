@@ -124,6 +124,12 @@ const v8: Migration = data => data;
  */
 const v9: Migration = data => data;
 
+/**
+ * 9 → 10 (missed appointments): a dropped step may carry `missed: true`, an appointment whose time passed without it (Missed, then New
+ * time or Remove). Nothing stored changes. The bump keeps a device on schema 9 from reading a missed card as dropped by choice.
+ */
+const v10: Migration = data => data;
+
 /** What the 6 → 7 migration did: projects given an outcome (they had a goal to copy), and steps given `advances`. */
 export interface GoalsReport { outcomes: number; steps: number }
 export function goalsReport(before: Data, after: Data): GoalsReport {
@@ -142,7 +148,7 @@ export function goalsReport(before: Data, after: Data): GoalsReport {
 }
 
 /** migrations[i] upgrades from version i+1 to version i+2. Version 1 is the first v2 schema. */
-export const MIGRATIONS: Migration[] = [v2, v3, v4, v5, v6, v7, v8, v9];
+export const MIGRATIONS: Migration[] = [v2, v3, v4, v5, v6, v7, v8, v9, v10];
 
 export function migrateData(data: Data, from: number, to = SCHEMA_VERSION, list = MIGRATIONS): Data {
   let out = data;

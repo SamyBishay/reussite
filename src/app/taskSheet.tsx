@@ -480,7 +480,7 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
       <p class="hint">{t('atFieldHint')}</p>
       </fieldset>
       <fieldset class="fieldgroup" data-testid="group-slot"><legend>{t('fieldSlot')}</legend>
-        <SlotFields value={readSlot(tk.slot)} />
+        <SlotFields value={readSlot(tk.slot)} due={tk.at ? null : tk.due} dueAt={tk.dueAt} />
         <p class="hint">{t('slotHint')}</p>
         <SlotLog tk={tk} />
       </fieldset>

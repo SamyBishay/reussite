@@ -2,6 +2,7 @@
 // turn is a proposal in five sections worded and ranked by the AI from the candidates of `proposeDay` (src/domain/propose.ts); each item is
 // kept, swapped or skipped with a tap; a short exchange adjusts it; it ends in one change-set on the existing review screen. The ritual
 // (src/flows/checkin.tsx) is one tap away and unchanged.
+import { SlotBefore } from '../app/SlotUi';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { today, projects, here, settings } from '../app/store';
 import { placeName } from '../app/sheets';
@@ -127,6 +128,7 @@ function Morning() {
             {it.step && <> <span class="tag" data-testid="morning-new">{t('mornNew')}</span></>}
           </p>
           <p class="meta">{[why ? t(why) : '', it.why === 'check' ? t('mornCheckQ') : estOf(it)].filter(Boolean).join(' · ')}</p>
+          {tk && !it.skipped && <SlotBefore tk={tk} still />}
           {it.line && !it.skipped && <p class="hint morn-line" data-testid="morning-line">{it.line}</p>}
           {picking && (
             <div data-testid="morning-swap">

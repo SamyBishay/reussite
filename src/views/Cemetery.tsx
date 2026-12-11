@@ -18,6 +18,7 @@ export function Cemetery() {
           <li data-testid="cemetery-row">
             <div>
               <span class="h-text"><Title s={x.title} /></span>
+              {x.missed && <span class="tag missed" data-testid="cemetery-missed">{t('missedTag')}</span>}
               {x.project !== 'inbox' && projects.value.get(x.project) && <small class="hint">{projects.value.get(x.project)!.name}</small>}
             </div>
             <button class="btn small" type="button" onClick={() => void reopen(x.id)} data-testid="cemetery-restore">{t('cemeteryRestore')}</button>

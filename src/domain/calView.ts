@@ -12,7 +12,7 @@ import { fixedOn, rawPlan, whereOf } from './lists';
 import { inArea, type Half } from './areas';
 import { locationOf } from './calItems';
 import { copyId, standingDay, thingKey } from './standing';
-import { readSlot } from './slots';
+import { readSlot, needsReslot, slotAfter, eventMissed, type Clock } from './slots';
 
 type WithId<T> = T & { id: string };
 
@@ -27,6 +27,8 @@ export interface CalViewData {
 
 export interface CalViewOptions {
   dayStart: string;
+  /** The clock, to mark a slot that passed unplayed (re-slot) or ends after its card's deadline. None: slots are drawn plain. */
+  clock?: Clock;
   /** Narrowed to one area: its steps and Anywhere's, and the half days spent there. Every step on the calendar follows it. */
   area?: string | null;
 }
@@ -58,6 +60,8 @@ export interface CalViewEvent {
   done?: boolean;
   /** A projected block: a planned step laid out by the day's order (today only), drawn faded; not a fixed time, never dragged, never exported. */
   running?: boolean;
+  /** A slot that passed on an open card (`reslot`: drawn faded, "re-slot") or that ends after its card's deadline (`late`). */
+  slotState?: 'reslot' | 'late';
   /** Can be dragged: fixed-time steps not yet done (a standing item that has no copy on the day cannot). */
   movable: boolean;
 }
@@ -117,7 +121,9 @@ export function calViewEvents(data: CalViewData, o: CalViewOptions, from: DayKey
     for (const t of timed) {
       const slot = gridSlot(k, t.at!, o.dayStart);
       const done = t.status === 'done';
-      out.push(task(t, k, { date: slot.date, time: slot.time, endTime: endClock(slot.time, t.dur ?? t.est), done, movable: !done }));
+      // A passed appointment is not dragged to a new time: it is asked about (Happened / Missed, then New time makes a new one).
+      const passed = !done && !!o.clock && eventMissed(k, t.at!, t.dur, o.clock.today, o.clock.now, o.clock.dayStart);
+      out.push(task(t, k, { date: slot.date, time: slot.time, endTime: endClock(slot.time, t.dur ?? t.est), done, movable: !done && !passed }));
     }
     // A standing item on its weekdays, until a copy of it is placed on the day (the copy is the event then).
     const plan = new Set(rawPlan(data.days, k));
@@ -133,7 +139,8 @@ export function calViewEvents(data: CalViewData, o: CalViewOptions, from: DayKey
       const sl = readSlot(t.slot);
       if (!sl || sl.day !== k || t.template || t.kind === 'event' || t.status === 'dropped' || waiting(t)) continue;
       const g = gridSlot(k, sl.at, o.dayStart), done = t.status === 'done';
-      out.push({ id: `slot:${t.id}:${k}`, kind: 'slot', day: k, date: g.date, time: g.time, endTime: endClock(g.time, sl.dur), taskId: t.id, title: shortLabel(t), suit: t.suit, ...(where(t) ? { where: where(t) } : {}), done, movable: !done });
+      const st = !done && o.clock && needsReslot(t, o.clock) ? 'reslot' : !done && t.due && !t.at && slotAfter(sl, t.due, t.dueAt, o.dayStart) ? 'late' : null;
+      out.push({ id: `slot:${t.id}:${k}`, kind: 'slot', ...(st ? { slotState: st } : {}), day: k, date: g.date, time: g.time, endTime: endClock(g.time, sl.dur), taskId: t.id, title: shortLabel(t), suit: t.suit, ...(where(t) ? { where: where(t) } : {}), done, movable: !done });
     }
     for (const a of data.days.get(k)?.areas ?? []) {
       const name = data.places.get(a.placeId)?.name;

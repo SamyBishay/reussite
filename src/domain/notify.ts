@@ -9,11 +9,13 @@ import { dayLoad } from './dayOrder';
 import { addDays } from './dates';
 import { whereNow, zoneOfPlace } from './places';
 import { atOnDay, wallOf } from './zone';
+import { needsReslot, passedAppointments } from './slots';
+import { ownerDay } from './lists';
 
 /** The words a notification can use; the app passes its `t`. */
 export type NotifyKey =
   | 'notifyLeaveNow' | 'notifyLeaveBy' | 'notifyCheckin' | 'notifyCheckinFree' | 'notifyCheckinOne' | 'notifyCheckinMany'
-  | 'notifyCheckinTitle' | 'notifyCheckinTitles' | 'notifyClose' | 'notifyReview' | 'notifyDecision' | 'notifyDecisionTitle';
+  | 'notifyCheckinTitle' | 'notifyCheckinTitles' | 'notifyLoose' | 'notifyClose' | 'notifyReview' | 'notifyDecision' | 'notifyDecisionTitle';
 export type Translate = (key: NotifyKey, vars?: Record<string, string | number>) => string;
 
 export interface ScheduleItem {
@@ -68,14 +70,30 @@ function checkinText(e: AgendaEvent, fixed: readonly AgendaEvent[], s: NotifySet
   return fixed.length === 1 ? tr('notifyCheckinOne', { room }) : tr('notifyCheckinMany', { n: fixed.length, room });
 }
 
-function textOf(e: AgendaEvent, events: readonly AgendaEvent[], s: NotifySettings, titles: boolean, tr: Translate): string {
+/**
+ * What the morning has to ask before it deals (DECISIONS 2026-12-11): passed appointments still to answer (Happened / Missed) and cards
+ * whose slot has passed (Re-slot), as they will stand at the push. Counted, never named.
+ */
+export function looseEnds(data: Pick<AgendaData, 'tasks' | 'days'>, day: string, now: string, dayStart: string): number {
+  const c = { today: day, now, dayStart };
+  const appts = passedAppointments(data.tasks.values(), t => t.due ?? ownerDay(data, t.id), c).length;
+  let re = 0;
+  for (const t of data.tasks.values()) if (needsReslot(t, c)) re++;
+  return appts + re;
+}
+
+function textOf(e: AgendaEvent, events: readonly AgendaEvent[], s: NotifySettings, titles: boolean, tr: Translate, data?: NotifyState): string {
   switch (e.kind) {
     case 'fixed': {
       if (!titles) return tr('notifyLeaveNow', { at: e.time });
       const head = withTime(clip(e.title ?? ''), e.time);
       return e.lead ? head + ' · ' + tr('notifyLeaveBy', { t: wallOf(e.at - e.lead * 60_000, e.zone) }) : head;
     }
-    case 'checkin': return checkinText(e, events.filter(x => x.kind === 'fixed' && x.day === e.day), s, titles, tr);
+    case 'checkin': {
+      const text = checkinText(e, events.filter(x => x.kind === 'fixed' && x.day === e.day), s, titles, tr);
+      const n = data ? looseEnds(data, e.day, e.time, s.dayStart) : 0;
+      return n ? text + ' ' + tr('notifyLoose', { n }) : text;
+    }
     case 'close': return tr('notifyClose');
     case 'review': return tr('notifyReview');
     case 'decision': return titles && e.title ? tr('notifyDecisionTitle', { title: clip(e.title) }) : tr('notifyDecision');
@@ -96,7 +114,7 @@ export function buildSchedule(data: NotifyState, now: number, s: NotifySettings,
   const items: ScheduleItem[] = [];
   for (const e of events) {
     if (!s.notify[e.kind]) continue;
-    items.push({ id: e.id, type: e.kind, at: e.kind === 'fixed' ? e.at - (e.lead ?? 0) * 60_000 : e.at, ttl: TTL[e.kind], text: textOf(e, events, s, titles, tr) });
+    items.push({ id: e.id, type: e.kind, at: e.kind === 'fixed' ? e.at - (e.lead ?? 0) * 60_000 : e.at, ttl: TTL[e.kind], text: textOf(e, events, s, titles, tr, data) });
   }
   return items
     .filter(i => i.at > now && i.at <= now + WINDOW_DAYS * DAY_MS)

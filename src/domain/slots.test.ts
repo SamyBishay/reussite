@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { timeCounts, eventMissed, dueState, slotState, readSlot, writeSlot, slotsFor, slotEnd, MAX_SLOT_LOG } from './slots';
+import { timeCounts, eventMissed, dueState, slotState, readSlot, writeSlot, slotsFor, slotEnd, MAX_SLOT_LOG, deadlineGap, needsReslot, reslotChoices, passedAppointments } from './slots';
 import type { DayOrder } from './dayOrder';
 import { wallToInstant } from './zone';
 
@@ -110,5 +110,43 @@ describe('timeCounts: what exists, counts only', () => {
       { at: '13:00', by: 'ai' }, { slot: { day: '2026-11-10', at: '14:00', dur: 30 } }, { slot: 'junk' }, { template: true, at: '19:00' }, { _del: 'h', at: '09:00', src: 'ai' },
     ]);
     expect(c).toEqual({ steps: 8, due: 2, dueAt: 1, at: 4, fixed: 1, standing: 1, slot: 1, atFromAi: 2 });
+  });
+});
+
+describe('the three rules (11 Dec 2026)', () => {
+  const c = { today: '2026-12-11', now: '14:00' };
+  const card = (x: Record<string, unknown>) => ({ status: 'open', template: false, kind: 'task', ...x });
+
+  it('rule 1: a deadline in the window needs a slot that ends before it', () => {
+    expect(deadlineGap(card({ due: '2026-12-12' }), c, 21)).toBe('none');
+    expect(deadlineGap(card({ due: '2026-12-12', dueAt: '10:00', slot: { day: '2026-12-12', at: '09:30', dur: 60 } }), c, 21)).toBe('late');
+    expect(deadlineGap(card({ due: '2026-12-12', dueAt: '10:00', slot: { day: '2026-12-12', at: '09:00', dur: 60 } }), c, 21)).toBeNull();
+    expect(deadlineGap(card({ due: '2026-12-12', slot: { day: '2026-12-13', at: '09:00', dur: 30 } }), c, 21)).toBe('late');
+    expect(deadlineGap(card({ due: '2027-03-01' }), c, 21)).toBeNull(); // outside the urgency window
+    expect(deadlineGap(card({ due: '2026-12-11', dueAt: '10:00' }), c, 21)).toBeNull(); // already passed
+    expect(deadlineGap(card({ due: '2026-12-12', at: '10:00' }), c, 21)).toBeNull(); // an appointment's day, not a deadline
+    expect(deadlineGap(card({ due: '2026-12-12', kind: 'event' }), c, 21)).toBeNull();
+  });
+
+  it('rule 2: a passed appointment is asked about on its own day, however many days ago, and a running one is not', () => {
+    const tasks = [
+      { id: 'old', ...card({ at: '10:00', due: '2026-12-09' }) },
+      { id: 'today', ...card({ at: '09:00', dur: 60, due: '2026-12-11' }) },
+      { id: 'later', ...card({ at: '18:00', due: '2026-12-11' }) },
+      { id: 'run', ...card({ at: '08:00', due: '2026-12-11', started: '2026-12-11T08:00:00Z' }) },
+      { id: 'ages', ...card({ at: '08:00', due: '2026-10-01' }) },
+    ];
+    expect(passedAppointments(tasks, t => (t as { due?: string }).due, c)).toEqual([{ id: 'old', day: '2026-12-09' }, { id: 'today', day: '2026-12-11' }]);
+  });
+
+  it('rule 3: a passed slot on an open card must be re-slotted, with choices that keep before the deadline', () => {
+    const s = { day: '2026-12-11', at: '09:00', dur: 45 };
+    expect(needsReslot(card({ slot: s }), c)).toBe(true);
+    expect(needsReslot(card({ slot: { ...s, at: '15:00' } }), c)).toBe(false);
+    expect(needsReslot(card({ slot: s, status: 'done' }), c)).toBe(false);
+    const ch = reslotChoices(s, { ...c, dayEnd: '22:00' });
+    expect(ch).toEqual({ later: { day: '2026-12-11', at: '14:15', dur: 45 }, tomorrow: { day: '2026-12-12', at: '09:00', dur: 45 } });
+    expect(reslotChoices(s, { ...c, dayEnd: '22:00' }, '2026-12-11', '15:00').tomorrow).toBeNull();
+    expect(reslotChoices(s, { ...c, dayEnd: '14:30' }).later).toBeNull();
   });
 });

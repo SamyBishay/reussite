@@ -286,9 +286,10 @@ test('Plan this trip with a key: the request, then the AI\'s reply comes back as
   await row.getByTestId('history-undo').click();
   await expect.poll(async () => (await live(page, 'addresses')).filter(a => a.by === 'ai').length).toBe(0);
   expect((await live(page, 'addresses')).map(a => a.name).sort()).toEqual(['Chez Louise', 'Paris bakery']);
-  expect((await live(page, 'tasks')).map(x => x.title).sort()).toEqual(['Buy a gift for Mum', 'Pay the rent']);
-  expect(await plan(iso(1))).toBe(0);
-  expect(await plan(iso(2))).toBe(0);
+  // Undo writes one document after another: the cards and the days can still be on their way when the addresses are gone.
+  await expect.poll(async () => (await live(page, 'tasks')).map(x => x.title).sort()).toEqual(['Buy a gift for Mum', 'Pay the rent']);
+  await expect.poll(() => plan(iso(1))).toBe(0);
+  await expect.poll(() => plan(iso(2))).toBe(0);
   await expect(row).toContainText('Undone');
 });
 

@@ -1,7 +1,8 @@
 // Home never scrolls (2026-11-01): the page is exactly one screen tall, whatever Home shows, on a tall phone and on the smallest one, with the island's room
 // taken off the top (the iPhone home-screen app). The mark and the greeting shrink first; the card area scrolls inside itself as a last resort.
 import { test, expect, type Page } from '@playwright/test';
-import { importSample, morningClock, noSideways } from './helpers';
+import { goTab, importSample, morningClock, noSideways, setLanguage } from './helpers';
+import { GREETING_KEYS } from '../../src/domain/greeting';
 
 const SIZES = [{ width: 390, height: 844 }, { width: 320, height: 568 }];
 const NOW = new Date(2026, 9, 26, 15, 0, 0);
@@ -130,6 +131,24 @@ for (const size of SIZES) {
       await expect(page.getByTestId('missed-card')).toBeVisible();
       await noSideways(page, 'the bell page with Next steps and a missed card');
       await expect(page.getByTestId('next-dismiss')).toBeVisible();
+    });
+
+    // The longest motto, and the ones that end in Arabic. Every other line is marked as said today, so Home has to say this one.
+    test('a long or mixed-direction motto fits Home', async ({ page }) => {
+      await island(page);
+      await page.clock.setFixedTime(NOW);
+      await page.goto('/');
+      for (const [lang, key] of [['en', 'greetMotto18'], ['en', 'greetMotto11'], ['fr', 'greetMotto15']] as const) {
+        await setLanguage(page, lang);
+        const others = Object.values(GREETING_KEYS).flat().filter(k => k !== key);
+        await page.evaluate(shown => localStorage.setItem('reussite.greet.2026-10-26', JSON.stringify(shown)), others);
+        await goTab(page, 'home');
+        const line = page.getByTestId('greeting-hello');
+        await expect(line).toHaveAttribute('data-key', key);
+        await fits(page, `${lang} ${key}`);
+        const [box, bar] = [(await line.boundingBox())!, (await page.getByTestId('home-input-bar').boundingBox())!];
+        expect(box.y + box.height, `${lang} ${key}: the line runs under the input`).toBeLessThanOrEqual(bar.y + 1);
+      }
     });
   });
 }

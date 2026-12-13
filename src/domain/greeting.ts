@@ -4,7 +4,7 @@
 //    Nothing else: Start here, the running step and tomorrow's first step live on Today alone (DECISIONS.md), and Home shows no card
 //    while a step runs, a plan is open or the day is closed.
 // 2. The line above it (`eligibleLines`, `pickGreeting`): a hello, picked from a long list of greetings (src/i18n) for any time of
-//    day and a few for the hour. It says nothing about the day and asks for nothing. It is drawn at random; a greeting is not repeated within a day while
+//    day, a set of mottos (festina lente and its kin, 13 Dec) and a few for the hour. It says nothing about the day and asks for nothing. It is drawn at random; a greeting is not repeated within a day while
 //    another is eligible, and it works without an AI: the line stays the same with an AI on.
 
 export interface GreetingInput {
@@ -37,13 +37,19 @@ export function greeting(i: GreetingInput): Greeting | null {
  * (the owner, 1 Nov: "the greetings shouldn't have anything to do with the cards I've played"). Any time of day, from every register,
  * place and age (Old English to a wazzaaap, a letter's salutations distinguées), plus a few that belong to the hour. Each language has
  * its own lines under the same keys: the French ones are not translations of the English.
+ *
+ * `motto` (the owner, 13 Dec): sayings that match what the app is for, drawn with the hellos at any hour: hurry slowly, small steps
+ * every day, begin, one thing at a time, rest, decide, nothing in excess, things take longer than you think. Latin, Greek, Arabic and
+ * the like carry a short gloss after a colon (an Arabic line puts its gloss first, so it ends on the Arabic and the line's direction
+ * stays put). They are sayings, not orders about the day: they name no card and ask for nothing.
  */
 export const GREETING_KEYS = {
   any: ['greetAny1', 'greetAny2', 'greetAny3', 'greetAny4', 'greetAny5', 'greetAny6', 'greetAny7', 'greetAny8', 'greetAny9', 'greetAny10', 'greetAny11', 'greetAny12', 'greetAny13', 'greetAny14', 'greetAny15', 'greetAny16', 'greetAny17', 'greetAny18', 'greetAny19', 'greetAny20', 'greetAny21', 'greetAny22', 'greetAny23', 'greetAny24', 'greetAny25', 'greetAny26', 'greetAny27', 'greetAny28', 'greetAny29', 'greetAny30', 'greetAny31', 'greetAny32', 'greetAny33', 'greetAny34', 'greetAny35', 'greetAny36', 'greetAny37', 'greetAny38', 'greetAny39', 'greetAny40', 'greetAny41', 'greetAny42', 'greetAny43', 'greetAny44', 'greetAny45', 'greetAny46', 'greetAny47', 'greetAny48', 'greetAny49', 'greetAny50', 'greetAny51', 'greetAny52', 'greetAny53', 'greetAny54', 'greetAny55', 'greetAny56', 'greetAny57', 'greetAny58', 'greetAny59', 'greetAny60', 'greetAny61', 'greetAny62', 'greetAny63', 'greetAny64', 'greetAny65', 'greetAny66', 'greetAny67', 'greetAny68', 'greetAny69', 'greetAny70', 'greetAny71', 'greetAny72', 'greetAny73', 'greetAny74', 'greetAny75', 'greetAny76', 'greetAny77', 'greetAny78', 'greetAny79', 'greetAny80'],
+  motto: ['greetMotto1', 'greetMotto2', 'greetMotto3', 'greetMotto4', 'greetMotto5', 'greetMotto6', 'greetMotto7', 'greetMotto8', 'greetMotto9', 'greetMotto10', 'greetMotto11', 'greetMotto12', 'greetMotto13', 'greetMotto14', 'greetMotto15', 'greetMotto16', 'greetMotto17', 'greetMotto18'],
   morning: ['greetMorning1', 'greetMorning2', 'greetMorning3', 'greetMorning4', 'greetMorning5', 'greetMorning6', 'greetMorning7', 'greetMorning8'],
   afternoon: ['greetAfternoon1', 'greetAfternoon2', 'greetAfternoon3', 'greetAfternoon4', 'greetAfternoon5', 'greetAfternoon6'],
   evening: ['greetEvening1', 'greetEvening2', 'greetEvening3', 'greetEvening4', 'greetEvening5', 'greetEvening6'],
-  night: ['greetNight1', 'greetNight2', 'greetNight3', 'greetNight4', 'greetNight5', 'greetNight6'],
+  night: ['greetNight1', 'greetNight2', 'greetNight3', 'greetNight4', 'greetNight5', 'greetNight6', 'greetNight7'],
 } as const;
 export type GreetingKey = (typeof GREETING_KEYS)[keyof typeof GREETING_KEYS][number];
 
@@ -61,9 +67,9 @@ export function partOfDay(clock: string, dayStart: string): 'morning' | 'afterno
   return clock < '12:00' ? 'morning' : 'afternoon';
 }
 
-/** Every greeting that could be said now: the ones for any time, and the hour's own. */
+/** Every greeting that could be said now: the ones for any time, the mottos, and the hour's own. */
 export function eligibleLines(i: LineInput): GreetingLine[] {
-  return [...GREETING_KEYS.any, ...GREETING_KEYS[partOfDay(i.clock, i.dayStart)]].map(key => ({ key, slots: {} }));
+  return [...GREETING_KEYS.any, ...GREETING_KEYS.motto, ...GREETING_KEYS[partOfDay(i.clock, i.dayStart)]].map(key => ({ key, slots: {} }));
 }
 
 /**

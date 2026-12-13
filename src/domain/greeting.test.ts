@@ -29,11 +29,11 @@ const kinds = (i: LineInput) => eligibleLines(i).map(l => l.key.replace(/\d+$/, 
 const unique = (xs: string[]) => [...new Set(xs)];
 
 describe('the line: which greetings are eligible', () => {
-  it('the ones for any time, and the hour’s own', () => {
-    expect(unique(kinds(line()))).toEqual(['any', 'morning']);
-    expect(unique(kinds(line({ clock: '15:00' })))).toEqual(['any', 'afternoon']);
-    expect(unique(kinds(line({ clock: '19:00' })))).toEqual(['any', 'evening']);
-    expect(unique(kinds(line({ clock: '23:30' })))).toEqual(['any', 'night']);
+  it('the ones for any time, the mottos, and the hour’s own', () => {
+    expect(unique(kinds(line()))).toEqual(['any', 'motto', 'morning']);
+    expect(unique(kinds(line({ clock: '15:00' })))).toEqual(['any', 'motto', 'afternoon']);
+    expect(unique(kinds(line({ clock: '19:00' })))).toEqual(['any', 'motto', 'evening']);
+    expect(unique(kinds(line({ clock: '23:30' })))).toEqual(['any', 'motto', 'night']);
   });
   it('the part of the day follows the clock and the day-start rule', () => {
     expect(partOfDay('05:00', '05:00')).toBe('morning');
@@ -44,6 +44,13 @@ describe('the line: which greetings are eligible', () => {
     expect(partOfDay('21:59', '05:00')).toBe('evening');
     expect(partOfDay('22:00', '05:00')).toBe('night');
     expect(partOfDay('02:30', '05:00')).toBe('night');
+  });
+  it('the mottos are eligible at every hour, with the hellos', () => {
+    for (const clock of ['03:00', '09:00', '15:00', '20:00', '23:30']) {
+      const keys = eligibleLines({ ...line(), clock }).map(l => l.key as string);
+      for (const k of GREETING_KEYS.motto) expect(keys, clock).toContain(k);
+    }
+    expect(translate('en', 'greetMotto1')).toBe('Festina lente: make haste slowly.');
   });
   it('a greeting has no slots: it says nothing about the day', () => {
     for (const l of eligibleLines(line())) expect(l.slots).toEqual({});

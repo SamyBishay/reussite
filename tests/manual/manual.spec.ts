@@ -196,7 +196,14 @@ for (const lang of LANGS) for (const theme of THEMES) {
       // the day is given, so the end is late: the picture shows the plan, not an overfull evening.
       await page.goto('/#notifications');
       await page.getByTestId('home-plan').click();
-      await page.getByTestId('ci-until').fill('23:59');
+      // The check-in first asks about appointments that have passed: the day's are said to have happened.
+      const until = page.getByTestId('ci-until'), happened = page.getByTestId('sheet').getByTestId('missed-done');
+      for (;;) {
+        await expect(until.or(happened).first()).toBeVisible();
+        if (await until.isVisible()) break;
+        await happened.first().click({ timeout: 2000 }).catch(() => {}); // it may be leaving as the next screen comes
+      }
+      await until.fill('23:59');
       await page.getByTestId('ci-next').click();
       await page.getByTestId('ci-next').click();
       await expect(page.getByTestId('plan-items')).toBeVisible();
@@ -297,6 +304,9 @@ for (const lang of LANGS) for (const theme of THEMES) {
       // The close of the day (celebrations are off, so it is the summary): the pillars played, the bar that moved, tomorrow's first step.
       await page.goto('/#today');
       await page.locator('main').getByRole('button', { name: lang === 'fr' ? 'Clôturer la journée' : 'Close the day' }).click();
+      // Passed appointments and slots are asked about first: skipped here.
+      await expect(page.getByTestId('close-summary').or(page.getByTestId('close-before')).first()).toBeVisible();
+      if (await page.getByTestId('close-before').isVisible()) await page.getByTestId('close-before-skip').click();
       await expect(page.getByTestId('close-summary')).toBeVisible();
       await expect(page.getByTestId('close-moved')).toBeVisible();
       await shot(page, 'close');

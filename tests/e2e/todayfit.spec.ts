@@ -26,7 +26,7 @@ async function load(page: Page, o: { timed?: boolean; language?: string } = {}) 
   await expandSettings(page);
   await page.getByTestId('open-import').click();
   await page.getByTestId('import-file').setInputFiles({ name: 'export.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(world(o))) });
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('button', { name: /^(Import|Importer)$/ }).click();
   await expect(page.getByTestId('sheet')).toBeHidden();
   await page.getByTestId('tab-today').click();
   await expect(page.getByTestId('first')).toContainText('Answer the landlord');
@@ -48,6 +48,15 @@ test.describe('375x667', () => {
     for (const b of await page.getByTestId('first').locator('.go:not(.quiet) .btn').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     for (const id of ['prev-day', 'next-day']) expect((await page.getByTestId(id).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await noSideways(page, 'today on a sunday');
+  });
+
+  test('in French, with "Pas maintenant" on a third row, the card still ends above the tab bar', async ({ page }) => {
+    await load(page, { language: 'fr' });
+    const first = (await page.getByTestId('first').boundingBox())!;
+    const bar = (await page.getByTestId('tabbar').boundingBox())!;
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(first.y + first.height, 'the card ends above the tab bar').toBeLessThanOrEqual(bar.y);
+    await noSideways(page, 'today on a sunday, fr');
   });
 
   test('another day: the navigator is one row, the label is short and has no date under it', async ({ page }) => {

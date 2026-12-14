@@ -159,9 +159,13 @@ export function dayOrderOf(k: string = today.value, day = dayDoc(k)): DayOrder {
   const data = { tasks: tasks.value, days: day && day !== byDay.get(k) ? new Map(byDay).set(k, day) : byDay, decisions: decisions.value, places: places.value, stays: stays.value };
   const events = fixedOnDay(data, s, k).filter(e => e.taskId && T(e.taskId));
   const timed = new Set(events.map(e => e.taskId!));
-  const fixed: FixedItem[] = events.filter(e => showsInArea('today', T(e.taskId!)!))
+  const cur = running(), pick = k === today.value ? day?.pick ?? null : null;
+  const fixed: FixedItem[] = events.filter(e => e.taskId === cur?.id || showsInArea('today', T(e.taskId!)!))
     .map(e => ({ id: e.taskId!, at: e.at, dur: e.dur, lead: e.lead, standing: !!e.template }));
-  const cards = L.dayCards(data, k, chains.value).filter(id => !timed.has(id) && !isWaiting(id) && isOpen(T(id)) && !reslotDue(T(id)) && showsInArea('today', T(id)!));
+  // The card being done is the day's whatever its slot, its area or the hand say; the one picked is, even with its slot passed: playing frees it.
+  const cards = L.dayCards(data, k, chains.value).filter(id => !timed.has(id) && !isWaiting(id) && isOpen(T(id))
+    && (id === cur?.id || ((id === pick || !reslotDue(T(id))) && showsInArea('today', T(id)!))));
+  if (k === today.value && cur && !timed.has(cur.id) && !cards.includes(cur.id)) cards.push(cur.id);
   const rid = [...fixed.map(f => f.id), ...cards].find(id => T(id)?.started);
   // The morning's shape: nothing is placed before the start it chose, and the day ends when it said (else at the setting's `dayEnd`).
   const shape = day?.shape, floor = atOnDay(k, s.dayStart, s.dayStart, zone);
@@ -169,6 +173,7 @@ export function dayOrderOf(k: string = today.value, day = dayDoc(k)): DayOrder {
   return dayOrder({
     now: k === today.value ? Math.max(clockNow.value, floor) : floor, floor: start, end: atOnDay(k, shape?.end || s.dayEnd, s.dayStart, zone),
     cards, est: id => planEst(T(id)!), fixed, running: rid ? { id: rid, started: startedWithLogged(T(rid)!) } : null, optional: new Set(day?.optional ?? []),
+    pick, later: k === today.value ? day?.later ?? [] : [],
   });
 }
 
@@ -178,7 +183,10 @@ export function dayOrderOf(k: string = today.value, day = dayDoc(k)): DayOrder {
  */
 export function slotsOfDay(k: string = today.value, day = dayDoc(k)): Map<string, Slot> {
   const s = settings.value, zone = dayZone(k), shape = day?.shape;
-  return slotsFor(dayOrderOf(k, day), k, atOnDay(k, shape?.end || s.dayEnd, s.dayStart, zone), zone);
+  const slots = slotsFor(dayOrderOf(k, day), k, atOnDay(k, shape?.end || s.dayEnd, s.dayStart, zone), zone);
+  const cur = running();
+  if (cur && !rawPlan(k).includes(cur.id)) slots.delete(cur.id); // timed from outside the hand: no slot for it
+  return slots;
 }
 
 /**

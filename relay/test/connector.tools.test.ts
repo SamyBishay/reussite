@@ -92,6 +92,16 @@ describe('reading', () => {
     expect(r.text).toContain("Carried from yesterday, not in today's hand yet (2)");
   });
 
+  it('today: a card passed with "Not now" in the app is not the next card', async () => {
+    const d = app.device, was = { later: ['t1'] };
+    d.edit('days', TODAY, was);
+    await app.sync();
+    expect((await tool(access, 'today')).text).toContain('Next card:\nt3 | Pay the rent');
+    d.edit('days', TODAY, { later: [] });
+    await app.sync();
+    expect((await tool(access, 'today')).text).toContain('Next card:\nt1 | ');
+  });
+
   it('get_day: any date, with what was done', async () => {
     const r = await tool(access, 'get_day', { date: day(-3) });
     expect(r.text).toContain('Played: 1 card, 14m worked.');

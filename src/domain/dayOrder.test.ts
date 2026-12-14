@@ -43,11 +43,11 @@ describe('dayOrder, a day with a call at 09:00 and the dentist at 14:00', () => 
     expect(o.order[1]).toMatchObject({ id: 's1', start: at('15:00') });
   });
 
-  it('13:55 with a step running: the dentist still comes first, and the running step stays in the order', () => {
+  it('13:55 with a step running: it stays Start here, and the dentist is said (leave), not swapped in', () => {
     const i = day('13:55', { running: { id: 's2', started: new Date(at('13:40')).toISOString() } });
     const o = dayOrder(i);
-    expect(o.order[0]).toMatchObject({ id: 'dentist', kind: 'fixed' });
-    expect(o.order.map(x => x.id)).toContain('s2');
+    expect(o.order[0]).toMatchObject({ id: 's2', kind: 'step' });
+    expect(o.leave).toMatchObject({ id: 'dentist', start: at('13:30') });
     expect(o.order.find(x => x.id === 's2')).toMatchObject({ start: at('13:40'), end: at('14:25') });
     // The other steps start after the dentist.
     expect(o.order.find(x => x.id === 's1')!.start).toBe(at('15:00'));
@@ -91,21 +91,23 @@ describe('the takeover', () => {
     expect(one('13:06').id).toBe('dentist');
   });
 
-  it('a running step counts what is left of it, from its timestamp', () => {
+  it('a running step counts what is left of it, from its timestamp, before the appointment is said', () => {
     const run = (started: string) => ({ id: 's2', started: new Date(at(started)).toISOString() });
-    const first = (now: string, started: string) => dayOrder(day(now, { cards: ['s2'], fixed: [dentist], running: run(started) })).order[0]!.id;
+    const leaving = (now: string, started: string) => dayOrder(day(now, { cards: ['s2'], fixed: [dentist], running: run(started) })).leave?.id;
     // s2 is 45 minutes with a margin of 9. Started at 12:30, at 12:45 it has 30 left: 12:45 + 30 + 9 is 13:24.
-    expect(first('12:45', '12:30')).toBe('s2');
+    expect(leaving('12:45', '12:30')).toBeUndefined();
     // At 13:10 it has 5 left: 13:24 again.
-    expect(first('13:10', '12:30')).toBe('s2');
+    expect(leaving('13:10', '12:30')).toBeUndefined();
     // Started at 13:00, at 13:05 it has 40 left: 13:54 is past the time to leave.
-    expect(first('13:05', '13:00')).toBe('dentist');
+    expect(leaving('13:05', '13:00')).toBe('dentist');
   });
 
-  it('a step that overran its estimate has nothing left, and still gives way once the margin reaches the time to leave', () => {
+  it('a running step that overran its estimate has nothing left: the appointment is said once the margin reaches the time to leave', () => {
     const run = { id: 's1', started: new Date(at('12:00')).toISOString() }; // 20 minutes, long over
-    expect(dayOrder(day('13:24', { cards: ['s1'], fixed: [dentist], running: run })).order[0]!.id).toBe('s1'); // 13:24 + 0 + 5 < 13:30
-    expect(dayOrder(day('13:26', { cards: ['s1'], fixed: [dentist], running: run })).order[0]!.id).toBe('dentist');
+    const o = (now: string) => dayOrder(day(now, { cards: ['s1'], fixed: [dentist], running: run }));
+    expect(o('13:24').leave).toBeUndefined(); // 13:24 + 0 + 5 < 13:30
+    expect(o('13:26').leave?.id).toBe('dentist');
+    expect(o('13:26').order[0]!.id).toBe('s1'); // the card being done stays Start here
   });
 
   it('with a fixed item and no steps at all, the fixed item is Start here, however far', () => {
@@ -206,5 +208,51 @@ describe('dayLoad, the planned minutes against the free time', () => {
 
   it('starts from the chosen start when it is later than now', () => {
     expect(dayLoad(day('08:00', { floor: at('14:00'), fixed: [], cards: [] })).free).toBe(300);
+  });
+});
+
+describe('Start here by hand: a picked card, and "Not now"', () => {
+  const head = (o: Partial<DayOrderInput>, now = '08:00') => dayOrder(day(now, { fixed: [], ...o })).order[0]!.id;
+
+  it('the picked card is Start here, laid out from now; the others follow', () => {
+    const o = dayOrder(day('08:00', { fixed: [], pick: 's3' }));
+    expect(o.order.map(x => x.id)).toEqual(['s3', 's1', 's2', 's4']);
+    expect(o.order[0]!.start).toBe(at('08:00'));
+    expect(o.order[1]!.start).toBe(at('10:00'));
+  });
+
+  it('it stays on top when it does not fit before an appointment, which is only said at the time to leave', () => {
+    expect(dayOrder(day('08:00', { pick: 's3' })).order[0]!.id).toBe('s3');
+    const o = dayOrder(day('08:50', { pick: 's3' }));
+    expect(o.order[0]!.id).toBe('s3');
+    expect(o.leave?.id).toBe('call');
+  });
+
+  it('a running card wins over the picked one', () => {
+    expect(head({ pick: 's3', running: { id: 's2', started: new Date(at('07:50')).toISOString() } })).toBe('s2');
+  });
+
+  it('a pick that is not in the day any more (done, taken off) is as none', () => {
+    expect(head({ pick: 'gone' })).toBe('s1');
+  });
+
+  it('Not now sends a card to the back; each comes round after the others have had their turn', () => {
+    expect(head({ later: ['s1'] })).toBe('s2');
+    expect(dayOrder(day('08:00', { fixed: [], later: ['s1'] })).order.map(x => x.id)).toEqual(['s2', 's3', 's4', 's1']);
+    expect(head({ later: ['s1', 's2', 's3'] })).toBe('s4');
+    expect(head({ later: ['s1', 's2', 's3', 's4'] })).toBe('s1'); // all passed: the longest ago first
+    expect(head({ later: ['s2', 's3', 's4', 's1'] })).toBe('s2');
+  });
+
+  it('after Not now, an appointment still to come is not the next card; one that is due is', () => {
+    expect(head({ cards: ['s1'], fixed: [dentist], later: ['s1'] })).toBe('s1'); // the only card left comes round
+    expect(head({ fixed: [dentist], later: ['s1'] })).toBe('s2');
+    expect(head({ fixed: [call], later: ['s1'] }, '08:50')).toBe('call');
+  });
+
+  it('an appointment passed with Not now does not take over again: it is said on the card', () => {
+    const o = dayOrder(day('08:50', { later: ['call'] }));
+    expect(o.order[0]!.id).toBe('s1');
+    expect(o.leave?.id).toBe('call');
   });
 });

@@ -402,6 +402,12 @@ export function planChanges(cs: ChangeSet, s: Snapshot, gen: Gen): Plan {
           patch.first = { id: firstId, title: s.tasks.get(firstId)?.title ?? refTitles.get(firstId) ?? '' };
           diffs.push({ field: 'first', before: d?.first?.id ?? null, after: firstId });
         }
+        // A card picked or passed by hand earlier in the day does not outrank the first card this change asks for.
+        if (firstId && ((d?.pick && d.pick !== firstId) || d?.later?.includes(firstId))) {
+          patch.pick = firstId;
+          patch.later = (d?.later ?? []).filter(x => x !== firstId);
+          if (!patch.first) diffs.push({ field: 'first', before: d?.pick ?? d?.first?.id ?? null, after: firstId });
+        }
         if (c.launches) {
           const L: Launch[] = c.launches.map((l, i) => ({ t: l.t.padStart(5, '0'), k: l.k ?? (i ? 'restart' : 'start'), ...(l.n ? { n: l.n } : {}) })).sort((a, b) => a.t.localeCompare(b.t));
           const was = d?.launches ?? [];

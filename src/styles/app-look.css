@@ -182,3 +182,8 @@
 .ld-row{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--line-2);border-radius:10px;background:var(--card)}
 .ld-row dt{font:600 12px var(--sans);color:var(--ink-2);overflow-wrap:anywhere}
 .ld-row dd{margin:0;font:500 14px var(--mono);overflow-wrap:anywhere;word-break:break-word}
+.first .leave{margin:0;font-weight:600;overflow-wrap:anywhere}
+/* "Not now" is pressed with a thumb; the quiet row takes its height. */
+.todayview .first .go.quiet .btn{min-height:44px}
+/* Four buttons and the grip on a row: on the narrowest phones they take the whole width under the text, a little closer. */
+@media (max-width:360px){.row .ctrls{grid-column:1 / -1;gap:var(--s1)}.row .ctrls>*{flex-shrink:0}}

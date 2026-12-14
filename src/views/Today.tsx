@@ -1,9 +1,9 @@
 // Today: the "Start here" card, the day's cards (its list and its fixed-time items, the same steps the Calendar shows) and the day navigator,
 // which edits any day's plan and first step (brief §5, Days).
 import { signal } from '@preact/signals';
-import { today, settings, currentStay, places, hereZone } from '../app/store';
+import { today, settings, currentStay, places, hereZone, clockNow } from '../app/store';
 import { T, dayCards, dayDoc, whereOf, candidates, carriedOn, cardsOn, minutesOn, isOpen, decisionsToCheck, personal, planEst, isWaiting, dayOrderOf, hasLogged, nudges, type T as Tk } from '../app/model';
-import { startTask, addToday, setPlanOrder, reopen, removeToday, movePlan, setFirst } from '../app/actions';
+import { startTask, addToday, setPlanOrder, reopen, removeToday, movePlan, setFirst, makeStartHere, notNow } from '../app/actions';
 import { openTask, openDone, pauseTimer, openPick, openMove, openNote, flows, DropButton } from '../app/sheets';
 import { Title, Meta, GoLink, timerLabel } from '../app/ui';
 import { ChainFold } from '../app/ChainFold';
@@ -63,12 +63,20 @@ function PlanGroupList({ g, k, optional, from, first, many, testid, proj, shown 
   );
 }
 
+/** The arrow to the top: "Start here" on a row. */
+const TO_TOP = <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14M12 20V9M7 13l5-5 5 5" /></svg>;
+/** Passes the card for today: the next one in the hand takes its place, with nothing asked. `others`: how many could. */
+const NotNow = ({ id, others }: { id: string; others: number }) =>
+  <button class="btn small ghost" type="button" data-testid="not-now" onClick={() => void notNow(id, others)}>{t('notNow')}</button>;
+/** The appointment it is time to leave for while Start here is a card, which stays. */
+type Leave = { time: string; title: string };
+
 /**
  * Start here (15 Nov: fewer buttons on the face). One main row: Start (Continue once time is logged; Pause while it runs) and Played; one quiet row:
  * Note, Move, Drop, and I'm stuck only for a card that was paused or carried over. A tap on the card opens its sheet, which holds the rest
  * (Swap, I started earlier, I'm stuck, the whole form). `tests/e2e/taps.spec.ts` keeps every quick change within the taps it took before.
  */
-function FirstCard({ tk }: { tk: Tk }) {
+function FirstCard({ tk, others, leave }: { tk: Tk; others: number; leave?: Leave }) {
   const run = !!tk.started;
   const hasGo = !!tk.link || !!tk.prompt || !!tk.app;
   const stuckOnFace = !run && (hasLogged(tk.id) || !!tk.resume || (tk.carried || 0) > 0);
@@ -80,6 +88,7 @@ function FirstCard({ tk }: { tk: Tk }) {
       <p class="t"><Title s={tk.title} /></p>
       {tk.starter && !run && <p class="starter">{t('starterIs', { s: tk.starter })}</p>}
       <p class="meta"><Meta tk={tk} /></p>
+      {leave && <p class="leave" data-testid="first-leave">{t('leaveFor', { t: leave.time, title: leave.title })}</p>}
       <ChainFold tk={tk} />
       {tk.resume && <p class="resume">{t('resume', { text: tk.resume })}</p>}
       <div class="go">
@@ -101,6 +110,7 @@ function FirstCard({ tk }: { tk: Tk }) {
       <div class="go quiet">
         <button class="btn small ghost" type="button" data-testid="first-note" onClick={() => openNote(tk.id)}>{t('note')}</button>
         {!run && <button class="btn small ghost" type="button" data-testid="first-move" onClick={() => openMove(tk.id)}>{t('moveShort')}</button>}
+        <NotNow id={tk.id} others={others} />
         {!run && <DropButton key={tk.id} tk={tk} />}
         {stuckOnFace && <button class="btn small ghost" type="button" onClick={() => flows.stuck(tk.id)} data-testid="stuck">{t('imStuck')}</button>}
       </div>
@@ -110,7 +120,7 @@ function FirstCard({ tk }: { tk: Tk }) {
 }
 
 /** Start here when a fixed-time item has taken over (src/domain/dayOrder.ts): its time, when to leave, and what can be done with it. A standing item not yet placed on the day has a card to edit only. */
-function FixedFirst({ tk, time, leave }: { tk: Tk; time: string; leave: string }) {
+function FixedFirst({ tk, time, leave, others }: { tk: Tk; time: string; leave: string; others: number }) {
   return (
     <section class="first focus tap" data-testid="first" data-task={tk.id} data-fixed="1" onClick={openFromBody(tk.id)} tabIndex={0} onKeyDown={openOnKey(tk.id)}>
       <div class="top">
@@ -125,12 +135,13 @@ function FixedFirst({ tk, time, leave }: { tk: Tk; time: string; leave: string }
           <button class="btn" type="button" data-testid="start-played" onClick={() => openDone(tk.id)}>{t('done')}</button>
         </div>
       )}
+      <div class="go quiet"><NotNow id={tk.id} others={others} /></div>
     </section>
   );
 }
 
 /** Start here when nothing on the list is open: the step the list would pick next, one tap from started. */
-function SuggestCard({ tk, played }: { tk: Tk; played: boolean }) {
+function SuggestCard({ tk, played, others }: { tk: Tk; played: boolean; others: number }) {
   const start = async () => { await addToday(tk.id, true); await startTask(tk.id); };
   return (
     <section class="first focus" data-testid="first" data-task={tk.id}>
@@ -147,6 +158,7 @@ function SuggestCard({ tk, played }: { tk: Tk; played: boolean }) {
       </div>
       <div class="go quiet">
         {!played && <button class="btn small ghost" type="button" onClick={openPlanDay} data-testid="checkin">{t('planTheDay')}</button>}
+        <NotNow id={tk.id} others={others} />
         <DropButton key={tk.id} tk={tk} />
       </div>
     </section>
@@ -188,7 +200,7 @@ function Row({ tk, n, k, optional, at, shown }: { tk: Tk; n: number; k: string; 
             <button class="icon-btn" type="button" onClick={() => removeToday(tk.id, k)} aria-label={t('takeOff')}>×</button>
           </>
           : run ? <><button class="icon-btn" type="button" onClick={() => pauseTimer(tk.id)} aria-label={t('pause')}>❚❚</button><button class="icon-btn ok" type="button" onClick={() => openDone(tk.id)} aria-label={t('done')}>✓</button></>
-            : <><button class="icon-btn" type="button" onClick={() => startTask(tk.id)} aria-label={timerLabel(tk)} data-testid="row-start">▶</button><button class="icon-btn ok" type="button" onClick={() => openDone(tk.id)} aria-label={t('done')} data-testid="row-done">✓</button></>}
+            : <><button class="icon-btn" type="button" onClick={() => void makeStartHere(tk.id)} aria-label={t('startHere')} title={t('startHere')} data-testid="row-first">{TO_TOP}</button><button class="icon-btn" type="button" onClick={() => startTask(tk.id)} aria-label={timerLabel(tk)} data-testid="row-start">▶</button><button class="icon-btn ok" type="button" onClick={() => openDone(tk.id)} aria-label={t('done')} data-testid="row-done">✓</button></>}
         <button class="icon-btn" type="button" onClick={() => openTask(tk.id)} aria-label={t('details')} data-testid="details">⋯</button>
       </div>
     </li>
@@ -286,17 +298,22 @@ export function Today() {
   const lo = work.reduce((a, id) => { const x = T(id)!; return a + (personal(x)?.lo ?? x.est ?? 0); }, 0);
   const hi = work.reduce((a, id) => { const x = T(id)!; return a + (personal(x)?.hi ?? x.est ?? 0); }, 0);
   const more = open.length - (fid && open.includes(fid) ? 1 : 0);
-  // Nothing open on the list: Start here still shows, with the step the list would pick next.
-  const s = !fid && !(af && every.length && !plan.length) ? candidates()[0] : undefined;
+  // Who could take Start here from the card that has it: the other steps, and an appointment that is due.
+  const others = dorder.filter(x => x.id !== fid && (x.kind === 'step' || x.start <= clockNow.value)).length;
+  const leave = day.leave && T(day.leave.id) ? { time: wallOf(day.leave.start, zone), title: T(day.leave.id)!.title } : undefined;
+  // Nothing open on the list: Start here still shows, with the step the list would pick next (those passed with "Not now" last).
+  const pool = !fid && !(af && every.length && !plan.length) ? candidates() : [];
+  const passed = d?.later ?? [];
+  const s = pool.find(x => !passed.includes(x.id)) ?? passed.map(id => pool.find(x => x.id === id)).find(Boolean);
   const checks = decisionsToCheck(k);
   return (
     <div class="todayview" data-testid="todayview">
       <Navigator k={k} />
       <StayNotice />
       <HomeCardNow />
-      {fid && fo ? (fo.kind === 'fixed' && !T(fid)!.started ? <FixedFirst tk={T(fid)!} time={wallOf(fo.at!, zone)} leave={wallOf(fo.start, zone)} /> : <FirstCard tk={T(fid)!} />) : af && every.length && !plan.length ? (
+      {fid && fo ? (fo.kind === 'fixed' && !T(fid)!.started ? <FixedFirst tk={T(fid)!} time={wallOf(fo.at!, zone)} leave={wallOf(fo.start, zone)} others={others} /> : <FirstCard tk={T(fid)!} others={others} leave={leave} />) : af && every.length && !plan.length ? (
         <section class="first" data-testid="area-nothing"><p class="t">{t('areaNothing', { area: areaName(af) })}</p></section>
-      ) : s ? <SuggestCard tk={s} played={live.length > 0} /> : !live.length ? (
+      ) : s ? <SuggestCard tk={s} played={live.length > 0} others={pool.length - 1} /> : !live.length ? (
         <section class="first" data-testid="first">
           <Rings />
           <p class="eyebrow">{t('noListYet')}</p>

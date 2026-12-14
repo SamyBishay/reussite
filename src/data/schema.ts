@@ -4,7 +4,7 @@ import type { Repeat } from '../domain/repeat';
 import type { Option } from '../domain/decision';
 export type { Repeat, Option };
 
-export const SCHEMA_VERSION = 10;
+export const SCHEMA_VERSION = 11;
 
 export type SuitId = 'S' | 'D' | 'C' | 'H';
 export type By = 'me' | 'ai';
@@ -192,6 +192,10 @@ export interface Day {
   load?: number;
   /** When the Sunday review was done on this day. */
   review?: string | null;
+  /** Start here by hand (schema 11): the card last played or picked that day. It stays on top until done, passed or another is chosen. */
+  pick?: string | null;
+  /** "Not now" (schema 11): the cards passed that day, the longest ago first. They go to the back of the Start here queue. */
+  later?: string[];
   [extra: string]: unknown;
 }
 

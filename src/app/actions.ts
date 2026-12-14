@@ -57,6 +57,30 @@ export async function startTask(id: string, startedAt?: Date, cause = 'startTask
   // The first session freezes the estimate the learning uses (brief §5).
   const freeze = tk && tk.est0 == null && tk.est ? { est0: tk.est } : {};
   await patchTask(id, { started: (startedAt ?? new Date()).toISOString(), stillAt: null, ...freeze }, cause);
+  await pickCard(id, cause); // played: it is Start here until done, passed or another is chosen
+}
+
+/** Start here by hand, for today: this card, and not passed any more. */
+async function pickCard(id: string, cause: string) {
+  const k = today.value, d = dayDoc(k), later = d?.later ?? [];
+  if (d?.pick === id && !later.includes(id)) return;
+  await dayPatch(k, { pick: id, later: later.filter(x => x !== id) }, undefined, cause);
+}
+/** "Start here" on a card of the hand: a timer running on another stops, as it does when another is started. */
+export async function makeStartHere(id: string) {
+  const cur = running(), tk = T(id);
+  if (!tk) return;
+  if (cur && cur.id !== id) await stopTimer(cur, 'switched', undefined, 'makeStartHere');
+  await pickCard(id, 'makeStartHere');
+  toast(t('startHereToast', { title: tk.title }));
+}
+/** "Not now": the card goes to the back of today's Start here queue. It keeps its place in the hand, its slot and its deadline. */
+export async function notNow(id: string, others: number) {
+  if (!others) { toast(t('notNowOnly')); return; }
+  const cur = running();
+  if (cur?.id === id) await stopTimer(cur, 'switched', undefined, 'notNow');
+  const k = today.value, d = dayDoc(k);
+  await dayPatch(k, { pick: d?.pick === id ? null : d?.pick ?? null, later: [...(d?.later ?? []).filter(x => x !== id), id] }, undefined, 'notNow');
 }
 
 /** Stop the timer. `minutes` overrides the clock ("I stopped at…") and saves the session as corrected. */
@@ -359,7 +383,8 @@ export async function setFirst(id: string, k = today.value) {
   if (!tk) return;
   const p = rawPlan(k).filter(x => x !== id);
   p.unshift(id);
-  await dayPatch(k, { plan: p, first: { id, title: tk.title } }, undefined, 'setFirst');
+  const later = (dayDoc(k)?.later ?? []).filter(x => x !== id);
+  await dayPatch(k, { plan: p, first: { id, title: tk.title }, ...(k === today.value ? { pick: id, later } : {}) }, undefined, 'setFirst');
   if (k === today.value) toast(t('startHereToast', { title: tk.title }));
 }
 export async function closeDay(firstId: string | null, newTitle: string) {

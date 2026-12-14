@@ -99,7 +99,9 @@ export async function dealHand(k: string, items: readonly PlanItem[], o: { befor
   const finalPlan = [...done.filter(id => !plan.includes(id)), ...plan];
   await dayPatch(k, {
     plan: finalPlan, checkin: new Date().toISOString(), optional,
-    first: first ? { id: first, title: T(first)?.title ?? '' } : null, ...o.patch,
+    first: first ? { id: first, title: T(first)?.title ?? '' } : null,
+    // A hand dealt again: its first card is Start here, over a card picked before.
+    ...(first && dayDoc(k)?.pick ? { pick: first, later: (dayDoc(k)?.later ?? []).filter(x => x !== first) } : {}), ...o.patch,
   }, plan, 'dealHand'); // what the plan puts on the day leaves any other day's list (a card is on one list)
   await planDaySlots(k, 'dealHand'); // the plan's time: a slot for each planned step, never an `at`
   return first;

@@ -237,6 +237,14 @@ describe('migrations 2 → 3, 3 → 4, 4 → 5, 5 → 6, 6 → 7, 7 → 8 and 8 
     expect(out.tasks![0]).not.toHaveProperty('missed');
   });
 
+  it('10 → 11 changes nothing: a day has no card picked and none passed until one is written', () => {
+    const data = { days: [{ id: '2026-12-14', _v: 10, _hlc: { plan: 'h' }, date: '2026-12-14', plan: ['a'], odd: 1 }], memory: [], exchanges: [] };
+    const out = migrateData(structuredClone(data), 10, 11);
+    expect(out).toEqual(data);
+    expect(out.days![0]).not.toHaveProperty('pick');
+    expect(out.days![0]).not.toHaveProperty('later');
+  });
+
   it('changes no data: migrations 2 → 3, 3 → 4 and 5 → 6 are the identity', () => {
     const data = { tasks: [{ id: 'a', _v: 2, _hlc: { title: 'h' }, title: 'x', odd: 1 }], memory: [], exchanges: [] };
     expect(migrateData(structuredClone(data), 2, 3)).toEqual(data);

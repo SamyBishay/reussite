@@ -39,6 +39,10 @@ export interface DayOrderInput {
   running?: { id: string; started: string } | null;
   /** Cards marked "if there's room": they come after the others and never count as `over`. */
   optional?: ReadonlySet<string>;
+  /** The card (or fixed item) the person played or picked today: Start here while it is in `cards` or `fixed`. */
+  pick?: string | null;
+  /** Those passed with "Not now" today, the longest ago first: at the back of the queue until the others have had their turn. */
+  later?: readonly string[];
 }
 
 export interface OrderItem {
@@ -58,12 +62,64 @@ export interface DayOrder {
   missed: string[];
   /** Minutes of planned steps (not the optional ones) that don't fit before the day's end. */
   over: number;
+  /** The fixed item it is time to leave for while Start here is a card (which stays): said on the card. */
+  leave?: OrderItem;
 }
 
 /** A fixed item takes over from the step in hand this long before it is needed, in minutes. */
 export const marginOf = (est: number): number => Math.max(MIN_MARGIN, Math.round(0.2 * est));
 
+/**
+ * The day's order, Start here first. Who is first: the running card; else the one picked by hand; else the first in the laid-out
+ * day that was not passed with "Not now" (all passed: the one passed longest ago, so they come round again). A fixed item takes
+ * over from a card nobody chose when it is time to leave; over a running or picked card it is only said (`leave`).
+ */
 export function dayOrder(i: DayOrderInput): DayOrder {
+  const known = (id: string | null | undefined): id is string => !!id && (i.cards.includes(id) || i.fixed.some(f => f.id === id));
+  const later = (i.later ?? []).filter(known);
+  const passed = new Set(later);
+  const runningId = i.running?.id ?? null;
+  let day = layout(i, null);
+  const present = (id: string | null | undefined) => !!id && day.order.some(x => x.id === id);
+  const held = present(runningId) ? runningId! : present(i.pick) ? i.pick! : null;
+  let head = held;
+  if (!head && passed.size) {
+    const top = day.order[0];
+    const steps = day.order.filter(x => x.kind === 'step');
+    // A fixed item that is due stays on top; one still to come is not the "next card".
+    head = top && top.kind === 'fixed' && !passed.has(top.id) && top.start <= i.now ? top.id
+      : steps.find(x => !passed.has(x.id))?.id ?? later.find(present) ?? top?.id ?? null;
+  }
+  head ??= day.order[0]?.id ?? null;
+  const item = day.order.find(x => x.id === head);
+  if (!item) return day;
+  // A step put first is laid out from now, whatever gap it fits: the person is doing it.
+  if (item.kind === 'step' && day.order[0] !== item && item.id !== runningId) day = layout(i, item.id);
+  const order = day.order;
+  const at = order.findIndex(x => x.id === head);
+  order.unshift(...order.splice(at, 1));
+
+  // A fixed item takes over when the card in hand, and its margin, would run into the time to leave.
+  const first = order[0]!;
+  const upcoming = day.upcoming;
+  let leave: OrderItem | undefined;
+  if (upcoming && first.kind === 'step' && order.includes(upcoming)) {
+    const e = day.estOf(first.id);
+    const startedAt = i.running ? Date.parse(i.running.started) : NaN;
+    const remaining = first.id === runningId && Number.isFinite(startedAt) ? Math.max(0, e - (i.now - Math.min(startedAt, i.now)) / MIN) : e;
+    if (i.now + (remaining + marginOf(e)) * MIN > upcoming.start) {
+      if (held || passed.has(upcoming.id)) leave = upcoming;
+      else { order.splice(order.indexOf(upcoming), 1); order.unshift(upcoming); }
+    }
+  }
+
+  // A standing item not placed on the day is not a card of the day: alone, it is Start here only once it is time to leave.
+  if (order.length === 1 && i.fixed.some(f => f.standing && f.id === order[0]!.id) && i.now + MIN_MARGIN * MIN < order[0]!.start) order.pop();
+  return { order, missed: day.missed, over: day.over, ...(leave ? { leave } : {}) };
+}
+
+/** The day laid out against the clock, in time order. `lead`: a step placed first, from now. */
+function layout(i: DayOrderInput, lead: string | null): { order: OrderItem[]; missed: string[]; over: number; upcoming?: OrderItem; estOf: (id: string) => number } {
   const estOf = (id: string): number => { const e = i.est(id); return typeof e === 'number' && e > 0 ? e : DEFAULT_EST; };
   const runningId = i.running?.id ?? null;
   const startedAt = i.running ? Date.parse(i.running.started) : NaN;
@@ -72,7 +128,6 @@ export function dayOrder(i: DayOrderInput): DayOrder {
   // Fixed-time items: windows that are busy, or running, or missed.
   const missed: string[] = [];
   const blocks: OrderItem[] = [];
-  const standing = new Set(i.fixed.filter(f => f.standing).map(f => f.id));
   let busyUntil = Math.max(i.now, i.floor);
   const runItems: OrderItem[] = [];
   for (const f of [...i.fixed].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))) {
@@ -94,11 +149,18 @@ export function dayOrder(i: DayOrderInput): DayOrder {
   if (runStep) busyUntil = Math.max(busyUntil, runStep.end);
 
   // The rest fill the gaps in planned order, the optional ones after the others.
-  const rest = i.cards.filter(id => id !== run);
+  const first = lead && lead !== run && i.cards.includes(lead) ? lead : null;
+  const passed = (i.later ?? []).filter(id => id !== run && id !== first && i.cards.includes(id));
+  const rest = i.cards.filter(id => id !== run && id !== first && !passed.includes(id));
   const optional = i.optional ?? new Set<string>();
-  const pending = [...rest.filter(id => !optional.has(id)), ...rest.filter(id => optional.has(id))];
+  const pending = [...rest.filter(id => !optional.has(id)), ...rest.filter(id => optional.has(id)), ...passed];
   const placed: OrderItem[] = [];
   let cursor = busyUntil;
+  if (first) {
+    const start = run ? cursor : Math.max(i.now, i.floor);
+    placed.push({ id: first, kind: 'step', start, end: start + estOf(first) * MIN });
+    cursor = Math.max(cursor, start + estOf(first) * MIN);
+  }
   while (pending.length) {
     const next = blocks.find(b => b.end > cursor);
     if (next && next.start <= cursor) { cursor = next.end; continue; }
@@ -113,24 +175,9 @@ export function dayOrder(i: DayOrderInput): DayOrder {
   const order = [...runItems, ...(runStep ? [runStep] : []), ...blocks, ...placed]
     .sort((a, b) => a.start - b.start || (a.kind === b.kind ? 0 : a.kind === 'fixed' ? -1 : 1));
 
-  // A fixed item takes over when the step in hand, and its margin, would run into the time to leave.
-  const upcoming = blocks[0];
-  const first = order[0];
-  if (upcoming && first && first.kind === 'step') {
-    const e = estOf(first.id);
-    const remaining = first.id === run ? Math.max(0, e - (i.now - startedMs) / MIN) : e;
-    if (i.now + (remaining + marginOf(e)) * MIN > upcoming.start) {
-      order.splice(order.indexOf(upcoming), 1);
-      order.unshift(upcoming);
-    }
-  }
-
-  // A standing item not placed on the day is not a card of the day: alone, it is Start here only once it is time to leave.
-  if (order.length === 1 && standing.has(order[0]!.id) && i.now + MIN_MARGIN * MIN < order[0]!.start) order.pop();
-
   let over = 0;
   for (const p of placed) if (!optional.has(p.id) && p.end > i.end) over += (p.end - Math.max(p.start, i.end)) / MIN;
-  return { order, missed, over: Math.round(over) };
+  return { order, missed, over: Math.round(over), ...(blocks[0] ? { upcoming: blocks[0] } : {}), estOf };
 }
 
 

@@ -130,6 +130,12 @@ const v9: Migration = data => data;
  */
 const v10: Migration = data => data;
 
+/**
+ * 10 → 11 (Start here by hand): a day may carry `pick` (the card played or picked) and `later` (those passed with Not now). Nothing
+ * stored changes. The bump keeps a device on schema 10 from reading a schema 11 batch and showing another card as Start here.
+ */
+const v11: Migration = data => data;
+
 /** What the 6 → 7 migration did: projects given an outcome (they had a goal to copy), and steps given `advances`. */
 export interface GoalsReport { outcomes: number; steps: number }
 export function goalsReport(before: Data, after: Data): GoalsReport {
@@ -148,7 +154,7 @@ export function goalsReport(before: Data, after: Data): GoalsReport {
 }
 
 /** migrations[i] upgrades from version i+1 to version i+2. Version 1 is the first v2 schema. */
-export const MIGRATIONS: Migration[] = [v2, v3, v4, v5, v6, v7, v8, v9, v10];
+export const MIGRATIONS: Migration[] = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11];
 
 export function migrateData(data: Data, from: number, to = SCHEMA_VERSION, list = MIGRATIONS): Data {
   let out = data;

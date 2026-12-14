@@ -165,15 +165,15 @@ test('dragging a step with a time on the hour grid changes its time', async ({ p
   // The grid opens with now in the middle (placed over the first moments); scroll it so the 10:00 step is well clear of the sticky date row, as a person would.
   await page.waitForTimeout(1000);
   await page.getByTestId('calendar-grid').dispatchEvent('wheel');
-  await page.locator('.sx__view-container').evaluate(v => { v.scrollTop = 300; });
+  await page.locator('.sx__view-container').evaluate(v => { v.scrollTop = 600; });
   await page.waitForTimeout(300);
   const b = (await ev.boundingBox())!;
   await page.mouse.move(b.x + b.width / 2, b.y + 6);
   await page.mouse.down();
-  for (let i = 1; i <= 10; i++) { await page.mouse.move(b.x + b.width / 2, b.y + 6 + (96 * i) / 10); await page.waitForTimeout(25); }
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(b.x + b.width / 2, b.y + 6 + (192 * i) / 10); await page.waitForTimeout(25); }
   await page.mouse.up();
-  // Two hours further down the grid (48 px an hour) once the write has come back.
-  await expect.poll(async () => Math.round(((await ev.boundingBox())?.y ?? 0) - b.y)).toBeGreaterThan(80);
+  // Two hours further down the grid (96 px an hour, the default) once the write has come back.
+  await expect.poll(async () => Math.round(((await ev.boundingBox())?.y ?? 0) - b.y)).toBeGreaterThan(160);
   await page.goto('/#task/t3');
   await expect(sheet(page).locator('input[name=at]')).toHaveValue('12:00');
 });

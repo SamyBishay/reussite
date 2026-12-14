@@ -20,6 +20,27 @@
 .sxhost .sx__calendar{border:0;border-radius:0}
 .sxhost .sx__ripple{display:none}
 
+/* The grid and, on a phone, the zoom buttons over its bottom corner. On a computer they sit in the bar, beside Day and Week. */
+.sxwrap{position:relative;flex:1 1 0;min-height:200px;min-width:0;display:flex;flex-direction:column}
+.calzoom{display:flex;gap:var(--s2)}
+.calbar .calzoom{margin-right:auto}
+.calzoom .icon-btn:disabled{opacity:.4}
+.sxwrap>.calzoom{position:absolute;right:8px;bottom:8px;z-index:1}
+.sxwrap>.calzoom .icon-btn{background:var(--card);border:1px solid var(--line);box-shadow:0 2px 8px rgb(0 0 0 / .25)}
+/* Two fingers on the grid zoom the hours (CalendarGrid.tsx), so the browser only pans there. */
+.sxhost[data-mode="day"] .sx__view-container,.sxhost[data-mode="week"] .sx__view-container{touch-action:pan-x pan-y}
+
+/* An event's padding is on its inner box, so a short one can give all its height to the name. */
+.sxhost .sx__time-grid-event{container-type:size;padding:0 4px}
+.sxhost .sx__time-grid-event-inner{padding:3px 0}
+@container (max-height:32px){
+  .sxhost .sx__time-grid-event-inner{padding:0;display:flex;align-items:center;font-size:11px;line-height:1}
+  .sxhost .sx__time-grid-event-inner>*{min-width:0;max-width:100%}
+  .sxhost .sx__time-grid-event-inner .sx__time-grid-event-title{line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sxhost .sx__time-grid-event-inner .sx__time-grid-event-location,.sxhost .sx__time-grid-event-inner .sx__time-grid-event-time{display:none}
+}
+@container (max-height:11px){.sxhost .sx__time-grid-event-inner{font-size:9px}}
+
 /* On a phone the date row is one line ("SUN 1"), so the hours get the room. */
 @media (max-width:767px){
   .sxhost .sx__week-grid__date{flex-flow:row;justify-content:center;gap:var(--s2);padding:2px 0;min-height:40px}
@@ -80,6 +101,9 @@
 .sxhost .sx__list-day-header{background:var(--accent-soft);color:var(--ink-2)}
 .sxhost .sx__list-event:not(.is-timed) .sx__list-event-times,.sxhost .sx__event:not(.is-timed) .sx__list-event-times{display:none}
 .sxhost .sx__list-event-title{font-weight:600}
+
+/* Nor a gliding scroll: the grid is placed at once, and a zoom measures where it is, not where it is on the way to. */
+.sxhost .sx__view-container{scroll-behavior:auto}
 
 /* No sliding between periods: the bar's arrows jump, and a slide would pass the page's edge. */
 .sxhost .sx__view-container,.sxhost .sx__slide-left,.sxhost .sx__slide-right,.sxhost .sx__week-grid *{animation:none!important}

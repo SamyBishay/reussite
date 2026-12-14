@@ -7,13 +7,14 @@ import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { settings, today } from '../app/store';
-import { calMode as mode, setCalMode as setMode, isPhone, PHONE_DAYS, go, type CalMode } from '../app/nav';
+import { calMode as mode, setCalMode as setMode, isPhone, PHONE_DAYS, go, calHourPx, zoomCal, type CalMode } from '../app/nav';
 import { openFold } from '../app/More';
 import { PeriodNav } from '../app/PeriodNav';
 import { Log } from './Log';
 import { Footer } from '../app/Footer';
 import { t, fmtDate, lang } from '../i18n';
 import { addDays } from '../domain/dates';
+import { HOUR_PX } from '../domain/calZoom';
 import { weekOf } from '../domain/calendar';
 import { feedId } from '../app/feed';
 import type { GridProps } from './CalendarGrid';
@@ -71,15 +72,26 @@ export function Calendar() {
     : fmtDate(a.slice(0, 8) + '01', { month: 'long', year: 'numeric' });
   // A week starts on Monday, except on a phone, where the three days start on the date shown.
   const shown = m === 'week' && !phone ? week[0]! : a;
+  // How tall the hours are, on the two views that have them: beside Day and Week on a computer, in the grid's corner on a phone.
+  const zoom = (m === 'day' || m === 'week') && (
+    <div class="calzoom" role="group" aria-label={t('calZoom')}>
+      <button type="button" class="icon-btn" onClick={() => zoomCal(-1)} disabled={calHourPx.value === HOUR_PX[0]} aria-label={t('calZoomOut')} title={t('calZoomOut')} data-testid="cal-zoom-out">−</button>
+      <button type="button" class="icon-btn" onClick={() => zoomCal(1)} disabled={calHourPx.value === HOUR_PX[HOUR_PX.length - 1]} aria-label={t('calZoomIn')} title={t('calZoomIn')} data-testid="cal-zoom-in">+</button>
+    </div>
+  );
   return (
     <div class="calview" data-testid="calendar">
       <div class="calbar">
         {seg}
+        {!phone && zoom}
         <PeriodNav class="calnav" name={t('calView')} label={title} away={a !== td} onToday={() => (anchor.value = null)}
           onPrev={() => step(-1)} onNext={() => step(1)} prevLabel={t('calPrev')} nextLabel={t('calNext')}
           testids={{ prev: 'cal-prev', next: 'cal-next', label: 'cal-title' }} />
       </div>
-      {Grid ? <Grid mode={m as Exclude<CalMode, 'log'>} date={shown} /> : <p class="hint" data-testid="calendar-loading">{t('loading')}</p>}
+      <div class="sxwrap">
+        {Grid ? <Grid mode={m as Exclude<CalMode, 'log'>} date={shown} /> : <p class="hint" data-testid="calendar-loading">{t('loading')}</p>}
+        {phone && zoom}
+      </div>
       {!phone && <p class="hint calhint">{t('calHint')}</p>}
       {!feedId.value && <p class="hint calfeed" data-testid="cal-feed-line">{t('calFeedLine')} <button type="button" class="lnk linkbtn" onClick={openCalendarSettings} data-testid="cal-feed-link">{t('calFeedLink')}</button></p>}
     </div>

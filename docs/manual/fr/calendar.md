@@ -8,6 +8,8 @@ Sur un Réussite tout neuf, cet onglet arrive avec votre première carte ou obli
 
 ![Un jour, avec ses heures](shot:calendar-day)
 
+Dans Jour et Semaine (3 jours sur un téléphone), vous pouvez **zoomer sur les heures** : **−** et **+** à côté des vues (sur un téléphone, dans le coin en bas de la grille), deux doigts sur la grille, ou Ctrl + molette (un pincement au pavé tactile) sur un ordinateur. L’heure que vous regardez reste en place, et cet appareil retient le niveau. Une carte courte garde son nom, sur une ligne.
+
 ## Ce que montre un jour
 
 Le calendrier ne sert qu’à ce qui a une **heure fixe**. Les cartes du jour et les échéances sont dans [Aujourd’hui](daily-loop.md) . Chaque élément du calendrier est aussi une carte de la main de son jour dans Aujourd’hui : la même carte, donc changer l’une, c’est changer l’autre.

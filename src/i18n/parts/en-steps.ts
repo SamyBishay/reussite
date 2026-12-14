@@ -481,6 +481,9 @@ export const enSteps = {
   // phase 1: calendar
   calView: 'Calendar view',
   calDay: 'Day',
+  calZoom: 'Zoom',
+  calZoomIn: 'Zoom in',
+  calZoomOut: 'Zoom out',
   calWeek: 'Week',
   calThreeDays: '3 days',
   calAgenda: 'Agenda',

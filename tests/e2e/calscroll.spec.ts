@@ -50,7 +50,7 @@ test('another day opens near 08:00 or its first event, and the grid is not re-sc
   // 40 days on there is nothing: 07:30 is at the top, so 08:00 is in the first fifth.
   await expect.poll(() => page.evaluate(() => {
     const v = document.querySelector('.sx__view-container') as HTMLElement;
-    return Math.round(v.scrollTop / 0.8);
+    return Math.round(v.scrollTop / 1.6); // 96 px an hour, the default
   })).toBe(450);
   expect(await nowAt(page)).toBeNull();
   // The person scrolls; a tick of the clock does not move the grid back.

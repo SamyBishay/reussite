@@ -8,6 +8,8 @@ The tab is one screen tall, like Home: the page itself never scrolls, only the g
 
 ![A day, with its hours](shot:calendar-day)
 
+In Day and Week (3 days on a phone) you can **zoom the hours**: **−** and **+** beside the views (on a phone, in the grid's bottom corner), two fingers on the grid, or Ctrl + scroll (a trackpad pinch) on a computer. The time you are looking at stays where it is, and this device remembers the level. A short card keeps its name, on one line.
+
 ## What a day shows
 
 The calendar is for things **at a fixed time**. Your day’s cards and what is due are in [Today](daily-loop.md). Every item on the calendar is also a card in its day's hand in Today: the same card, so a change in one is a change in the other.

@@ -18,7 +18,8 @@ import { readSlot } from '../domain/slots';
 import { openTask } from '../app/sheets';
 import { dayView } from './Today';
 import { deviceZone } from '../domain/zones';
-import { isPhone, PHONE_DAYS, type CalMode } from '../app/nav';
+import { isPhone, PHONE_DAYS, calHourPx, zoomCal, type CalMode } from '../app/nav';
+import { wheelZoom, pinchZoom } from '../domain/calZoom';
 import { t, lang } from '../i18n';
 import { addDays } from '../domain/dates';
 import { appSlot, calViewEvents, type CalViewEvent } from '../domain/calView';
@@ -77,6 +78,12 @@ export function CalendarGrid({ mode, date }: GridProps) {
   const latest = useRef({ mode, date });
   latest.current = { mode, date };
   const zone = hereZone.value || deviceZone();
+  const hourPx = calHourPx.value;
+  /** The height on screen a gesture zooms around; null for the buttons, which keep the middle of the visible hours. */
+  const zoomAt = useRef<number | null>(null);
+  const shownPx = useRef(hourPx);
+  /** The hour being held in place while the library draws the new scale: a second step before then keeps the same one. */
+  const holding = useRef<{ minute: number; y: number } | null>(null);
   const language = lang.value;
   const phone = isPhone();
 
@@ -102,7 +109,7 @@ export function CalendarGrid({ mode, date }: GridProps) {
       locale, firstDayOfWeek: 1, timezone: zone as never, isDark: false, isResponsive: false,
       // The library looks a language up by its locale without the hyphen (frFR, enGB); under 'fr-FR' none of these was ever found, and its English keys showed.
       translations: { [locale.replace('-', '')]: text },
-      weekOptions: { gridHeight: 1152, nDays: 7, eventWidth: 96, gridStep: 60 },
+      weekOptions: { gridHeight: calHourPx.value * 24, nDays: 7, eventWidth: 96, gridStep: 60 },
       monthGridOptions: { nEventsPerDay: 4 },
       calendars: {
         S: { colorName: 'S', lightColors: colors('S'), darkColors: colors('S') }, D: { colorName: 'D', lightColors: colors('D'), darkColors: colors('D') },
@@ -149,11 +156,38 @@ export function CalendarGrid({ mode, date }: GridProps) {
     api.current = { controls, sync };
     const stopMoving = () => { scroll.current.moved = true; };
     for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) el.addEventListener(ev, stopMoving, { passive: true });
+    // Zoom the hours, not the page: Ctrl + wheel (a trackpad pinch arrives as that) and two fingers on a touch screen, over the hour grid.
+    const onGrid = () => latest.current.mode === 'day' || latest.current.mode === 'week';
+    let built = 0, spread = 0;
+    const step = (n: 1 | -1, y: number) => { zoomAt.current = y; zoomCal(n); };
+    const onWheel = (ev: WheelEvent) => {
+      if (!ev.ctrlKey || !onGrid()) return;
+      ev.preventDefault();
+      const w = wheelZoom(built, ev.deltaY, ev.deltaMode);
+      built = w.built;
+      if (w.step) step(w.step, ev.clientY);
+    };
+    const fingers = (ev: TouchEvent) => ev.touches.length === 2 ? Math.hypot(ev.touches[0]!.clientX - ev.touches[1]!.clientX, ev.touches[0]!.clientY - ev.touches[1]!.clientY) : 0;
+    const onPinchStart = (ev: TouchEvent) => { spread = fingers(ev); };
+    const onPinch = (ev: TouchEvent) => {
+      const now = fingers(ev);
+      if (!now || !onGrid()) return;
+      ev.preventDefault();
+      const n = pinchZoom(spread, now);
+      if (n) { spread = now; step(n, (ev.touches[0]!.clientY + ev.touches[1]!.clientY) / 2); }
+      else if (!spread) spread = now;
+    };
+    // Safari zooms the page on its own gesture events, whatever the touch handlers do.
+    const noPageZoom = (ev: Event) => { if (onGrid()) ev.preventDefault(); };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchstart', onPinchStart, { passive: true });
+    el.addEventListener('touchmove', onPinch, { passive: false });
+    el.addEventListener('gesturestart', noPageZoom);
     calendar.render(el);
     const stop = effect(() => { void [clockNow.value, tasks.value, days.value, projects.value, places.value, stays.value, addresses.value, settings.value, lang.value]; sync(); });
     move(controls, latest.current.mode, latest.current.date, phone);
     settle();
-    return () => { stop(); scroll.current.token++; for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) el.removeEventListener(ev, stopMoving); calendar.destroy(); api.current = null; };
+    return () => { stop(); scroll.current.token++; el.removeEventListener('wheel', onWheel); el.removeEventListener('touchstart', onPinchStart); el.removeEventListener('touchmove', onPinch); el.removeEventListener('gesturestart', noPageZoom); for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) el.removeEventListener(ev, stopMoving); calendar.destroy(); api.current = null; };
   }, [language, zone, phone]);
 
   // A new view or date from the bar.
@@ -164,6 +198,34 @@ export function CalendarGrid({ mode, date }: GridProps) {
     a.sync();
     settle();
   }, [mode, date]);
+
+  // A new scale: the hour under the gesture (or in the middle of the visible hours) stays where it is on screen.
+  useEffect(() => {
+    const a = api.current, el = host.current;
+    if (!a || !el || shownPx.current === hourPx) return;
+    shownPx.current = hourPx;
+    const view = el.querySelector<HTMLElement>('.sx__view-container'), grid = el.querySelector<HTMLElement>('.sx__week-grid');
+    const s = scroll.current, mine = ++s.token;
+    let held = holding.current;
+    if (view && grid && (!held || zoomAt.current != null)) {
+      const head = el.querySelector<HTMLElement>('.sx__week-header')?.offsetHeight ?? 0;
+      const y = zoomAt.current ?? view.getBoundingClientRect().top + head + (view.clientHeight - head) / 2;
+      held = { y, minute: (y - grid.getBoundingClientRect().top) / (grid.offsetHeight / 1440) };
+    }
+    zoomAt.current = null;
+    holding.current = held;
+    a.controls.setWeekOptions({ gridHeight: hourPx * 24 });
+    if (!view || !grid || !held) return;
+    s.moved = true;
+    let n = 0;
+    const keep = () => {
+      if (mine !== s.token) return;
+      if (Math.abs(grid.offsetHeight - hourPx * 24) > 2 && ++n < 40) { requestAnimationFrame(keep); return; }
+      view.scrollTop += grid.getBoundingClientRect().top + held.minute * (hourPx / 60) - held.y;
+      holding.current = null;
+    };
+    requestAnimationFrame(keep);
+  }, [hourPx]);
 
   // The grid fills the room the tab leaves it (a flexible height, src/styles/calendar.css) and scrolls inside; when that room changes (a rotation, the keyboard, a banner),
   // the hour grid is placed again, unless the person has scrolled it.
@@ -204,6 +266,7 @@ export function CalendarGrid({ mode, date }: GridProps) {
   function settle() {
     const s = scroll.current, mine = ++s.token;
     s.moved = false;
+    holding.current = null;
     let n = 0, last: number | null = null, same = 0;
     // Done once eight frames in a row put it in the same place (the view is drawn and the height has settled), or after 40 frames.
     const step = () => {
@@ -225,7 +288,7 @@ const VIEW: Record<GridMode, string> = { day: 'day', week: 'week', month: 'month
 function move(controls: ReturnType<typeof createCalendarControlsPlugin>, mode: GridMode, date: string, phone: boolean) {
   const threeDays = mode === 'week' && phone;
   controls.setFirstDayOfWeek((threeDays ? isoDow(date) : 1) as never);
-  controls.setWeekOptions({ gridHeight: 1152, nDays: threeDays ? PHONE_DAYS : 7, eventWidth: 96, gridStep: 60, timeAxisFormatOptions: { hour: '2-digit', minute: '2-digit' }, eventOverlap: true });
+  controls.setWeekOptions({ gridHeight: calHourPx.value * 24, nDays: threeDays ? PHONE_DAYS : 7, eventWidth: 96, gridStep: 60, timeAxisFormatOptions: { hour: '2-digit', minute: '2-digit' }, eventOverlap: true });
   controls.setView(VIEW[mode]);
   controls.setDate(plain(date));
 }

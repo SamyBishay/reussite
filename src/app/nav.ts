@@ -1,6 +1,7 @@
 // Where the person is: the current view, the hash that names it, and the Calendar's mode.
 // The five tabs are the main places; Settings, Addresses & people, Memory, History and Waiting for sit behind the menu on Home.
 import { signal } from '@preact/signals';
+import { readHourPx, zoomStep } from '../domain/calZoom';
 
 export type View = 'home' | 'today' | 'matrix' | 'projects' | 'calendar' | 'settings' | 'memory' | 'history' | 'addresses' | 'notifications' | 'waiting';
 export const TABS: View[] = ['home', 'today', 'matrix', 'projects', 'calendar'];
@@ -25,6 +26,14 @@ export const calMode = signal<CalMode>(storedMode());
 export function setCalMode(m: CalMode) {
   calMode.value = m;
   if (m !== 'log') try { localStorage.setItem('reussite.cal', m); } catch { /* fine */ }
+}
+
+const storedHourPx = (): string | null => { try { return localStorage.getItem('reussite.calzoom'); } catch { return null; } };
+/** How tall an hour is on the Calendar's hour grid (src/domain/calZoom.ts), remembered on the device. */
+export const calHourPx = signal<number>(readHourPx(storedHourPx()));
+export function zoomCal(n: 1 | -1) {
+  calHourPx.value = zoomStep(calHourPx.value, n);
+  try { localStorage.setItem('reussite.calzoom', String(calHourPx.value)); } catch { /* fine */ }
 }
 
 /** A view from a hash or a stored name. The Log used to be a tab of its own: `log` opens the Calendar's Log. */

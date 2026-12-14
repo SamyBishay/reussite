@@ -1,5 +1,5 @@
 import { test, expect, type Browser, type BrowserContextOptions, type Page, type Route, type TestInfo } from '@playwright/test';
-import { everythingOn, importSample, newInstall, noSideways, pastInstall, goTab, goNotifications, expandSettings, setLanguage, PHONES, LANGS } from './helpers';
+import { everythingOn, importSample, newInstall, noSideways, pastInstall, goTab, goNotifications, expandSettings, setLanguage, PHONES, LANGS, NO_SERVICE_WORKER } from './helpers';
 
 // First-run set-up, one idea a screen (DECISIONS.md 2026-12-14): install (before anything is stored) → new or returning → which AI → that AI's screen
 // (an app through the connector, a key, or nothing) → Home, the four suits applied without being asked about and named once behind Home's bell.
@@ -161,43 +161,48 @@ test.describe('on a new device', () => {
 
   // ---- An AI app through the connector (needs the relay on :8787, which has a throwaway wrap key)
 
-  test('Claude: privacy first, then the address and code with a Copy each, New code changes only the code, the first call shows Connected, the key is saved, Home', async ({ page }) => {
-    test.slow();
-    await toAiChoice(page);
-    await page.getByTestId('ob-app-claude').click();
-    await expect(page.getByTestId('ob-link')).toContainText('A connector (some apps call it an MCP server)');
-    await expect(page.getByTestId('ob-link-first')).toContainText('not in the phone app');
-    await expect(page.getByTestId('ob-link')).toContainText('whoever runs the relay can read your whole deck');
-    expect(await storedLocally(page)).not.toContain('sync.key'); // nothing made before the tap
-    await page.getByTestId('ob-link-on').click();
-    await expect(page.getByTestId('ob-link-url')).toHaveText('http://localhost:8787/mcp');
-    await expect(page.getByTestId('ob-link-copy-url')).toBeVisible();
-    await expect(page.getByTestId('ob-link-copy-code')).toBeVisible();
-    await expect(page.getByTestId('ob-link-steps')).toContainText('Add custom connector');
-    await expect(page.getByTestId('ob-link-test')).toContainText('What’s on my Réussite today?');
-    await expect(page.getByTestId('ob-link-state')).toContainText('Waiting for your AI app');
-    const code = await page.getByTestId('connector-code').innerText();
-    await page.getByTestId('connector-new-code').click();
-    await expect(page.getByTestId('connector-code')).not.toHaveText(code);
-    await expect(page.getByTestId('ob-link-url')).toHaveText('http://localhost:8787/mcp');
-    await page.getByTestId('ob-link-trouble-open').click();
-    await expect(page.getByTestId('ob-link-trouble').getByTestId('diagnostics-open')).toBeVisible();
+  // The relay's answer is stubbed after a reload (NO_SERVICE_WORKER says why).
+  test.describe(() => {
+    test.use(NO_SERVICE_WORKER);
 
-    // Closed and opened again: the same screen, with a code to type.
-    await page.reload();
-    await expect(page.getByTestId('ob-link-url')).toBeVisible();
-    await expect(page.getByTestId('connector-code')).toBeVisible();
+    test('Claude: privacy first, then the address and code with a Copy each, New code changes only the code, the first call shows Connected, the key is saved, Home', async ({ page }) => {
+      test.slow();
+      await toAiChoice(page);
+      await page.getByTestId('ob-app-claude').click();
+      await expect(page.getByTestId('ob-link')).toContainText('A connector (some apps call it an MCP server)');
+      await expect(page.getByTestId('ob-link-first')).toContainText('not in the phone app');
+      await expect(page.getByTestId('ob-link')).toContainText('whoever runs the relay can read your whole deck');
+      expect(await storedLocally(page)).not.toContain('sync.key'); // nothing made before the tap
+      await page.getByTestId('ob-link-on').click();
+      await expect(page.getByTestId('ob-link-url')).toHaveText('http://localhost:8787/mcp');
+      await expect(page.getByTestId('ob-link-copy-url')).toBeVisible();
+      await expect(page.getByTestId('ob-link-copy-code')).toBeVisible();
+      await expect(page.getByTestId('ob-link-steps')).toContainText('Add custom connector');
+      await expect(page.getByTestId('ob-link-test')).toContainText('What’s on my Réussite today?');
+      await expect(page.getByTestId('ob-link-state')).toContainText('Waiting for your AI app');
+      const code = await page.getByTestId('connector-code').innerText();
+      await page.getByTestId('connector-new-code').click();
+      await expect(page.getByTestId('connector-code')).not.toHaveText(code);
+      await expect(page.getByTestId('ob-link-url')).toHaveText('http://localhost:8787/mcp');
+      await page.getByTestId('ob-link-trouble-open').click();
+      await expect(page.getByTestId('ob-link-trouble').getByTestId('diagnostics-open')).toBeVisible();
 
-    await appCalls(page);
-    await expect(page.getByTestId('ob-connected')).toContainText('Connected', { timeout: 15_000 });
-    await expect(page.getByTestId('recovery-key')).toBeVisible({ timeout: 10_000 }); // moves on by itself
-    await page.getByTestId('ob-link-key-saved').click();
-    await expect(page.getByTestId('home')).toBeVisible();
-    await goNotifications(page);
-    await expect(page.getByTestId('suits-line')).toBeVisible();
-    await expect(page.getByTestId('next-steps')).toBeVisible();
-    await expect(page.getByTestId('next-connector')).toHaveCount(0);
-    await expect(page.getByTestId('next-key')).toHaveCount(0);
+      // Closed and opened again: the same screen, with a code to type.
+      await page.reload();
+      await expect(page.getByTestId('ob-link-url')).toBeVisible();
+      await expect(page.getByTestId('connector-code')).toBeVisible();
+
+      await appCalls(page);
+      await expect(page.getByTestId('ob-connected')).toContainText('Connected', { timeout: 15_000 });
+      await expect(page.getByTestId('recovery-key')).toBeVisible({ timeout: 10_000 }); // moves on by itself
+      await page.getByTestId('ob-link-key-saved').click();
+      await expect(page.getByTestId('home')).toBeVisible();
+      await goNotifications(page);
+      await expect(page.getByTestId('suits-line')).toBeVisible();
+      await expect(page.getByTestId('next-steps')).toBeVisible();
+      await expect(page.getByTestId('next-connector')).toHaveCount(0);
+      await expect(page.getByTestId('next-key')).toHaveCount(0);
+    });
   });
 
   test('"Skip, I’ll connect later": the key is still shown, and connecting stays under Next steps', async ({ page }) => {

@@ -31,7 +31,7 @@ export const GUIDES: Record<AiApp, Guide> = {
     sources: ['https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta', 'https://developers.openai.com/api/docs/guides/developer-mode'],
     first: [
       { en: 'Do this on chatgpt.com in a web browser, not in the phone app.', fr: 'Faites-le sur chatgpt.com dans un navigateur, pas dans l’application du téléphone.' },
-      { en: 'OpenAI lists this for Business, Enterprise and Edu accounts. On Free, Plus or Pro it may be missing.', fr: 'OpenAI l’annonce pour les comptes Business, Enterprise et Edu. Avec Free, Plus ou Pro, l’option peut manquer.' },
+      { en: 'OpenAI offers this only on Business, Enterprise and Edu accounts. On Free, Plus or Pro, choose another option.', fr: 'OpenAI ne le propose que sur les comptes Business, Enterprise et Edu. Avec Free, Plus ou Pro, choisissez une autre option.' },
     ],
     steps: [
       { en: 'Open chatgpt.com/plugins.', fr: 'Ouvrez chatgpt.com/plugins.' },
@@ -42,8 +42,7 @@ export const GUIDES: Record<AiApp, Guide> = {
       { en: 'Install the plugin. In a new chat, type @ and pick Réussite.', fr: 'Installez le plugin. Dans une nouvelle discussion, tapez @ et choisissez Réussite.' },
     ],
     verify: [
-      'TODO-VERIFY: whether Free, Go, Plus or Pro accounts can add a custom connector at all (the help page names only Business and Enterprise/Edu).',
-      'TODO-VERIFY: the labels of the sign-in (OAuth) screens, and whether a connector added on the web appears in the phone app.',
+      'TODO-VERIFY: the labels of the sign-in (OAuth) screens, and whether a connector added on the web can be used in the phone app (the page says only that adding one is web only).',
     ],
   },
   claude: {
@@ -80,12 +79,12 @@ export const GUIDES: Record<AiApp, Guide> = {
       { en: 'A Réussite page asks for a code. Type the pairing code.', fr: 'Une page Réussite demande un code. Tapez le code d’appairage.' },
     ],
     also: [
-      { id: 'gemini', checked: '2026-11-15', line: { en: 'Gemini, on gemini.google.com: Settings, Connected Apps, Add a custom app. Personal accounts, 18 or over, United States, English, Keep Activity on.', fr: 'Gemini, sur gemini.google.com : Settings, Connected Apps, Add a custom app. Comptes personnels, 18 ans ou plus, aux États-Unis, en anglais, avec Keep Activity activé.' } },
+      { id: 'gemini', checked: '2026-12-14', line: { en: 'Gemini, on gemini.google.com: Settings, Connected Apps, Add a custom app. Personal accounts, 18 or over, United States, English, History on.', fr: 'Gemini, sur gemini.google.com : Settings, Connected Apps, Add a custom app. Comptes personnels, 18 ans ou plus, aux États-Unis, en anglais, avec History activé.' } },
       { id: 'lechat', checked: '2026-11-15', line: { en: 'Le Chat, on chat.mistral.ai: Connectors, + Add Connector, Custom MCP Connector. On a team plan, an administrator adds it.', fr: 'Le Chat, sur chat.mistral.ai : Connectors, + Add Connector, Custom MCP Connector. En équipe, c’est un administrateur qui l’ajoute.' } },
     ],
     verify: [
       'TODO-VERIFY: these three steps are general wording, not any one vendor’s; no single page backs them.',
-      'TODO-VERIFY: Gemini and Le Chat were last read on 2026-11-15, not on 2026-12-14.',
+      'TODO-VERIFY: Le Chat was last read on 2026-11-15; on 2026-12-14 Mistral’s help article was gone (404) and its docs page did not load.',
     ],
   },
 };

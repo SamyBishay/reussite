@@ -44,13 +44,13 @@ Under **My own key**, **More** shows this month's calls and tokens on this devic
 
 ## The connector
 
-The connector lets an AI chat app read your deck and edit it while you chat. It needs sync. In Settings → How Réussite understands you, under **My AI chat app, through the connector**, **Connect my AI chat app, step by step** walks you through it: who can use it, sync and its recovery key, the connector, where to add it in your app, the address and pairing code, and a check that your app has come in.
+The connector lets an AI chat app read your deck and edit it while you chat. It needs sync. In Settings → How Réussite understands you, under **My AI chat app, through the connector**, **Connect my AI chat app, step by step** opens the same screens as set-up: pick your app (ChatGPT, Claude or another), then one screen with the address and the pairing code, each with a Copy button, **New code**, your app's steps in order, and the question to test it with (“What’s on my Réussite today?”). The screen waits for your app's first call and shows **Connected ✓**. **It’s not working** lists what to check and has Copy diagnostics; **Skip, I’ll connect later** leaves it for now.
 
-**Who can use it**, from each app's own help pages (November 2026; they change often):
+**Who can use it**, from each app's own help pages (December 2026; they change often):
 
-- **ChatGPT**: OpenAI's pages don't say which plans can add a custom connector, so that isn't confirmed. ChatGPT's own settings show whether the option is there for you.
+- **ChatGPT**: Business, Enterprise and Edu accounts only, on chatgpt.com in a browser. Free, Plus and Pro accounts can't add one.
 - **Claude**: every plan, Free included (Free allows one custom connector). On Team and Enterprise, an owner adds it first, then you connect.
-- **Gemini**: personal Google accounts only (not work or school), 18 or over, in the United States, in English, with Keep Activity on.
+- **Gemini**: personal Google accounts only (not work or school), 18 or over, in the United States, in English, with History on.
 - **Le Chat (Mistral)**: adding a custom connector is an administrator's job; on Free, Pro and Student accounts the account owner is the administrator.
 - **Another app** that accepts MCP connectors: if it lets you add a custom or remote connector, it works the same way.
 
@@ -63,7 +63,7 @@ By hand:
    - Gemini, on gemini.google.com: Settings, then Connected Apps (or Personal Intelligence first), then Add a custom app.
    - Le Chat, on chat.mistral.ai: Connectors, then + Add Connector, then the Custom MCP Connector tab; a name with no spaces, the address in Server URL.
    - Another app: add a custom or remote connector with the address.
-3. Sign in when asked and type the **pairing code** Réussite shows. It works once, for ten minutes.
+3. Sign in when asked and type the **pairing code** Réussite shows. It works once, for fifteen minutes. If it runs out, tap **New code**.
 
 Once added, Claude and Gemini use it in their phone apps too; for the phone apps of ChatGPT and Le Chat that isn't confirmed.
 

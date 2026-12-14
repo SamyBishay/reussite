@@ -44,26 +44,26 @@ Sous **Ma propre clé**, **Plus** montre les appels et les jetons de ce mois sur
 
 ## Le connecteur
 
-Le connecteur permet à une appli de chat IA de lire votre paquet et de la modifier pendant que vous discutez. Il demande la synchronisation. Dans Réglages → Comment Réussite vous comprend, sous **Mon appli de chat IA, par le connecteur**, **Connecter mon appli de chat IA, pas à pas** vous guide : qui peut l’utiliser, la synchronisation et sa clé de récupération, le connecteur, où l’ajouter dans votre appli, l’adresse et le code d’appairage, puis une vérification que votre appli est bien entrée.
+Le connecteur permet à une appli de chat IA de lire votre paquet et de le modifier pendant que vous discutez. Il demande la synchronisation. Dans Réglages → Comment Réussite vous comprend, sous **Mon appli de chat IA, par le connecteur**, **Connecter mon appli de chat IA, pas à pas** ouvre les mêmes écrans qu’à la mise en route : choisissez votre appli (ChatGPT, Claude ou une autre), puis un seul écran avec l’adresse et le code d’appairage, chacun avec un bouton Copier, **Nouveau code**, les étapes de votre appli dans l’ordre, et la question pour essayer (« Qu’est-ce qu’il y a dans mon Réussite aujourd’hui ? »). L’écran attend le premier appel de votre appli et affiche **Connectée ✓**. **Ça ne marche pas** dit quoi vérifier et permet de copier le diagnostic ; **Passer, je connecterai plus tard** remet ça à plus tard.
 
-**Qui peut l’utiliser**, d’après les pages d’aide de chaque appli (novembre 2026 ; elles changent souvent) :
+**Qui peut l’utiliser**, d’après les pages d’aide de chaque appli (décembre 2026 ; elles changent souvent) :
 
-- **ChatGPT** : les pages d’OpenAI ne disent pas quelles formules peuvent ajouter un connecteur personnalisé, ce n’est donc pas confirmé. Les réglages de ChatGPT montrent si l’option est là pour vous.
+- **ChatGPT** : comptes Business, Enterprise et Edu seulement, sur chatgpt.com dans un navigateur. Les comptes Free, Plus et Pro ne peuvent pas en ajouter.
 - **Claude** : toutes les formules, Free comprise (Free permet un seul connecteur personnalisé). Sur Team et Enterprise, un propriétaire l’ajoute d’abord, puis vous vous connectez.
-- **Gemini** : comptes Google personnels seulement (pas professionnels ni scolaires), 18 ans ou plus, aux États-Unis, en anglais, avec la conservation de l’activité activée.
+- **Gemini** : comptes Google personnels seulement (pas professionnels ni scolaires), 18 ans ou plus, aux États-Unis, en anglais, avec l’historique (History) activé.
 - **Le Chat (Mistral)** : ajouter un connecteur personnalisé est un geste d’administrateur ; avec un compte Free, Pro ou Student, le propriétaire du compte est l’administrateur.
 - **Une autre appli** qui accepte les connecteurs MCP : si elle permet d’ajouter un connecteur personnalisé ou distant, cela fonctionne de la même façon.
 
 À la main :
 
-1. Touchez **Activer**. Lisez ce qui est dit : **tant que le connecteur est activé, celui qui fait tourner le relais peut lire toute votre paquet.**
+1. Touchez **Activer**. Lisez ce qui est dit : **tant que le connecteur est activé, celui qui fait tourner le relais peut lire tout votre paquet.**
 2. Ajoutez l’adresse affichée comme connecteur personnalisé, sur un ordinateur (l’ajout depuis un téléphone n’est confirmé pour aucune de ces applis) :
    - ChatGPT, sur chatgpt.com dans un navigateur : Plugins, puis +, puis Add custom MCP server ; donnez-lui un nom, mettez l’adresse dans Server URL, puis Create as a plugin.
    - Claude, sur claude.ai ou l’appli de bureau : Customize, puis Connectors, puis + Add, puis Add custom connector.
    - Gemini, sur gemini.google.com : les réglages, puis Connected Apps (ou d’abord Personal Intelligence), puis Add a custom app.
    - Le Chat, sur chat.mistral.ai : Connectors, puis + Add Connector, puis l’onglet Custom MCP Connector ; un nom sans espaces, l’adresse dans Server URL.
    - Une autre appli : ajoutez un connecteur personnalisé ou distant avec l’adresse.
-3. Connectez-vous quand on vous le demande et saisissez le **code d’appairage** que montre Réussite. Il ne marche qu’une fois, pendant dix minutes.
+3. Connectez-vous quand on vous le demande et saisissez le **code d’appairage** que montre Réussite. Il ne marche qu’une fois, pendant quinze minutes. S’il a expiré, touchez **Nouveau code**.
 
 Une fois ajouté, Claude et Gemini l’utilisent aussi dans leurs applis pour téléphone ; pour les applis de ChatGPT et de Le Chat, ce n’est pas confirmé.
 

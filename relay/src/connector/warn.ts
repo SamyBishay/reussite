@@ -6,7 +6,8 @@ import { asRef, type Plan } from '../../../src/ai/apply';
 import type { ChangeSet } from '../../../src/ai/changeset';
 import type { Task } from '../../../src/data/schema';
 import { addDays } from '../../../src/domain/dates';
-import { isOpen, oneLine, planOf, rawPlan } from '../../../src/domain/lists';
+import { isOpen, oneLine, planOf, rawPlan, releaseFrom } from '../../../src/domain/lists';
+import { settleHands } from '../../../src/domain/hands';
 import { readSlot, slotAfter } from '../../../src/domain/slots';
 import type { View } from './view';
 
@@ -58,6 +59,28 @@ export function writeWarnings(cs: ChangeSet, plan: Plan, v: View): string[] {
     if (op.t !== 'day' || !Array.isArray(op.patch.plan)) continue;
     lists.set(op.k, { before: lists.get(op.k)?.before ?? rawPlan(v.days, op.k), after: op.patch.plan });
   }
+  // Hands and slots are settled after the writes (src/domain/hands.ts): the lists as they will be, and what the person did not ask for by name.
+  const slotted = new Set<string>();
+  let fresh = 0;
+  for (const it of plan.items) for (const op of it.ops) {
+    if (op.t === 'task') { const key = op.ref ? asRef(op.ref) : `new:${fresh++}`; if (op.fields.slot) slotted.add(key); }
+    else if (op.t === 'update' && op.c === 'tasks' && op.patch.slot) slotted.add(op.id);
+  }
+  const days = new Map<string, string[]>([...v.days.keys()].map(k => [k, rawPlan(v.days, k)]));
+  const asDays = () => [...days].map(([k, p]) => [k, { plan: p }] as [string, { plan: string[] }]);
+  for (const [k, l] of lists) {
+    days.set(k, l.after);
+    for (const [k2, p] of releaseFrom(asDays(), k, l.after.filter(id => !l.before.includes(id)))) days.set(k2, p);
+  }
+  const settled = settleHands({ today: v.today, task: get, days: asDays() }, { slotted, before: new Map([...lists].map(([k, l]) => [k, l.before])) });
+  const joins = new Map<string, string[]>();
+  for (const [k, after] of settled.plans) {
+    const before = lists.get(k)?.before ?? rawPlan(v.days, k);
+    const joined = after.filter(id => !before.includes(id) && slotted.has(id));
+    if (joined.length) joins.set(k, joined);
+    lists.set(k, { before, after });
+  }
+
   const listed = new Set<string>();
   for (const [k, day] of v.days) for (const id of lists.get(k)?.after ?? (Array.isArray(day.plan) ? day.plan : [])) listed.add(id);
   for (const [k, l] of lists) if (!v.days.has(k)) for (const id of l.after) listed.add(id);
@@ -67,6 +90,9 @@ export function writeWarnings(cs: ChangeSet, plan: Plan, v: View): string[] {
     const shown = ids.slice(0, MAX_NAMED).map(id => title(id) + tag(id)).join('; ');
     return ids.length > MAX_NAMED ? `${shown}; and ${ids.length - MAX_NAMED} more` : shown;
   };
+
+  for (const [k, ids] of joins) out.push(`Also: into ${dayName(v, k)}'s hand, the day of the slot: ${named(ids)}.`);
+  if (settled.unslot.length) out.push(`Also: the slot comes off, as the card leaves that day's hand or joins another: ${named(settled.unslot)}. Send a new \`slot\` to keep a time.`);
 
   // 1. A day's list written with `add` over steps it does not mention.
   const mentioned = new Map<string, Set<string>>();

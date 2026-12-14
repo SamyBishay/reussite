@@ -61,15 +61,15 @@ export function SlotBefore({ tk, still }: { tk: Task & { id: string }; still?: b
   );
 }
 
-/** The chip on a card: its slot, or "slot passed" with Re-slot once the end has gone and the step is still open. */
+/** The chip on a card: its slot, or "slot passed" once the end has gone. It asks nothing; a tap opens the sheet. */
 export function SlotChip({ tk }: { tk: Task & { id: string } }) {
   const s = readSlot(tk.slot);
   if (!s || !isOpen(tk)) return null;
   const passed = slotStateOf(s) === 'passed';
   return (
     <button type="button" class={'slotchip' + (passed ? ' passed' : '')} data-testid={passed ? 'slot-passed' : 'slot-chip'} onClick={e => { e.stopPropagation(); openSlot(tk.id); }}
-      aria-label={passed ? t('slotReslot') + ': ' + slotText(s, true) : slotText(s)}>
-      {slotText(s, passed)}{passed && <> · <b>{t('slotReslot')}</b></>}
+      aria-label={slotText(s, passed)}>
+      {slotText(s, passed)}
     </button>
   );
 }

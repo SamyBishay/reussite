@@ -1,6 +1,9 @@
 # What's new
 
 ## Next — less clutter
+- A slot whose time has passed asks nothing: the card stays in today's hand, and in Start here, like any other.
+- A slot and the hand agree. Give a card a slot and it is in that day's hand; take it off that hand and the slot comes off.
+- With the connector, your AI chat app can read a change log: what was written lately, when, by which device and action, with no text of yours in it.
 - Home's greeting now also says, now and then, a motto for the way Réussite works: “Festina lente: make haste slowly.”, “Nulla dies sine linea: no day without a line.”, “Slow is smooth, and smooth is fast.”, Hofstadter's law, and in French “Petit à petit, l’oiseau fait son nid.” or “Qui trop embrasse mal étreint.”, eighteen in each language.
 - The manual says what the app says now, in English and French: the solitaire's words (card, suit, deck, today's hand, Deal the day, played, first move), Start here's short face (Start the timer or Continue, Played, then Note, Move, Drop), the one move sheet and ⇄ on the Matrix's small cards, the round + as Today's one way to add, the small start of a new Réussite (two tabs, the tabs that arrive, Show every tab, Places and trips and Addresses and people off, the quick deal, the review that waits; an install from before keeps everything), and one place for AI with no copy and paste.
 - The research behind the method: a page for each rule, with what studies found, what they do not show and the sources, in English and French, in the manual and at **/manual/research**. Each "Research says" line in the manual is now one sentence and a link to it. Most rules have only some support, and some are practice only; no study has tested this app.

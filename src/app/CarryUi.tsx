@@ -4,10 +4,9 @@
 // The ritual (src/flows/checkin.tsx) and the stand-alone sheet ("Decide them one at a time", from Today and the bell) share these.
 import { useEffect, useState } from 'preact/hooks';
 import { today, clockNow, toast, settings } from './store';
-import { T, isOpen, carriedOn, appointmentsToAsk, reslotDue, reslotIds, clockNow3, dayZone, timeOnDay, type T as Tk } from './model';
+import { T, isOpen, carriedOn, appointmentsToAsk, clockNow3, dayZone, timeOnDay, type T as Tk } from './model';
 import { carry, planOn, shelve, droppedLine, finishTask, missAppointment, setSlot, patchTask } from './actions';
 import { openSlot, slotText } from './SlotUi';
-import { readSlot, reslotChoices } from '../domain/slots';
 import type { Slot } from '../data/schema';
 import { openSheet, closeSheet } from './sheet';
 import { Title, Meta } from './ui';
@@ -147,48 +146,6 @@ export function MissedFlow({ items, onDone }: { items: { id: string; day: string
 export function MissedNow() {
   const x = appointmentsToAsk()[0];
   return x ? <MissedCard key={x.id} id={x.id} on={x.day} onNext={() => {}} /> : null;
-}
-
-/**
- * A card whose slot passed while it was open (DECISIONS 2026-12-11): not a free card until it is re-slotted. Quick choices: later today,
- * tomorrow at the same time (each only if it ends before the deadline), pick a time; or take the slot off, or drop the card. Nothing
- * moves by itself.
- */
-export function ReslotCard({ id, onNext }: { id: string; onNext: () => void }) {
-  const tk = T(id);
-  const s = tk ? readSlot(tk.slot) : null;
-  if (!tk || !s) return null;
-  const ch = reslotChoices(s, { ...clockNow3(), dayEnd: settings.value.dayEnd }, tk.due, tk.dueAt);
-  const go = (to: Slot | null) => void setSlot(id, to, to ? 'reslotted' : 'cleared').then(() => { toast(t('saved')); onNext(); });
-  return (
-    <div class="banner missed" data-testid="reslot-card">
-      <p>{t('reslotLine', { title: tk.title, slot: slotText(s) })}</p>
-      <div class="go">
-        {ch.later && <button class="btn small primary" type="button" data-testid="reslot-later" onClick={() => go(ch.later)}>{t('reslotLater', { time: ch.later.at })}</button>}
-        {ch.tomorrow && <button class="btn small" type="button" data-testid="reslot-tomorrow" onClick={() => go(ch.tomorrow)}>{t('reslotTomorrow', { time: ch.tomorrow.at })}</button>}
-        <button class="btn small" type="button" data-testid="reslot-pick" onClick={() => openSlot(id)}>{t('reslotPick')}</button>
-      </div>
-      <div class="go quiet">
-        <button class="btn small ghost" type="button" data-testid="reslot-clear" onClick={() => go(null)}>{t('slotRemove')}</button>
-        <DropButton tk={tk} testid="reslot-drop" onDrop={onNext} />
-      </div>
-    </div>
-  );
-}
-
-/** Cards to re-slot one after the other; `onDone` when none is left. */
-export function ReslotFlow({ ids, onDone }: { ids: string[]; onDone: () => void }) {
-  const left = ids.filter(id => reslotDue(T(id)));
-  const id = left[0];
-  useEffect(() => { if (!id) onDone(); }, [!id]);
-  if (!id) return null;
-  return <ReslotCard key={id} id={id} onNext={() => {}} />;
-}
-
-/** The first card waiting to be re-slotted, on Today and the bell. */
-export function ReslotNow() {
-  const id = reslotIds()[0];
-  return id ? <ReslotCard key={id} id={id} onNext={() => {}} /> : null;
 }
 
 /** Yesterday's open steps, decided one at a time in a sheet of their own (Today's card and the bell open it). */

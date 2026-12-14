@@ -4,6 +4,7 @@ import { T, chains, slotsOfDay, rawPlan, dayDoc, whereOf, elapsedSec, running, i
 import { projects, decisions } from './store';
 import type { Address, By, Day, Person, Place, Project, Session, SessionSource, Slot, SlotLogEntry, Stay, Task, Verdict, Visit } from '../data/schema';
 import { writeSlot } from '../domain/slots';
+import { settleHands, slotDay } from '../domain/hands';
 import { fieldsOf } from '../data/doc';
 import { normAddress } from '../data/normalize';
 import { seenAfter, visitPromptFor } from '../domain/offers';
@@ -30,13 +31,34 @@ export const patchTask = (id: string, p: Partial<Task>, cause = 'patchTask') => 
  * A day's fields. A step that joins its list leaves any other day's (a card is on one list: src/domain/lists.ts).
  * `claim`, when given, is the steps to take off other days' lists instead of the ones that join.
  */
-export async function dayPatch(k: string, p: Partial<Day>, claim?: string[], cause = 'dayPatch') {
+export async function writeDay(k: string, p: Partial<Day>, claim?: string[], cause = 'dayPatch') {
   if (Array.isArray(p.plan) || claim) {
     const had = new Set(rawPlan(k));
     for (const [k2, plan] of releaseFrom(days.value, k, claim ?? p.plan!.filter(id => !had.has(id)))) await update<Day>('days', k2, { plan }, cause);
   }
   if (days.value.has(k)) return update<Day>('days', k, p, cause);
   return upsert<Day>('days', k, { date: k, plan: [], launches: [], first: null, checkin: null, closed: null, summary: null, ...p }, cause);
+}
+
+const storedPlan = async (k: string): Promise<string[]> => { const d = await db.days.get(k) as (Partial<Day> & { _del?: unknown }) | undefined; return d && !d._del && Array.isArray(d.plan) ? d.plan : []; };
+/** The person's own write of a day (`writeDay`), with the slots kept in step when the hand is written (src/domain/hands.ts). */
+export async function dayPatch(k: string, p: Partial<Day>, claim?: string[], cause = 'dayPatch') {
+  if (!Array.isArray(p.plan)) return writeDay(k, p, claim, cause);
+  const before = await storedPlan(k);
+  await writeDay(k, p, claim, cause);
+  await settle([], new Map([[k, before]]), cause);
+}
+/**
+ * Hands and slots made to agree after a write: a card just slotted goes into that day's hand, and one that left the hand of its slot's
+ * day loses the slot. Read from the database, as the screen's signals may trail the write.
+ */
+export async function settle(slotted: string[], before: ReadonlyMap<string, readonly string[]>, cause: string, by: By = 'me') {
+  const stored = (await db.days.toArray() as unknown as (Day & { id: string; _del?: unknown })[]).filter(d => !d._del);
+  const ids = [...new Set([...slotted, ...[...before.values()].flat(), ...stored.flatMap(d => (Array.isArray(d.plan) ? d.plan : []))])];
+  const found = new Map((await db.tasks.bulkGet(ids)).flatMap(d => (d && !d._del ? [[d.id, fieldsOf(d) as unknown as Task] as const] : [])));
+  const { plans, unslot } = settleHands({ today: today.value, task: id => found.get(id), days: stored.map(d => [d.id, d]) }, { slotted, before });
+  for (const [k, plan] of plans) await writeDay(k, { plan }, [], cause);
+  for (const id of unslot) await patchTask(id, writeSlot(found.get(id)!, null, by, 'cleared', nowISO()), cause);
 }
 
 // ---------- sessions ----------
@@ -160,7 +182,8 @@ async function placeHeads(id: string, heads: string[], drop: boolean, cause: str
     if (!Array.isArray(d.plan)) continue;
     const at = d.plan.indexOf(id);
     if (at < 0) continue;
-    const add = k >= k0 ? heads.filter(h => !d.plan.includes(h)) : [];
+    // A card slotted for another day has its hand there.
+    const add = k >= k0 ? heads.filter(h => !d.plan.includes(h) && (slotDay(T(h), k0) ?? k) === k) : [];
     if (k >= k0 && heads.some(h => d.plan.includes(h))) placed = true;
     const rm = drop && k === k0;
     if (!add.length && !rm) continue;
@@ -269,7 +292,9 @@ export async function setSlot(id: string, to: Slot | null, why: SlotLogEntry['wh
   const tk = T(id);
   if (!tk) return;
   const w = writeSlot(tk, to, by, why, new Date().toISOString());
-  if ('slot' in w) await patchTask(id, w, cause);
+  if (!('slot' in w)) return;
+  await patchTask(id, w, cause);
+  if (w.slot) await settle([id], new Map(), cause, by);
 }
 /**
  * A step left open on day `k`, shelved: off that day's list and with no due date, and still open (it stays in the Matrix and its

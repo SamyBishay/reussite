@@ -33,7 +33,7 @@ Réussite can answer that itself. Every call to `/mcp` writes the connector's `l
 
 ### The morning
 
-Duet's brief could be where the day is dealt. It reads `today`: the hand, fixed times, cards carried from yesterday, the Check rows for things waited for, passed appointments, slots to re-slot and decisions to check (`dayText` in `relay/src/connector/render.ts`). It proposes a hand with `day.update` and `plan`, and the person gives one yes on the diff, as the connector's instructions already say.
+Duet's brief could be where the day is dealt. It reads `today`: the hand, fixed times, cards carried from yesterday, the Check rows for things waited for, passed appointments and decisions to check (`dayText` in `relay/src/connector/render.ts`). It proposes a hand with `day.update` and `plan`, and the person gives one yes on the diff, as the connector's instructions already say.
 
 One voice per moment. A hand dealt through the connector does not stop Réussite's own morning push. The push is left out only when the day's `checkin` is set (`src/domain/agenda.ts`), the connector's writer does not set it, and the schedule is built on the device and sent again only when the app is opened. The relay cannot drop it either: by design it does not know which space a push device belongs to (`docs/dev/push.md`, "What the relay can see"). So if Duet deals the morning, the person turns Réussite's morning push off.
 

@@ -9,7 +9,7 @@ import { dayLoad } from './dayOrder';
 import { addDays } from './dates';
 import { whereNow, zoneOfPlace } from './places';
 import { atOnDay, wallOf } from './zone';
-import { needsReslot, passedAppointments } from './slots';
+import { passedAppointments } from './slots';
 import { ownerDay } from './lists';
 
 /** The words a notification can use; the app passes its `t`. */
@@ -70,16 +70,9 @@ function checkinText(e: AgendaEvent, fixed: readonly AgendaEvent[], s: NotifySet
   return fixed.length === 1 ? tr('notifyCheckinOne', { room }) : tr('notifyCheckinMany', { n: fixed.length, room });
 }
 
-/**
- * What the morning has to ask before it deals (DECISIONS 2026-12-11): passed appointments still to answer (Happened / Missed) and cards
- * whose slot has passed (Re-slot), as they will stand at the push. Counted, never named.
- */
+/** What the morning has to ask before it deals (DECISIONS 2026-12-11): passed appointments still to answer (Happened / Missed), as they will stand at the push. Counted, never named. */
 export function looseEnds(data: Pick<AgendaData, 'tasks' | 'days'>, day: string, now: string, dayStart: string): number {
-  const c = { today: day, now, dayStart };
-  const appts = passedAppointments(data.tasks.values(), t => t.due ?? ownerDay(data, t.id), c).length;
-  let re = 0;
-  for (const t of data.tasks.values()) if (needsReslot(t, c)) re++;
-  return appts + re;
+  return passedAppointments(data.tasks.values(), t => t.due ?? ownerDay(data, t.id), { today: day, now, dayStart }).length;
 }
 
 function textOf(e: AgendaEvent, events: readonly AgendaEvent[], s: NotifySettings, titles: boolean, tr: Translate, data?: NotifyState): string {

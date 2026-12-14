@@ -79,32 +79,6 @@ export function deadlineGap(t: Timed, c: Clock, windowDays: number): 'none' | 'l
 }
 
 /**
- * Rule 3, a slot that passes unplayed must be re-slotted: an open work card whose slot's end has gone. It is not a free card (not in
- * Start here, the deal or the carry-over) until the person re-slots it, takes the slot off, plays it or drops it. Nothing moves it.
- */
-export function needsReslot(t: Timed, c: Clock): boolean {
-  if (!workCard(t)) return false;
-  const s = readSlot(t.slot);
-  return !!s && slotState(s, c.today, c.now, c.dayStart) === 'passed';
-}
-
-const hhmm = (m: number) => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-/**
- * Re-slot's quick choices for a passed slot, as long as it was: later today (from the next quarter hour, if it ends by the day's end)
- * and tomorrow at the same time; each left out (null) when it would end after the card's deadline.
- */
-export function reslotChoices(s: Slot, c: Clock & { dayEnd: string }, due?: DayKey | null, dueAt?: string | null): { later: Slot | null; tomorrow: Slot | null } {
-  const ds = c.dayStart ?? '00:00';
-  const fits = (x: Slot) => !due || due < c.today || !slotAfter(x, due, dueAt, ds);
-  const start = Math.ceil((mins(c.now) + 1) / 15) * 15;
-  const end = intoDay(c.dayEnd, ds) || 1440;
-  const later: Slot = { day: c.today, at: hhmm(start), dur: s.dur };
-  const laterOk = start < 1440 && intoDay(later.at, ds) >= intoDay(c.now, ds) && intoDay(later.at, ds) + s.dur <= end && fits(later);
-  const tomorrow: Slot = { day: addDays(c.today, 1), at: s.at, dur: s.dur };
-  return { later: laterOk ? later : null, tomorrow: fits(tomorrow) ? tomorrow : null };
-}
-
-/**
  * Rule 2, a passed appointment is asked about once and never carried: the open appointments (`at`) whose end has gone, today's and
  * those of the last `lookback` days, oldest first. Each stays on its own day until answered: Happened (played that day) or Missed (New
  * time, a new card; or Remove). A running one is not asked. `dayOf` is the appointment's day (its due date, else its list's).

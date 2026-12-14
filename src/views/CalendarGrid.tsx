@@ -13,7 +13,7 @@ import { effect } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
 import { addresses, clockNow, days, hereZone, places, projects, settings, stays, tasks, today } from '../app/store';
 import { moveFixed, setSlot } from '../app/actions';
-import { T, clockNow3, reslotDue } from '../app/model';
+import { T, clockNow3, slotStateOf } from '../app/model';
 import { readSlot } from '../domain/slots';
 import { openTask } from '../app/sheets';
 import { dayView } from './Today';
@@ -45,7 +45,7 @@ export function windowAround(date: string): [string, string] {
 const plain = (k: string) => Temporal.PlainDate.from(k);
 
 function labelOf(e: CalViewEvent): string {
-  return e.kind === 'half' ? t('halfIn', { half: t(e.half === 'am' ? 'halfAm' : 'halfPm'), area: e.title }) : e.kind === 'slot' ? (e.slotState === 'reslot' ? t('slotReslotWord') : e.slotState === 'late' ? t('slotLateWord') : t('slotWord')) + ' · ' + e.title : e.title;
+  return e.kind === 'half' ? t('halfIn', { half: t(e.half === 'am' ? 'halfAm' : 'halfPm'), area: e.title }) : e.kind === 'slot' ? (e.slotState === 'passed' ? t('slotPassedWord') : e.slotState === 'late' ? t('slotLateWord') : t('slotWord')) + ' · ' + e.title : e.title;
 }
 
 /** A library event from ours. A fixed-time item is on the grid at its clock reading; a stay and a half day are all-day. */
@@ -126,7 +126,7 @@ export function CalendarGrid({ mode, date }: GridProps) {
           // A slot moves as a slot (its length kept, the move logged); an event moves as an event.
           if (e.kind === 'slot') {
             const cur = readSlot(T(e.taskId)?.slot);
-            void (cur ? setSlot(e.taskId, { day: slot.day, at: slot.at, dur: cur.dur }, reslotDue(T(e.taskId)) ? 'reslotted' : 'moved') : Promise.resolve()).finally(sync);
+            void (cur ? setSlot(e.taskId, { day: slot.day, at: slot.at, dur: cur.dur }, slotStateOf(cur) === 'passed' ? 'reslotted' : 'moved') : Promise.resolve()).finally(sync);
           } else void moveFixed(e.taskId, slot.day, slot.at).finally(sync);
         },
       },

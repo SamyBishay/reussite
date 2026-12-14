@@ -6,6 +6,8 @@ import type { Collection, Day, Project, Session, Stay, Task } from '../../../src
 import { dueRulePatches, finishEffects, newTaskFields, nextOccurrence, projectCompletes } from '../../../src/domain/effects';
 import { seenAfter } from '../../../src/domain/offers';
 import { releaseFrom } from '../../../src/domain/lists';
+import { settleHands } from '../../../src/domain/hands';
+import { writeSlot } from '../../../src/domain/slots';
 import { copyId, openCopiesOn, skippedCopy } from '../../../src/domain/standing';
 import type { Edits } from './space';
 import type { View } from './view';
@@ -85,6 +87,12 @@ export function docWriter(e: Edits, view: View, now: () => Date = () => new Date
       create('tasks', newTaskFields(tpl.title, tpl.suit, tpl.project, { where: tpl.where, ...skippedCopy(tpl, id, k) }, projectsNow(), t.toISOString(), t.getTime()), copyId(id, k));
     },
     async day(k, patch) { dayPatch(k, patch); },
+    async settle(slotted, before) {
+      const days = [...e.live('days')].map(d => [d.id, d as unknown as Day] as [string, Day]);
+      const { plans, unslot } = settleHands({ today, task, days }, { slotted, before });
+      for (const [k, plan] of plans) dayPatch(k, { plan });
+      for (const id of unslot) e.update('tasks', id, writeSlot(task(id)!, null, 'ai', 'cleared', now().toISOString()));
+    },
     async read(c, id) { return e.get(c, id); },
     async stay(id, s: Stay) {
       const sid = id ?? create('stays', s);

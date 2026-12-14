@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { timeCounts, eventMissed, dueState, slotState, readSlot, writeSlot, slotsFor, slotEnd, MAX_SLOT_LOG, deadlineGap, needsReslot, reslotChoices, passedAppointments } from './slots';
+import { timeCounts, eventMissed, dueState, slotState, readSlot, writeSlot, slotsFor, slotEnd, MAX_SLOT_LOG, deadlineGap, passedAppointments } from './slots';
 import type { DayOrder } from './dayOrder';
 import { wallToInstant } from './zone';
 
@@ -139,14 +139,4 @@ describe('the three rules (11 Dec 2026)', () => {
     expect(passedAppointments(tasks, t => (t as { due?: string }).due, c)).toEqual([{ id: 'old', day: '2026-12-09' }, { id: 'today', day: '2026-12-11' }]);
   });
 
-  it('rule 3: a passed slot on an open card must be re-slotted, with choices that keep before the deadline', () => {
-    const s = { day: '2026-12-11', at: '09:00', dur: 45 };
-    expect(needsReslot(card({ slot: s }), c)).toBe(true);
-    expect(needsReslot(card({ slot: { ...s, at: '15:00' } }), c)).toBe(false);
-    expect(needsReslot(card({ slot: s, status: 'done' }), c)).toBe(false);
-    const ch = reslotChoices(s, { ...c, dayEnd: '22:00' });
-    expect(ch).toEqual({ later: { day: '2026-12-11', at: '14:15', dur: 45 }, tomorrow: { day: '2026-12-12', at: '09:00', dur: 45 } });
-    expect(reslotChoices(s, { ...c, dayEnd: '22:00' }, '2026-12-11', '15:00').tomorrow).toBeNull();
-    expect(reslotChoices(s, { ...c, dayEnd: '14:30' }).later).toBeNull();
-  });
 });

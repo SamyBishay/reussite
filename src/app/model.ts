@@ -2,7 +2,7 @@
 import { computed } from '@preact/signals';
 import { tasks, sessions, projects, days, settings, today, pagePlace, viewAll, here, hereZone, decisions, places, stays, clockNow, addresses, people, type WithId } from './store';
 import type { Task, Day, Session, Address, Person, Slot } from '../data/schema';
-import { dueState, slotState, slotsFor, eventMissed as eventMissedAt, deadlineGap, needsReslot, passedAppointments, type DueState, type SlotState, type Clock } from '../domain/slots';
+import { dueState, slotState, slotsFor, eventMissed as eventMissedAt, deadlineGap, passedAppointments, type DueState, type SlotState, type Clock } from '../domain/slots';
 import { fit, predict, type Point, type Prediction } from '../domain/estimates';
 import type { Quadrant } from '../domain/tasks';
 import * as L from '../domain/lists';
@@ -95,7 +95,7 @@ export const byPriority = (a: T, b: T): number => L.byPriority(withChainDue(a), 
 
 export function candidates(k = today.value, place?: string): T[] {
   const plan = new Set(rawPlan(k));
-  return [...tasks.value.values()].filter(t => isOpen(t) && !isObligation(t) && inPlace(t, place) && !blocked(t) && !plan.has(t.id) && !reslotDue(t)).sort(byPriority);
+  return [...tasks.value.values()].filter(t => isOpen(t) && !isObligation(t) && inPlace(t, place) && !blocked(t) && !plan.has(t.id)).sort(byPriority);
 }
 /** Events to ask about today (their nudge day has come), and every open event with what it holds back (src/domain/events.ts). */
 export const nudges = computed(() => nudgesDue(tasks.value.values(), today.value));
@@ -125,21 +125,16 @@ export const yesterdayOpen = (k = today.value) => L.yesterdayOpen({ days: days.v
 
 /**
  * Yesterday's open steps to decide one at a time (Today / Another day / Drop it / Make it a decision): those still open and on no
- * later list. Never an appointment (`at`: a passed one is asked on its own day, Happened / Missed, `appointmentsToAsk`) and never a
- * card whose slot passed (it asks to be re-slotted, `reslotIds`): one question per card (DECISIONS 2026-12-11).
+ * later list. Never an appointment (`at`: a passed one is asked on its own day, Happened / Missed, `appointmentsToAsk`). A card whose
+ * slot passed is carried like any other (DECISIONS 2026-12-14).
  */
 export const carriedOn = (k = today.value): string[] =>
-  yesterdayOpen(k).filter(id => { const x = T(id); return isOpen(x) && !x.at && !reslotDue(x); });
+  yesterdayOpen(k).filter(id => { const x = T(id); return isOpen(x) && !x.at; });
 
 /** The clock the three rules read (src/domain/slots.ts): today, the reading where the person is, the day-start rule. */
 export const clockNow3 = (): Clock => ({ today: today.value, now: clockHHMM(), dayStart: settings.value.dayStart });
 /** Rule 1: does this card need a slot before its deadline (`none`), or is its slot after it (`late`)? Not for a card that waits in a chain. */
 export const deadlineGapOf = (tk: T): 'none' | 'late' | null => (blocked(tk) || isWaiting(tk.id) ? null : deadlineGap(tk, clockNow3(), settings.value.urgencyDays));
-/** Rule 3: an open card whose slot passed: not a free card until it is re-slotted, unslotted, played or dropped. */
-export const reslotDue = (tk: T | undefined): boolean => !!tk && needsReslot(tk, clockNow3());
-/** Every card waiting to be re-slotted, the earliest slot first. */
-export const reslotIds = (): string[] => [...tasks.value.values()].filter(reslotDue)
-  .sort((a, b) => String(a.slot!.day + a.slot!.at).localeCompare(String(b.slot!.day + b.slot!.at))).map(x => x.id);
 /**
  * Rule 2: the passed appointments still to answer (Happened / Missed), oldest first, each with its own day (its due date, else its
  * list's): today's and the last fourteen days'. They are never carried; until answered they stay on their day.
@@ -162,9 +157,9 @@ export function dayOrderOf(k: string = today.value, day = dayDoc(k)): DayOrder {
   const cur = running(), pick = k === today.value ? day?.pick ?? null : null;
   const fixed: FixedItem[] = events.filter(e => e.taskId === cur?.id || showsInArea('today', T(e.taskId!)!))
     .map(e => ({ id: e.taskId!, at: e.at, dur: e.dur, lead: e.lead, standing: !!e.template }));
-  // The card being done is the day's whatever its slot, its area or the hand say; the one picked is, even with its slot passed: playing frees it.
+  // The card being done is the day's whatever its area or the hand say. A slot that has passed takes no card out of the day.
   const cards = L.dayCards(data, k, chains.value).filter(id => !timed.has(id) && !isWaiting(id) && isOpen(T(id))
-    && (id === cur?.id || ((id === pick || !reslotDue(T(id))) && showsInArea('today', T(id)!))));
+    && (id === cur?.id || showsInArea('today', T(id)!)));
   if (k === today.value && cur && !timed.has(cur.id) && !cards.includes(cur.id)) cards.push(cur.id);
   const rid = [...fixed.map(f => f.id), ...cards].find(id => T(id)?.started);
   // The morning's shape: nothing is placed before the start it chose, and the day ends when it said (else at the setting's `dayEnd`).
@@ -203,7 +198,7 @@ export function proposalFor(k: string = today.value): { proposal: Proposal; know
   const onList = new Set(rawPlan(k));
   const steps: PropStep[] = [...tasks.value.values()]
     // Not a standing item, a fixed-time one (those are the first section's) or a step the person put on a later day.
-    .filter(x => isOpen(x) && !isObligation(x) && !x.at && !timed.has(x.id) && !reslotDue(x) && !((L.ownerDay(data, x.id) ?? k) > k))
+    .filter(x => isOpen(x) && !isObligation(x) && !x.at && !timed.has(x.id) && !((L.ownerDay(data, x.id) ?? k) > k))
     .map(x => ({
       id: x.id, suit: x.suit, project: x.project, quad: quad(x), due: x.due, blocked: blocked(x), order: x.order || 0, onList: onList.has(x.id),
       atPlace: inPlace(x, place), specific: whereOf(x) !== 'any' && inPlace(x, place),

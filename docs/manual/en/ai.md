@@ -69,6 +69,8 @@ Once added, Claude and Gemini use it in their phone apps too; for the phone apps
 
 With no key on this device but the connector on, Home’s **Deal the day** card also offers **Deal it in your AI chat**, and the weekly review banner (on Today, the Matrix and the bell) **Review in your AI chat**. They copy a short sentence (“Deal my day with Réussite”) to say in a new chat in your app. Réussite makes no AI call itself. One small change (adding a card, playing one, moving a date) goes straight in, with an undo. Anything else waits for your yes in the chat. **Switch off** signs every AI app out at once. Notes you marked Private are never readable by it.
 
+If something looks wrong (a card gone from a hand, a time changed), ask your chat app to look at the change log. It shows what was written in the last days, when, by which device and action: dates, times and card names, never your notes or anything you have deleted.
+
 **Research says:** Trials of CBT skills programmes show real but modest gains for adults with ADHD; whether an app alone gives the same gains is not known. [See the evidence](research-method.md).
 
 **Practice says:** an AI is useful when it follows the method, asks one question at a time and says what it did.

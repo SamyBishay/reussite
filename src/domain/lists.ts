@@ -6,6 +6,7 @@ import { SOURCE_WEIGHT } from './estimates';
 import type { DayKey } from './dates';
 import { quadrant, type Quadrant } from './tasks';
 import { onPage, type PlaceMap } from './places';
+import { readSlot } from './slots';
 
 type WithId<T> = T & { id: string };
 export type TaskW = WithId<Task>;
@@ -138,10 +139,10 @@ export function splitDone(ids: readonly string[], isDone: (id: string) => boolea
   return { open, done };
 }
 
-/** Steps on yesterday's list still open and not on `k`'s list. */
+/** Steps on yesterday's list still open and not on `k`'s list; one slotted for a later day has its day and is not carried. */
 export const yesterdayOpen = (d: Pick<Data, 'days' | 'tasks'>, k: DayKey, prev: DayKey) => {
   const plan = rawPlan(d.days, k);
-  return rawPlan(d.days, prev).filter(id => isOpen(d.tasks.get(id)) && !plan.includes(id) && ownerDay(d, id) === prev);
+  return rawPlan(d.days, prev).filter(id => isOpen(d.tasks.get(id)) && !plan.includes(id) && ownerDay(d, id) === prev && !((readSlot(d.tasks.get(id)!.slot)?.day ?? '') > k));
 };
 
 /** Decisions whose check date has come. */

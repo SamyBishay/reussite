@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { settings, projects, today, places, toast, stays, here } from './store';
 import { T, addressesOn, placesOn, addressesIn, peopleIn, addressById, personById, rawPlan, dayCards, isWaiting, dayDoc, whereOf, spentOf, byOrder, sessionsOf, personal, isOpen, isEvent, slotStateOf, type T as Tk } from './model';
 import { tasks } from './store';
-import { patchTask, stopTimer, addByHand, removeToday, movePlan, cloneTemplate, reopen, skipThisTime, skipStanding, stopRepeating, addPlace, moveDone, syncDueRules, createTask, newTaskDoc, leaveLists } from './actions';
+import { patchTask, stopTimer, addByHand, removeToday, movePlan, cloneTemplate, reopen, skipThisTime, skipStanding, stopRepeating, addPlace, moveDone, syncDueRules, createTask, newTaskDoc, leaveLists, settle } from './actions';
 import { openHappened } from './EventUi';
 import { DropButton } from './ConfirmButton';
 import { Clock } from './Clock';
@@ -255,10 +255,10 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
     closeSheet();
     if (draft) {
       const { id: _none, ...fields } = { ...tk, ...p };
-      void createTask(fields).then(nid => { if (fields.dueRule) void syncDueRules(fields.dueRule.beforeEndOf); onSaved?.(nid); });
+      void createTask(fields).then(async nid => { if (fields.slot) await settle([nid], new Map(), 'createTask'); if (fields.dueRule) void syncDueRules(fields.dueRule.beforeEndOf); onSaved?.(nid); });
       toast(t('saved'));
     } else if (Object.keys(p).length) {
-      void patchTask(id, p).then(() => { if (p.dueRule) void syncDueRules(p.dueRule.beforeEndOf); });
+      void patchTask(id, p).then(async () => { if (p.slot) await settle([id], new Map(), 'patchTask'); if (p.dueRule) void syncDueRules(p.dueRule.beforeEndOf); });
       toast(t('saved'));
     }
   };

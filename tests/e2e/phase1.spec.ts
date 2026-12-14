@@ -424,9 +424,10 @@ test('a fixed time and its end are picked on the clock, always in view; the leng
 const planIds = (page: Page) => page.locator('[data-testid=plan-list] > li').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.task));
 
 test('Today’s list is ordered by dragging a grip, and the order stays; ↑ and ↓ are the keyboard way', async ({ page }) => {
-  // The page's top edge (#topbar, in the flow) takes about 50px of the screen; this test drags across the whole list, so it gets that much room back.
+  // This test drags across the whole list with the mouse, which does not scroll: the window is tall enough that the last row's grip is not
+  // under the tab bar (the top edge takes about 50px, and a row can carry a second line, "Slot it before …").
   const vs = page.viewportSize()!;
-  await page.setViewportSize({ width: vs.width, height: vs.height + 60 });
+  await page.setViewportSize({ width: vs.width, height: vs.height + 160 });
   await importSample(page);
   await addCard(page, 'Extra errand'); // by hand with nothing running: the top of what is left, so the list under Start here has three rows
   await page.getByTestId('plan-list').scrollIntoViewIfNeeded();

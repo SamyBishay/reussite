@@ -709,6 +709,8 @@ export interface Writer {
   /** Call off one day of a standing series: drop its open copies on that day, or make the day's copy dropped so that none is placed. */
   skip?(id: string, day: string): Promise<void>;
   day(k: string, patch: Partial<Day>): Promise<void>;
+  /** Once every change is written: the cards given a slot go into that day's hand, and the slots left behind by a hand come off (src/domain/hands.ts). */
+  settle?(slotted: string[], before: Map<string, string[]>): Promise<void>;
   stay(id: string | null, s: Stay): Promise<string>;
   /** Settings the app writes (a `settings.update`); a Writer without it (the connector's) never gets one. */
   settings?(patch: Partial<Settings>): Promise<void>;
@@ -732,11 +734,12 @@ export async function applyPlanned(plan: Plan, ticked: (i: number) => boolean, w
   // Each update was planned against the same snapshot; later ones build on what earlier ones wrote.
   const wrote = new Map<string, Record<string, unknown>>();
   let n = 0;
+  const slotted = new Set<string>(), before = new Map<string, string[]>();
   items: for (const [i, it] of plan.items.entries()) {
     if (!ticked(i)) continue;
     for (const op of it.ops) {
       switch (op.t) {
-        case 'task': { const id = await w.createTask(subst(op.fields) as Task); if (op.ref) ids.set(asRef(op.ref), id); break; }
+        case 'task': { const id = await w.createTask(subst(op.fields) as Task); if (op.ref) ids.set(asRef(op.ref), id); if (op.fields.slot) slotted.add(id); break; }
         case 'create': {
           const fields = subst(op.fields) as Record<string, unknown>;
           const id = await w.create(op.c, fields);
@@ -764,6 +767,7 @@ export async function applyPlanned(plan: Plan, ticked: (i: number) => boolean, w
             p = mergeDelta(base, p, delta);
           } else if (prev && delta) p = mergeDelta(prev, p, delta);
           await w.update(op.c, id, p);
+          if (op.c === 'tasks' && p.slot) slotted.add(id);
           wrote.set(key, { ...prev, ...p });
           break;
         }
@@ -774,6 +778,7 @@ export async function applyPlanned(plan: Plan, ticked: (i: number) => boolean, w
         case 'day': {
           const p = subst(op.patch) as Partial<Day>;
           if (p.first && !p.first.id) delete p.first;
+          if (p.plan && !before.has(op.k)) { const was = (await w.read?.('days', op.k))?.plan; before.set(op.k, Array.isArray(was) ? [...was] as string[] : []); }
           await w.day(op.k, p);
           break;
         }
@@ -788,6 +793,7 @@ export async function applyPlanned(plan: Plan, ticked: (i: number) => boolean, w
     }
     n++;
   }
+  if (slotted.size || before.size) await w.settle?.([...slotted], before);
   return n;
 }
 

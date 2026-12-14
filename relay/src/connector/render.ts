@@ -12,7 +12,7 @@ import { addDays } from '../../../src/domain/dates';
 import { fixedOnDay } from '../../../src/domain/agenda';
 import { dayOrder } from '../../../src/domain/dayOrder';
 import { atOnDay, placeOfDay, wallOf } from '../../../src/domain/zone';
-import { readSlot, deadlineGap, needsReslot, passedAppointments, reslotChoices } from '../../../src/domain/slots';
+import { readSlot, deadlineGap, passedAppointments } from '../../../src/domain/slots';
 import { chainIndex, chainOf, effectiveDue, isWaiting, type ChainIndex } from '../../../src/domain/chains';
 import { noteBlock, noteHead, notesMatching, type Note } from '../../../src/domain/memory';
 import { findByName, norm } from '../../../src/domain/names';
@@ -93,16 +93,8 @@ const slotWords = (s: { day: string; at: string; dur: number }): string => `${s.
 
 /** A deadline in words: "17:00 on 2026-12-12", or the day alone (its end). */
 const deadlineWords = (t: Pick<TaskW, 'due' | 'dueAt'>): string => (t.dueAt ? `${t.dueAt} on ${t.due}` : `${t.due} (end of day)`);
-/**
- * What the three rules (DECISIONS 2026-12-11) say of a card, or null: a deadline with no slot before it, a slot after its deadline, a
- * slot that passed unplayed. Said in the hand's lines and the card's own.
- */
+/** What the deadline rule (DECISIONS 2026-12-11) says of a card, or null: a deadline with no slot before it, or a slot after its deadline. Said in the card's own line. */
 function ruleWords(v: View, t: TaskW): string | null {
-  if (needsReslot(t, v.clock)) {
-    const ch = reslotChoices(readSlot(t.slot)!, { ...v.clock, dayEnd: v.settings.dayEnd }, t.due, t.dueAt);
-    const offers = [ch.later && `later today ${ch.later.at}`, ch.tomorrow && `tomorrow ${ch.tomorrow.at}`, 'another time'].filter(Boolean).join(', ');
-    return `SLOT PASSED, not played: re-slot it (${offers}${t.due ? `, before the deadline ${deadlineWords(t)}` : ''}), take the slot off (slot: null) or drop it. It is not dealt until then; never move it without the person's yes`;
-  }
   if (blocked(t, v.tasks) || isWaiting(chains(v), t.id)) return null;
   const gap = deadlineGap(t, v.clock, v.settings.urgencyDays);
   if (gap === 'none') return `SLOT IT BEFORE ${deadlineWords(t)}: the deadline has no slot yet`;
@@ -110,9 +102,8 @@ function ruleWords(v: View, t: TaskW): string | null {
   return null;
 }
 
-/** The rules' short mark on a hand line: [slot passed: re-slot], [slot it before …]. */
+/** The rules' short mark on a hand line: [slot it before …]. */
 function handMark(v: View, t: TaskW): string {
-  if (needsReslot(t, v.clock)) return ' [slot passed: re-slot it, not dealt until then]';
   if (blocked(t, v.tasks) || isWaiting(chains(v), t.id)) return '';
   const gap = deadlineGap(t, v.clock, v.settings.urgencyDays);
   return gap === 'none' ? ` [slot it before ${deadlineWords(t)}]` : gap === 'late' ? ` [slot ends after the deadline ${deadlineWords(t)}]` : '';
@@ -146,8 +137,8 @@ function startHereToday(v: View, plan: TaskW[]): { task: TaskW; fixed?: { time: 
   const timed = new Set(events.map(e => e.taskId!));
   const day = d.days.get(k);
   const run = [...v.tasks.values()].find(t => t.started && isOpen(t));
-  // As the app reads it (dayOrderOf, src/app/model.ts): the running card, in the hand or not, and the one picked even with its slot passed.
-  const cards = plan.filter(t => !timed.has(t.id) && isOpen(t) && (t.id === run?.id || t.id === day?.pick || !needsReslot(t, v.clock)));
+  // As the app reads it (dayOrderOf, src/app/model.ts): the hand's open cards, whatever their slots, and the running card, in the hand or not.
+  const cards = plan.filter(t => !timed.has(t.id) && isOpen(t));
   if (run && !timed.has(run.id) && !cards.some(t => t.id === run.id)) cards.push(run);
   const optional = new Set(day?.optional ?? []);
   const floor = atOnDay(k, s.dayStart, s.dayStart, zone);
@@ -198,14 +189,12 @@ export function dayText(v: View, k: string): string {
     if (checks.length) L.push(checks.map(t => `Check: ${oneLine(t.title)} (${t.id}, since ${t.nudge}). Ask whether it happened: task.done with the day it did, task.update nudge to ask again later, or task.drop.`).join('\n'));
   }
   if (isToday) {
-    // Never an appointment (asked on its own day) nor a card whose slot passed (asked to be re-slotted): one question per card.
-    const carried = yesterdayOpen(d, k, addDays(k, -1)).map(id => v.tasks.get(id)!).filter(t => !t.at && !needsReslot(t, v.clock));
+    // Never an appointment (asked on its own day) one question per card.
+    const carried = yesterdayOpen(d, k, addDays(k, -1)).map(id => v.tasks.get(id)!).filter(t => !t.at);
     if (carried.length) L.push(`Carried from yesterday, not in today's hand yet (${carried.length}):\n${lines(v, carried, 10)}`);
     const appts = passedAppointments(v.tasks.values(), t => t.due ?? ownerDay(d, t.id), v.clock);
     if (appts.length) L.push(`Passed appointments to ask about, one at a time (${appts.length}). Never carry one over or move its time. Ask: did it happen? Happened: task.done with "day" its day. Missed: a new time is a new card (task.create with the same title, "at" and "due" the new day), then task.drop of this one; or just task.drop.\n`
       + appts.map(a => { const t = v.tasks.get(a.id)!; return `- ${line(v, t)} [was ${a.day} at ${t.at}]`; }).join('\n'));
-    const re = [...v.tasks.values()].filter(t => needsReslot(t, v.clock));
-    if (re.length) L.push(`Slots passed, not played: re-slot each one (${re.length}), or take its slot off, or drop it. They are not dealt until then. Never move one without the person's yes.\n` + re.map(t => `- ${step(v, t)}`).join('\n'));
     const check = decisionsToCheck(v.decisions.values(), k);
     if (check.length) L.push('Decisions to check: ' + check.map(c => `${c.id} ${oneLine(c.title)}`).join('; '));
   }

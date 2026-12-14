@@ -1,6 +1,6 @@
 // The app's Writer for change-sets: every write goes through store.ts and actions.ts.
 import { db, createDoc, saveSettings, update, tasks, today, places, projects, days, decisions, stays, memory, addresses, settings } from '../app/store';
-import { createTask, newTaskDoc, finishTask, dropTask, skipStanding, dayPatch, saveStay } from '../app/actions';
+import { createTask, newTaskDoc, finishTask, dropTask, skipStanding, writeDay, settle, saveStay } from '../app/actions';
 import { addressesOn } from '../app/model';
 import type { Snapshot, Writer } from './apply';
 import { fieldsOf, type Stored } from '../data/doc';
@@ -12,7 +12,8 @@ export const appWriter = (cause = 'review'): Writer => ({
   finish: async (id, day) => { const tk = tasks.value.get(id); if (tk && tk.status === 'open') await finishTask(tk, null, day, undefined, cause); },
   drop: async id => { await dropTask(id, cause); },
   skip: (id, day) => skipStanding(id, day, cause),
-  day: (k, patch) => dayPatch(k, patch, undefined, cause).then(() => undefined),
+  day: (k, patch) => writeDay(k, patch, undefined, cause).then(() => undefined),
+  settle: (slotted, before) => settle(slotted, before, cause, 'ai'),
   stay: (id, s) => saveStay(id, s, cause),
   settings: p => saveSettings(p, cause),
   read: async (c, id) => { const d = await db.table_(c).get(id); return d && !d._del ? fieldsOf(d as Stored<Record<string, unknown>>) : undefined; },

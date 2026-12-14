@@ -9,7 +9,7 @@ import { Title, Meta, GoLink, timerLabel } from '../app/ui';
 import { ChainFold } from '../app/ChainFold';
 import { DoneFold } from '../app/DoneFold';
 import { Clock } from '../app/Clock';
-import { MissedNow, ReslotNow, openCarried } from '../app/CarryUi';
+import { MissedNow, openCarried } from '../app/CarryUi';
 import { NudgeRow } from '../app/EventUi';
 import { Rings, TimerRings } from '../app/Rings';
 import { openPlanDay } from '../flows/morning';
@@ -330,7 +330,6 @@ export function Today() {
       {nudges.value.map(tk => <NudgeRow key={tk.id} tk={tk} />)}
       <ReviewBanner day={k} />
       <MissedNow />
-      <ReslotNow />
       {yOpen.length > 0 && (
         <div class="carry" data-testid="carry-card"><p>{t('carryText')}</p><button class="btn small" type="button" onClick={openCarried} data-testid="carry-open">{t('carryButton')}</button></div>
       )}

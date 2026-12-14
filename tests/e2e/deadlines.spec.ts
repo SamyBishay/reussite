@@ -67,13 +67,29 @@ for (const language of LANGS) {
       await expect(main).not.toContainText(x.late);
       // The appointment that passed is still on the list, marked.
       await expect(main.getByTestId('missed-tag').first()).toHaveText(x.missed);
-      // Slots: ahead as a chip, passed as "slot passed" with Re-slot.
+      // Slots: ahead as a chip, passed as "slot passed", with nothing asked.
       await expect(main.getByTestId('slot-chip').first()).toHaveText(x.slotAhead);
       await expect(main.getByTestId('slot-passed').first()).toHaveText(x.slotPassed);
       await noSideways(page, `Today with all three at ${w}`);
     });
   }
 }
+
+test('a slot set on another day takes the card into that day’s hand and off today’s; taken off that hand, it loses the slot', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await load(page, 'en');
+  await page.getByTestId('slot-passed').first().click();
+  const sheet = page.getByTestId('slot-sheet');
+  await sheet.getByTestId('slot-day').fill('2026-11-11');
+  await sheet.getByTestId('slot-at').fill('10:00');
+  await sheet.getByTestId('slot-save').click();
+  const plan = async (date: string) => ((await store(page, 'days')).find(d => d.id === date)?.plan ?? []) as string[];
+  await expect.poll(() => plan('2026-11-11')).toContain('rep');
+  expect(await plan(TODAY)).not.toContain('rep');
+  await page.getByTestId('next-day').click();
+  await page.locator('main [data-row="rep"]').getByRole('button', { name: 'Take it off this day' }).click();
+  await expect.poll(async () => (await doc(page, 'rep')).slot).toBeNull();
+});
 
 test('Re-slot proposes and writes nothing until the person confirms; the old slot stays in the log; the step never gets an `at`', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

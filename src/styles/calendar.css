@@ -67,7 +67,7 @@
   border:1.5px dashed var(--ink-2)!important;color:var(--ink)!important;font-weight:500;cursor:pointer;
 }
 .sxhost .sx__event.k-slot.is-done{border-style:dotted!important}
-.sxhost .sx__event.k-slot.is-reslot{opacity:.55}
+.sxhost .sx__event.k-slot.is-passed{opacity:.55}
 .sxhost .sx__event.k-slot.is-late{border-color:var(--warn)!important}
 .sxhost .sx__list-event.k-slot{border-left:3px dashed var(--ink-2)}
 

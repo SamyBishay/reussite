@@ -8,9 +8,9 @@ import { today, settings, tasks, here, days, places, stays, decisions, createDoc
 import { areaOfStep } from '../app/areas';
 import { areaName, placeName } from '../app/sheets';
 import { areasOnPage, HALF_DAY_AT, type Half, type HalfDay } from '../domain/areas';
-import { T, rawPlan, dayDoc, candidates, isOpen, quad, blocked, inPlace, personal, planEst, lastDoneOf, cardsOn, minutesOn, timeOnDay, dayZone, dayOrderOf, carriedOn, appointmentsToAsk, reslotIds, type T as Tk } from '../app/model';
+import { T, rawPlan, dayDoc, candidates, isOpen, quad, blocked, inPlace, personal, planEst, lastDoneOf, cardsOn, minutesOn, timeOnDay, dayZone, dayOrderOf, carriedOn, appointmentsToAsk, type T as Tk } from '../app/model';
 import { dayPatch, cloneTemplate, addSession, newTaskDoc, startTask, planDaySlots } from '../app/actions';
-import { CarriedFlow, MissedFlow, ReslotFlow } from '../app/CarryUi';
+import { CarriedFlow, MissedFlow } from '../app/CarryUi';
 import { openSheet, closeSheet } from '../app/sheet';
 import { Title, Meta, Est, Suit, quadName, suitName, timerLabel } from '../app/ui';
 import { flows } from '../app/sheets';
@@ -107,7 +107,7 @@ export async function dealHand(k: string, items: readonly PlanItem[], o: { befor
   return first;
 }
 
-type Screen = 'yesterday' | 'missed' | 'reslot' | 'shape' | 'pillars' | 'plan' | 'first';
+type Screen = 'yesterday' | 'missed' | 'shape' | 'pillars' | 'plan' | 'first';
 interface FixedIn { title: string; at: string; dur: number }
 
 const STEPS = 4;
@@ -132,12 +132,11 @@ function Checkin() {
   const [started] = useState(() => Date.now());
   // Yesterday's open steps and timed items that passed, decided one at a time; fixed when the ritual opens, so the lists don't shift under the cards.
   const [carriedIds] = useState(() => carriedOn(k));
-  // Passed appointments of any recent day (asked on their own day, never carried) and cards whose slot passed (to re-slot).
+  // Passed appointments of any recent day (asked on their own day, never carried).
   const [missedIds] = useState(() => appointmentsToAsk());
-  const [reslotting] = useState(() => reslotIds());
-  const [first] = useState<Screen>(carriedIds.length ? 'yesterday' : missedIds.length ? 'missed' : reslotting.length ? 'reslot' : 'shape');
+  const [first] = useState<Screen>(carriedIds.length ? 'yesterday' : missedIds.length ? 'missed' : 'shape');
   const [screen, setScreen] = useState<Screen>(first);
-  const afterMissed = () => setScreen(reslotting.length ? 'reslot' : 'shape');
+  const afterMissed = () => setScreen('shape');
   const afterCarried = () => (missedIds.length ? setScreen('missed') : afterMissed());
   const [start, setStart] = useState(dayDoc(k)?.shape?.start ?? startNow());
   const [preset, setPreset] = useState<Preset>('normal');
@@ -180,15 +179,6 @@ function Checkin() {
       <h3>{t('ciMissedTitle')}</h3>
       {first === 'missed' && <YesterdayLine y={y} />}
       <MissedFlow items={missedIds} onDone={afterMissed} />
-    </div>
-  );
-
-  if (screen === 'reslot') return (
-    <div class="flow" data-testid="ci-reslot">
-      <p class="eyebrow">{t('ciStep', { n: 1, of: STEPS })}</p>
-      <h3>{t('ciReslotTitle')}</h3>
-      {first === 'reslot' && <YesterdayLine y={y} />}
-      <ReslotFlow ids={reslotting} onDone={() => setScreen('shape')} />
     </div>
   );
 

@@ -30,7 +30,7 @@ AI app ──OAuth 2.1 + DCR──▶ /oauth/register, /authorize (pairing code)
 ```
 
 - `@cloudflare/workers-oauth-provider` (pinned) sits in front of the Worker. It owns `/oauth/*`, the discovery documents (`/.well-known/oauth-authorization-server`, `/.well-known/oauth-protected-resource/mcp`) and token checks; storage is the KV namespace `OAUTH_KV`. Everything else goes to `handle` in `relay/src/index.ts`.
-- `/mcp` is built with `createMcpHandler` from `agents/mcp/server` (stateless, no Durable Objects) over `@modelcontextprotocol/server` 2.x, which is what that version of the Agents SDK takes. A server with its ten tools is built for every request; that costs about 1 ms.
+- `/mcp` is built with `createMcpHandler` from `agents/mcp/server` (stateless, no Durable Objects) over `@modelcontextprotocol/server` 2.x, which is what that version of the Agents SDK takes. A server with its eleven tools is built for every request; that costs about 1 ms.
 - Tool input is validated by zod schemas; change-sets by the app's own `ChangeSchema` (`src/ai/changeset.ts`) and planned by the app's own `planChanges` (`src/ai/apply.ts`). What a write means (`finishEffects`, `newTaskFields`, `nextOccurrence`, `projectCompletes`, `dueRulePatches`) is in `src/domain/effects.ts`, shared with `src/app/actions.ts`; the read rules are in `src/domain/lists.ts`, shared with `src/app/model.ts`. The Worker has no copy of the data model, merge, change-set schema or validation.
 
 ## Switching on and off (app → relay)
@@ -73,6 +73,7 @@ All answers are plain text, compact lines `id | title | Q1 | due | estimate | pr
 | `get_method` | `language?` `en` or `fr` | `METHOD.<lang>.md` and `CHANGESET.md` in short form (bundled as text modules). Needs no list. |
 | `apply_changes` | `changes?` (the change-set's list), `note?`, `v?`, `confirm?` | See below. |
 | `undo` | `id` | See below. |
+| `change_log` | `id?` a card id or title, or a day; `before?` a cursor | What was written lately, when, by which device and action. See "The change log". |
 
 Server instructions (sent at initialisation): what Réussite is, and the app's words to use with the person (a card, the suits by their own names and symbols, the deck, today's hand, dealing the day, played, the first move; never step, task, pillar or category: 2026-11-15); call `get_method` before planning or a decision; call `read_memory` when the person names someone, a place or a matter; a new fact goes through `apply_changes` as `memory.add`, in their words, and a memory change always waits for their yes; never change the list without the person's yes except one low-risk change; one `apply_changes` for a quick edit, at most 25 changes in a change-set (more work goes in several); titles work for ids; no weights.
 
@@ -99,7 +100,7 @@ The input is the contract in `docs/CHANGESET.md` (version 1, same operations). S
 - `Warning: due <day> but in no hand: A; B. The person may want them in that day's hand.` One line a day, for a step made or changed by the change-set that is due tomorrow or earlier, has no time and ends on no day's list. A timed step due that day is not named (it shows among the day's fixed times), nor a far date, nor a step with no date. A step with a time and no day: `Warning: a time but no day, and on no list: A (20:00).`
 - `Warning: in <day>'s hand but fixed for a later day: A (tomorrow 10:11). It will show on both days. Change its due date if it belongs here, or leave it out of this hand.` A timed step put on a list earlier than its due date. The app reads the time and the due date as the later day's (calendar, reminders, that day's fixed times: `fixedOn`, `agenda`), and the list as where the person put it, so the step shows on both days. `today` and `get_day` mark such a line on a list `[10:11, fixed for 2026-11-03]`. This is not changed in the app (2026-11-02): a step planned on a day with a time typed in its sheet looks the same, and moving it to its due date would be silent.
 - `Warning: a passed appointment put in <day>'s hand: A (was 2026-12-09 10:00). …` An appointment of an earlier day put on a later day's list: it is never carried (DECISIONS 2026-12-11); ask whether it happened or was missed. A `task.drop` of an earlier day's appointment also sets `missed: true`.
-- `Warning: slot ends after the deadline: A (due tomorrow 12:00).` and `Warning: a deadline with no slot before it: A (due today).` A card made or changed here whose slot ends after its deadline, or whose deadline is today or tomorrow with no slot. `today` and `get_day` also list the passed appointments to ask about and the slots that passed (to re-slot), mark hand lines `[slot it before …]` and `[slot passed: re-slot it]`, and leave both kinds out of "Carried from yesterday".
+- `Warning: slot ends after the deadline: A (due tomorrow 12:00).` and `Warning: a deadline with no slot before it: A (due today).` A card made or changed here whose slot ends after its deadline, or whose deadline is today or tomorrow with no slot. `today` and `get_day` also list the passed appointments to ask about, mark hand lines `[slot it before …]`, and leave passed appointments out of "Carried from yesterday". A passed slot is not mentioned apart from the slot itself.
 
 The tool texts (server instructions, `apply_changes`, `get_day`), `get_method` and the `today` skills tell an AI to lay a day out with `plan`, read the day back, and read and show the diff and warnings before a yes.
 
@@ -136,6 +137,10 @@ Each run picks **at most one space** and does **one job** for it:
 - Cache consistency: a compaction made in another invocation folds batches into a new hot snapshot and prunes them. A cached copy stays right: `loadSpace` takes it only if no snapshot newer than the cache's head exists (`upto <= cached.head`, one query with the batches since); otherwise it reads the new snapshot. Tested in `connector.split.test.ts` ("a compaction made by the cron…").
 
 The calendar feed therefore follows a connector write within about five minutes (up to ten if the same space was due for a compaction first), not at once; a device that opens the app still writes it at once.
+
+## The change log
+
+`change_log` (`src/connector/log.ts`) is for troubleshooting: a card gone from a hand, a slot moved by itself. It reads the sync batches the relay still keeps (docs/dev/sync.md: a covered batch stays 7 days unless space runs out), newest first, at most 30 batches or about 256 KiB a call (the free plan's CPU), with a `before` cursor for older ones. Each line: the write's time (the field's clock, in the person's zone), the device (its stored label, `connector` for an AI's write), the action label (`causes` for an app write, the batch's `cause` for the connector's), the document and the fields written. Values are shown only for dates, times, numbers, statuses and ids, so text the person forgot or deleted does not come back; `memory`, `exchanges`, `addresses` and `people` are left out, and a dropped card has no title. Several edits of a field before a sync show as the last one. With `id`, a card includes the writes of the days whose hand held it (marked WITH or WITHOUT this card) and of its slots.
 
 ## Standing series
 

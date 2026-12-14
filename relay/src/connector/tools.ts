@@ -1,4 +1,4 @@
-// The connector's MCP server: ten tools (docs/dev/connector.md). A server is built per request
+// The connector's MCP server: eleven tools (docs/dev/connector.md). A server is built per request
 // (the handler is stateless); the space is only decrypted when a tool actually runs.
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -14,6 +14,7 @@ import { applyChanges, undo, type Ctx, type Out } from './changes';
 import { cacheGet, remember } from './cache';
 import { dayText, lines, memoryText, projectText, queryText, taskText } from './render';
 import { findByName } from '../../../src/domain/names';
+import { readLog } from './log';
 import { loadCold, loadSpace, NeedCold, needsCold, type Loaded } from './space';
 import { View } from './view';
 import { unwrap } from './wrap';
@@ -22,13 +23,15 @@ export const INSTRUCTIONS = `Réussite is a planning app built on a CBT method f
 
 Call get_method before dealing a day or running a decision, and follow it. Read with today, get_day, query_tasks, get_task, get_project and get_decision.
 
+When something looks wrong (a card moved, gone from a hand, a slot or a date changed without the person asking), read change_log before guessing: it says which device and which action wrote what, and when.
+
 Call read_memory when the person names someone, a place or a matter ("what does Ibrahim have on", "the flat"): it gives what they told Réussite about it and the open cards that name it. With no arguments it gives their profile and the index of notes. A new fact goes through apply_changes as a memory.add change, in the person's own words, and a memory change always waits for their yes, however small.
 
 When the person lays out their day, write the whole hand with day.update and \`plan\`, not \`add\` (the day may already hold cards from an earlier deal), and check the hand that apply_changes answers with ("Hand of … as written") against what the person said: that list, not the word Done, is what was written. Read what apply_changes answers, the warnings too, before asking for a yes, and show it to the person.
 
 Never change the deck without the person's yes, except one low-risk change they asked for (add one card, mark one played, move one date): apply_changes applies that at once and returns an undo id. Anything else comes back as a diff and a confirmation id; show the diff, and call apply_changes again with that id only after the person says yes in the chat. Ask once, never twice for the same thing: do not ask the person to approve a plan in words and then again for its diff. Send the change-set as soon as you have a proposal (nothing is written without the confirmation), show the proposal with its diff and warnings in one message, and take their one yes as the confirmation; when they correct something, send the corrected change-set and show only what moved.
 
-A quick edit such as "R: choir Monday 19:00, Hill House 602" takes a single apply_changes call: a task.create with "at", and titles work wherever an id is expected. Three times, three fields: "due" (with "dueAt") is a deadline and is in no calendar; "at" (with "dur") is an appointment that happens then; "slot" ({day, at, dur}) is time set aside to work on a card. Plan the person's work time with "slot", never with "at". A weekly series ("every Monday at 19:00") is a standing card; its last day goes in "until" (YYYY-MM-DD, standing cards only, null clears it), never in a note. A series that comes today shows under Fixed times with "no card on the day yet" until the app places its copy: never add a one-off for it. When one day of a series is not happening ("no choir this Monday"), call that day off with task.drop, the series' id and "day": the series goes on, and nothing is placed, shown or notified for that day; leaving it out of the hand is not enough, the app would place it again. A change-set holds at most 25 changes: split bigger work into several, one call each. Never give weights to decision items; the person weighs them. Three rules keep the times apart. A deadline needs a slot before it: a card marked [slot it before …] gets offered a slot that ends before its deadline. A passed appointment is never carried over or moved: ask once whether it happened (task.done with its day) or was missed (a new time is a new card made with task.create, then task.drop this one; or just task.drop). A slot that passed unplayed must be re-slotted: offer later today, tomorrow at the same time or another time (before the deadline), or taking the slot off; never deal it until then, and never move it without the person's yes.
+A quick edit such as "R: choir Monday 19:00, Hill House 602" takes a single apply_changes call: a task.create with "at", and titles work wherever an id is expected. Three times, three fields: "due" (with "dueAt") is a deadline and is in no calendar; "at" (with "dur") is an appointment that happens then; "slot" ({day, at, dur}) is time set aside to work on a card. Plan the person's work time with "slot", never with "at". A weekly series ("every Monday at 19:00") is a standing card; its last day goes in "until" (YYYY-MM-DD, standing cards only, null clears it), never in a note. A series that comes today shows under Fixed times with "no card on the day yet" until the app places its copy: never add a one-off for it. When one day of a series is not happening ("no choir this Monday"), call that day off with task.drop, the series' id and "day": the series goes on, and nothing is placed, shown or notified for that day; leaving it out of the hand is not enough, the app would place it again. A change-set holds at most 25 changes: split bigger work into several, one call each. Never give weights to decision items; the person weighs them. A card with a slot today or later is in that day's hand: writing the slot puts it there (and off any other day's), so slotting a card needs no day.update; taking a card off that hand, or into another day's, takes the slot off. Three rules keep the times apart. A deadline needs a slot before it: a card marked [slot it before …] gets offered a slot that ends before its deadline. A passed appointment is never carried over or moved: ask once whether it happened (task.done with its day) or was missed (a new time is a new card made with task.create, then task.drop this one; or just task.drop). A slot that passed unplayed changes nothing: the card stays in the hand and is dealt like any other; never ask to re-slot it, and never move a slot without the person's yes.
 
 A card marked [waiting for] is something outside the person's hands (a call back, a reply): never deal, estimate or schedule it. Make one with kind "event" in a chain (and an optional check date, "nudge"); when it has happened, task.done with the day it did frees what waits for it.`;
 
@@ -165,6 +168,11 @@ export function buildServer(env: Env, space: string, row: Row): McpServer {
     name: z.string().optional().describe('A note id, name or alias; or words that contain one'),
     query: z.string().optional().describe('Free words, e.g. a question'),
   }), read, (c, a) => ({ text: memoryText(c.v, a) }));
+
+  tool('change_log', 'For troubleshooting: what was written lately, when, by which device and action ("connector:…" is an AI\'s change-set, by its confirmation or undo id). Newest first, a page at a time. Field names, dates, times, statuses and ids only, never text. Give "id" (a card\'s id or title, or a day YYYY-MM-DD) to follow one thing: a card includes the writes of the hands it was in or slotted for.', z.object({
+    id: z.string().optional().describe('A card id or title, or a day as YYYY-MM-DD'),
+    before: z.number().int().positive().optional().describe('From "Older: call again with" in an earlier answer'),
+  }), read, (c, a) => readLog(c, !a.id ? {} : /^\d{4}-\d{2}-\d{2}$/.test(a.id) ? { day: a.id } : { task: task(c, a.id).id }, a.before));
 
   // The method needs no deck: it doesn't open the space.
   server.registerTool('get_method', {

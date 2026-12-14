@@ -4,8 +4,8 @@
 // only the fireworks canvas underneath gets the trail effect. Timed by the clock, not frames.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { today, settings, projects, tasks } from '../app/store';
-import { T, planOf, dayDoc, candidates, cardsOn, minutesOn, minutesOnFor, ratio, isOpen, appointmentsToAsk, reslotIds, type T as Tk } from '../app/model';
-import { MissedFlow, ReslotFlow } from '../app/CarryUi';
+import { T, planOf, dayDoc, candidates, cardsOn, minutesOn, minutesOnFor, ratio, isOpen, appointmentsToAsk, type T as Tk } from '../app/model';
+import { MissedFlow } from '../app/CarryUi';
 import { closeDay } from '../app/actions';
 import { overlay, openSheet, closeSheet } from '../app/sheet';
 import { rankOf } from '../app/sheets';
@@ -19,25 +19,21 @@ import { SUIT_ORDER } from '../data/settings';
 
 const motionOff = () => settings.value.reduceMotion || (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-/**
- * Before the show, the day's loose ends are asked one at a time (DECISIONS 2026-12-11): passed appointments (Happened / Missed) and
- * cards whose slot passed (Re-slot). Nothing is carried to tomorrow by closing.
- */
-function BeforeClose({ items, ids }: { items: { id: string; day: string }[]; ids: string[] }) {
-  const [step, setStep] = useState<'missed' | 'reslot'>(items.length ? 'missed' : 'reslot');
+/** Before the show, passed appointments are asked one at a time (Happened / Missed; DECISIONS 2026-12-11). Nothing is carried to tomorrow by closing. */
+function BeforeClose({ items }: { items: { id: string; day: string }[] }) {
   const go = () => { closeSheet(); show(); };
   return (
     <div class="flow" data-testid="close-before">
-      <h3>{step === 'missed' ? t('ciMissedTitle') : t('ciReslotTitle')}</h3>
-      {step === 'missed' ? <MissedFlow items={items} onDone={() => (ids.length ? setStep('reslot') : go())} /> : <ReslotFlow ids={ids} onDone={go} />}
+      <h3>{t('ciMissedTitle')}</h3>
+      <MissedFlow items={items} onDone={go} />
       <div class="go quiet"><button class="btn ghost small" type="button" data-testid="close-before-skip" onClick={go}>{t('skip')}</button></div>
     </div>
   );
 }
 
 export function openClose() {
-  const items = appointmentsToAsk(), ids = reslotIds();
-  if (items.length || ids.length) return openSheet(<BeforeClose key={'bc' + Date.now()} items={items} ids={ids} />);
+  const items = appointmentsToAsk();
+  if (items.length) return openSheet(<BeforeClose key={'bc' + Date.now()} items={items} />);
   show();
 }
 function show() {

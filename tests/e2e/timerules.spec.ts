@@ -1,5 +1,5 @@
 // The three rules of 11 Dec 2026 (DECISIONS): a deadline needs a slot before it; a passed appointment is asked about on its own day and
-// never carried; a slot that passes unplayed must be re-slotted, and the card is not a free card until then. The clock is fixed to
+// never carried; a slot that passes unplayed asks nothing (14 Dec). The clock is fixed to
 // Tuesday 10 November 2026, 15:00.
 import { test, expect, type Page } from '@playwright/test';
 import { expandSettings } from './helpers';
@@ -70,16 +70,10 @@ test('rule 2: an appointment from three days ago is still asked about, never car
   expect((await store(page, 'days')).find(d => d.id === TODAY)!.plan).not.toContain('vet');
 });
 
-test('rule 3: a passed slot is not a free card until re-slotted; Later today writes the slot, logged as re-slotted', async ({ page }) => {
-  await load(page);
-  await expect(page.getByTestId('first')).not.toHaveAttribute('data-task', 'rep');
-  const card = page.getByTestId('reslot-card');
-  await expect(card).toContainText('Write the report');
-  await expect(card.getByTestId('reslot-tomorrow')).toHaveText('Tomorrow, 09:00');
-  await card.getByTestId('reslot-later').click();
-  await expect(card).toHaveCount(0);
-  const rep = await doc(page, 'rep');
-  expect(rep.slot).toEqual({ day: TODAY, at: '15:15', dur: 45 });
-  expect(rep.slotLog.at(-1)).toMatchObject({ why: 'reslotted', from: { at: '09:00' }, to: { at: '15:15' } });
-  expect(rep.at ?? null).toBeNull(); // never an appointment
+test('a slot that passed unplayed takes nothing out of the day: the card is Start here, and nothing asks to re-slot it', async ({ page }) => {
+  await load(page); // 15:00; the report's slot ended at 09:45
+  await expect(page.getByTestId('first')).toHaveAttribute('data-task', 'rep');
+  await expect(page.getByTestId('first').getByTestId('slot-passed')).toHaveText('slot passed 09:00–09:45');
+  await expect(page.locator('main')).not.toContainText(/re-slot/i);
+  expect((await doc(page, 'rep')).slot).toEqual({ day: TODAY, at: '09:00', dur: 45 }); // nothing moved
 });

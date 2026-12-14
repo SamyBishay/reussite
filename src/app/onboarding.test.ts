@@ -63,6 +63,16 @@ describe('when onboarding shows', () => {
     }
   });
 
+  it('left half-way it comes back, even with the sync key and documents the connector screen made', async () => {
+    const d = fresh();
+    await setLocal(d, 'onboarding.at', { step: 'connect', since: new Date().toISOString(), lang: 'en', app: 'claude', space: true });
+    await setLocal(d, SYNC_KEY, 'AAAA');
+    await d.table_('tasks').put(doc({ title: 'Added by the chat app' }, 't1'));
+    expect(await onboardingWhy(d)).toBe('resume');
+    await recordOnboarded(d, 'done'); // once finished, it never shows again
+    expect(await onboardingWhy(d)).toBe('flag');
+  });
+
   it('the mirror in localStorage counts as a record', async () => {
     expect(await onboardingWhy(fresh(), true)).toBe('flag');
   });

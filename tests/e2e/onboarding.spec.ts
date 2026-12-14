@@ -1,19 +1,15 @@
 import { test, expect, type Browser, type BrowserContextOptions, type Page, type Route, type TestInfo } from '@playwright/test';
-import { everythingOn, importSample, noSideways, goTab, goNotifications, expandSettings, setLanguage } from './helpers';
+import { everythingOn, importSample, newInstall, noSideways, pastInstall, goTab, goNotifications, expandSettings, setLanguage, PHONES, LANGS } from './helpers';
 
-// First-run setup (S9 and its follow-ups; 14 Nov): the welcome (what Réussite is, in the solitaire's words, with the language as a small switch), the four suits
-// (prefilled, editable), then the first card (tests/e2e/firstcard.spec.ts), which "Not now" passes on the way Home.
-// A cloud AI (a key and a conversation, or the AI chat app through the connector) is "Later": its screens open from Settings → How Réussite understands you,
-// in a sheet. There is no copy-and-paste way any more (DECISIONS.md 2026-11-15; the choice itself is tested in understand.spec.ts).
+// First-run set-up, one idea a screen (DECISIONS.md 2026-12-14): install (before anything is stored) → new or returning → which AI → that AI's screen
+// (an app through the connector, a key, or nothing) → Home, the four suits applied without being asked about and named once behind Home's bell.
+// The same connect screen and the key screen open from Settings → How Réussite understands you, in a sheet.
 // A new device is one that has no data and no record of having finished. Every other test runs as a device that has (playwright.config.ts puts the record in
 // localStorage); these ask for a new one.
 const NEW_DEVICE = { cookies: [], origins: [] };
 const OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
-const NEXT = (page: Page) => page.getByTestId('ob-next');
-const next = (page: Page) => NEXT(page).click();
-/** The first card's screen, passed without making one. */
-const notNow = async (page: Page) => { await expect(page.getByTestId('ob-first')).toBeVisible(); await page.getByTestId('ob-first-skip').click(); };
+const next = (page: Page) => page.getByTestId('ob-next').click();
 /** The AI screens opened from Settings speak the solitaire's words like the rest of the app (14 Nov): never the old pillars or kinds of time. */
 const noJargon = async (page: Page, where: string) => {
   const text = await page.locator('.ob').innerText();
@@ -52,143 +48,188 @@ const PROPOSAL = { say: 'You are finishing a thesis, you have two kids, and you 
 
 const placeCount = (page: Page) => page.evaluate(() => new Promise<number>(res => { const r = indexedDB.open('reussite'); r.onsuccess = () => { const q = r.result.transaction('places').objectStore('places').count(); q.onsuccess = () => res(q.result); }; }));
 
-/** Finish the by-hand way: keep the four categories. */
-async function byMyself(page: Page) {
-  await page.goto('/');
-  await next(page);
-  await expect(page.getByTestId('ob-pillars')).toBeVisible();
-  await next(page);
-  await notNow(page);
-  await expect(page.getByTestId('home')).toBeVisible();
-}
-
 /** A device that finished set-up (the default one here), in Settings with the AI section open. */
 async function settingsAi(page: Page) {
   await page.goto('/#settings');
   await expandSettings(page);
 }
 
+/** What this device has stored of its own (set-up's progress, the sync key): the app's own store, not the settings every install starts with. */
+const storedLocally = (page: Page) => page.evaluate(() => new Promise<string[]>((res, rej) => {
+  const r = indexedDB.open('reussite');
+  r.onerror = () => rej(r.error);
+  r.onsuccess = () => { const q = r.result.transaction('local').objectStore('local').getAllKeys(); q.onsuccess = () => res(q.result.map(String)); };
+}));
+
+/** On a new device, past the install screen and "I'm new": the choice of AI. */
+async function toAiChoice(page: Page) {
+  await page.goto('/');
+  await pastInstall(page);
+  await page.getByTestId('ob-new').click();
+  await expect(page.getByTestId('ob-ai')).toBeVisible();
+}
+
+/** Stand in for the relay's answer about the connector: an app has just called. */
+const appCalls = (page: Page) => page.route('**/v1/spaces/*/connector', async route => {
+  if (route.request().method() !== 'GET') return route.fallback();
+  await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ on: true, lastUsed: Date.now(), url: 'http://localhost:8787/mcp' }) });
+});
+
 test.describe('on a new device', () => {
   test.use({ storageState: NEW_DEVICE });
 
-  test('the first screen says what Réussite is, with one button, the language, Restore with a recovery key and Skip; nothing about AI or places', async ({ page }) => {
+  test('install comes first and stores nothing; then two buttons, new or returning, and Back', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByTestId('ob-language')).toBeVisible();
+    await expect(page.getByTestId('ob-install')).toBeVisible();
     await expect(page.getByTestId('ob-not-therapy')).toContainText('doesn’t replace therapy');
-    await expect(page.getByTestId('ob-pair-link')).toContainText('Restore with a recovery key');
-    await expect(page.getByTestId('ob-skip')).toBeVisible();
-    await expect(page.getByTestId('ob-next')).toBeVisible();
-    await expect(page.getByTestId('ob-later')).toHaveCount(0);
-    await expect(page.getByTestId('ob-pitch')).toContainText('Everything you have to do is a card');
-    await expect(page.getByTestId('ob-language')).not.toContainText(/\b(AI|sync|reminders|places)\b/i);
-    for (const gone of ['ob-way-key', 'ob-way-connector', 'ob-way-none', 'ob-copypaste-link']) await expect(page.getByTestId(gone)).toHaveCount(0);
     await expect(page.locator('.tabbar')).toHaveCount(0);
-    // The language switches the UI at once.
+    for (const k of ['onboarding.at', 'sync.key', 'onboarding']) expect(await storedLocally(page)).not.toContain(k);
     await page.getByTestId('ob-lang-fr').click();
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-    await expect(page.getByTestId('ob-pair-link')).toContainText('Restaurer avec une clé de récupération');
     await page.getByTestId('ob-lang-en').click();
-    await expect(page.getByTestId('ob-pair-link')).toContainText('Restore with a recovery key');
+    await pastInstall(page);
+    await expect(page.getByTestId('ob-who').locator('.ob-big button')).toHaveText(['I’m new here', 'I already use Réussite']);
+    await page.getByTestId('ob-back').click();
+    await expect(page.getByTestId('ob-install')).toBeVisible();
   });
 
-  test('the four suits are prefilled and editable, the first card can be passed, and every answer is an ordinary setting afterwards', async ({ page }) => {
-    await page.goto('/');
-    await next(page);
-    await expect(page.getByTestId('ob-pillars')).toBeVisible();
-    await expect(page.getByTestId('ob-pillars')).toContainText('The four suits');
-    for (const [k, name, desc] of [['S', 'Work', 'Job or studies, bureaucracy, administrative paperwork'], ['D', 'Leisure', 'Fun, relaxation, consumption, hobbies, outings'], ['C', 'Personal projects', 'Side projects, chores, research'], ['H', 'Interpersonal obligations', 'Functions and services for family and friends']] as const) {
-      await expect(page.getByTestId('ob-pillar-' + k)).toHaveValue(name);
-      await expect(page.getByTestId('ob-pillar-desc-' + k)).toHaveValue(desc);
-    }
-    await page.getByTestId('ob-pillar-S').fill('Study');
-    await page.getByTestId('ob-pillar-desc-C').fill('The shop, the garden');
-    // Nothing is written until the end.
-    expect(await placeCount(page)).toBe(0);
-    await next(page);
-    await notNow(page);
-    await expect(page.getByTestId('home')).toBeVisible();
-    await expect(page.getByTestId('ob-language')).toHaveCount(0);
-    // Home is bare; what is left for later waits behind the bell.
-    await expect(page.getByTestId('next-steps')).toHaveCount(0);
+  test('no AI: straight Home, the four suits applied unasked, named once behind the bell until dismissed; set-up never comes back', async ({ page }) => {
+    await newInstall(page);
+    await expect(page.getByTestId('suits-line')).toHaveCount(0); // Home stays bare
     await expect(page.getByTestId('bell-dot')).toBeVisible();
+    await expect(page.locator('.tabbar .tab')).toHaveCount(2); // the simple start
     await page.getByTestId('home-bell').click();
-    await expect(page.getByTestId('next-steps')).toBeVisible();
+    await expect(page.getByTestId('suits-line')).toContainText('Work');
+    await expect(page.getByTestId('suits-line')).toContainText('Personal projects');
+    await expect(page.getByTestId('suits-line')).toContainText('Rename or change them in Settings.');
+    await page.getByTestId('suits-line-ok').click();
+    await expect(page.getByTestId('suits-line')).toHaveCount(0);
     await page.reload();
-    await page.getByTestId('tab-home').click();
-    await expect(page.getByTestId('home')).toBeVisible();
-    await expect(page.getByTestId('ob-language')).toHaveCount(0);
-    expect(await placeCount(page)).toBe(0); // places are for later: Anywhere stands
+    await expect(page.getByTestId('suits-line')).toHaveCount(0);
+    await expect(page.locator('.ob')).toHaveCount(0);
+    expect(await placeCount(page)).toBe(0);
     await goTab(page, 'settings');
-    // St George and the system's light or dark: the look screen is gone, the look stays in Settings.
-    await expect(page.getByTestId('appearance').locator('select')).toHaveValue('st-george');
-    await goTab(page, 'today');
-    await expect(page.locator('.pile[data-suit=S]')).toHaveAttribute('aria-label', /Study/);
-    await expect(page.locator('.pile[data-suit=H]')).toHaveAttribute('aria-label', /Interpersonal obligations/);
-    await goTab(page, 'settings');
-    await expect(page.getByTestId('suit-desc-C')).toHaveValue('The shop, the garden');
+    await expandSettings(page);
     await expect(page.getByTestId('suit-desc-S')).toHaveValue(/Job or studies/);
     await expect(page.getByTestId('ai-none')).toHaveAttribute('aria-pressed', 'true');
-    await expandSettings(page);
-    await expect(page.getByTestId('ai-prefs')).toHaveValue(/One question at a time/);
   });
 
-  test('in French the categories come in French', async ({ page }) => {
-    await page.goto('/');
-    await page.getByTestId('ob-lang-fr').click();
-    await next(page);
-    await expect(page.getByTestId('ob-pillar-S')).toHaveValue('Travail');
-    await expect(page.getByTestId('ob-pillar-desc-H')).toHaveValue(/famille et les amis/);
-    await next(page);
-    await notNow(page);
-    await expect(page.getByTestId('home')).toBeVisible();
-    await goTab(page, 'today');
-    await expect(page.locator('.pile[data-suit=D]')).toHaveAttribute('aria-label', /Loisirs/);
-  });
-
-  test('Back returns to the earlier answers, which are still there', async ({ page }) => {
-    await page.goto('/');
-    await page.getByTestId('ob-lang-fr').click();
-    await next(page);
-    await page.getByTestId('ob-pillar-D').fill('Admin');
-    await page.getByTestId('ob-back').click();
-    await expect(page.getByTestId('ob-language')).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-    await expect(page.getByTestId('ob-back')).toHaveCount(0);
-    await next(page);
-    await expect(page.getByTestId('ob-pillar-D')).toHaveValue('Admin');
-  });
-
-  test('"Skip, use defaults" goes straight Home, with the same four suits and no place', async ({ page }) => {
-    await page.goto('/');
-    await page.getByTestId('ob-skip').click();
-    await expect(page.getByTestId('home')).toBeVisible();
-    // A new install starts with Home and Today (the simple start, 15 Nov: tests/e2e/simplestart.spec.ts); it was every tab.
-    await expect(page.locator('.tabbar .tab')).toHaveCount(2);
-    await page.reload();
-    await expect(page.getByTestId('home')).toBeVisible();
-    await expect(page.getByTestId('ob-language')).toHaveCount(0);
-    await goTab(page, 'today');
-    await expect(page.locator('.pile[data-suit=C]')).toHaveAttribute('aria-label', /Personal projects/);
+  test('opening Settings also puts the suits line away', async ({ page }) => {
+    await newInstall(page);
     await goTab(page, 'settings');
-    // No place was made, and Places and trips and Addresses and people start off (15 Nov); switched on, the place list is empty but for its "add a place" field.
-    await expect(page.getByTestId('addresses-switch')).not.toBeChecked();
-    await page.getByTestId('places-switch').check();
-    await expect(page.getByTestId('places').locator('input[type=text]')).toHaveCount(1);
-    await expect(page.getByTestId('ai-none')).toHaveAttribute('aria-pressed', 'true');
+    await goNotifications(page);
+    await expect(page.getByTestId('next-steps')).toBeVisible();
+    await expect(page.getByTestId('suits-line')).toHaveCount(0);
   });
 
-  test('skipping after some answers keeps them', async ({ page }) => {
-    await page.goto('/');
+  test('closing half-way comes back to the same screen', async ({ page }) => {
+    await toAiChoice(page);
+    await page.reload();
+    await expect(page.getByTestId('ob-ai')).toBeVisible();
+    await page.getByTestId('ob-app-key').click();
+    await page.reload();
+    await expect(page.getByTestId('ob-key')).toBeVisible();
+  });
+
+  test('a key: where to get one, Test key says what is wrong in plain words, then that it works, and Continue goes Home with it on', async ({ page }) => {
+    let works = false;
+    await page.route(OPENROUTER, async route => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      await route.fulfill(works
+        ? { status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ choices: [{ message: { content: '{"ok": true}' } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) }
+        : { status: 401, headers: { ...cors, 'content-type': 'application/json' }, body: '{"error":{"message":"No auth credentials found"}}' });
+    });
+    await toAiChoice(page);
+    await page.getByTestId('ob-app-key').click();
+    await expect(page.getByTestId('ob-key-link').nth(1)).toHaveAttribute('href', 'https://openrouter.ai/keys');
+    await expect(page.getByTestId('ob-key-where')).toContainText('on this device only');
+    await expect(page.getByTestId('ob-next')).toBeDisabled();
+    await page.getByTestId('ai-key').fill('sk-or-wrong');
+    await page.getByTestId('ob-key-test').click();
+    await expect(page.getByTestId('ob-key-test-result')).toContainText('That key was refused');
+    await expect(page.getByTestId('ob-next')).toBeDisabled();
+    works = true;
+    await page.getByTestId('ai-key').fill('sk-or-right');
+    await page.getByTestId('ob-key-test').click();
+    await expect(page.getByTestId('ob-key-test-result')).toContainText('It works');
     await next(page);
-    await page.getByTestId('ob-pillar-H').fill('Rest');
-    await page.getByTestId('ob-skip').click();
     await expect(page.getByTestId('home')).toBeVisible();
-    await goTab(page, 'today');
-    await expect(page.locator('.pile[data-suit=H]')).toHaveAttribute('aria-label', /Rest/);
+    await goTab(page, 'settings');
+    await expandSettings(page);
+    await expect(page.getByTestId('ai-openai')).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('the Next steps are on the bell page: each line opens its Settings section, a line that is done goes, and the list can be hidden for good', async ({ page }) => {
-    await byMyself(page);
+  // ---- An AI app through the connector (needs the relay on :8787, which has a throwaway wrap key)
+
+  test('Claude: privacy first, then the address and code with a Copy each, New code changes only the code, the first call shows Connected, the key is saved, Home', async ({ page }) => {
+    test.slow();
+    await toAiChoice(page);
+    await page.getByTestId('ob-app-claude').click();
+    await expect(page.getByTestId('ob-link')).toContainText('A connector (some apps call it an MCP server)');
+    await expect(page.getByTestId('ob-link-first')).toContainText('not in the phone app');
+    await expect(page.getByTestId('ob-link')).toContainText('whoever runs the relay can read your whole deck');
+    expect(await storedLocally(page)).not.toContain('sync.key'); // nothing made before the tap
+    await page.getByTestId('ob-link-on').click();
+    await expect(page.getByTestId('ob-link-url')).toHaveText('http://localhost:8787/mcp');
+    await expect(page.getByTestId('ob-link-copy-url')).toBeVisible();
+    await expect(page.getByTestId('ob-link-copy-code')).toBeVisible();
+    await expect(page.getByTestId('ob-link-steps')).toContainText('Add custom connector');
+    await expect(page.getByTestId('ob-link-test')).toContainText('What’s on my Réussite today?');
+    await expect(page.getByTestId('ob-link-state')).toContainText('Waiting for your AI app');
+    const code = await page.getByTestId('connector-code').innerText();
+    await page.getByTestId('connector-new-code').click();
+    await expect(page.getByTestId('connector-code')).not.toHaveText(code);
+    await expect(page.getByTestId('ob-link-url')).toHaveText('http://localhost:8787/mcp');
+    await page.getByTestId('ob-link-trouble-open').click();
+    await expect(page.getByTestId('ob-link-trouble').getByTestId('diagnostics-open')).toBeVisible();
+
+    // Closed and opened again: the same screen, with a code to type.
+    await page.reload();
+    await expect(page.getByTestId('ob-link-url')).toBeVisible();
+    await expect(page.getByTestId('connector-code')).toBeVisible();
+
+    await appCalls(page);
+    await expect(page.getByTestId('ob-connected')).toContainText('Connected', { timeout: 15_000 });
+    await expect(page.getByTestId('recovery-key')).toBeVisible({ timeout: 10_000 }); // moves on by itself
+    await page.getByTestId('ob-link-key-saved').click();
+    await expect(page.getByTestId('home')).toBeVisible();
+    await goNotifications(page);
+    await expect(page.getByTestId('suits-line')).toBeVisible();
+    await expect(page.getByTestId('next-steps')).toBeVisible();
+    await expect(page.getByTestId('next-connector')).toHaveCount(0);
+    await expect(page.getByTestId('next-key')).toHaveCount(0);
+  });
+
+  test('"Skip, I’ll connect later": the key is still shown, and connecting stays under Next steps', async ({ page }) => {
+    test.slow();
+    await toAiChoice(page);
+    await page.getByTestId('ob-app-chatgpt').click();
+    await page.getByTestId('ob-link-on').click();
+    await expect(page.getByTestId('ob-link-url')).toBeVisible();
+    await page.getByTestId('ob-link-later').click();
+    await page.getByTestId('ob-link-key-saved').click();
+    await expect(page.getByTestId('home')).toBeVisible();
+    await goNotifications(page);
+    await expect(page.getByTestId('next-connector')).toBeVisible();
+  });
+
+  test('back from the connector to "I don’t use an AI": the space made for it is deleted', async ({ page }) => {
+    test.slow();
+    await toAiChoice(page);
+    await page.getByTestId('ob-app-claude').click();
+    await page.getByTestId('ob-link-on').click();
+    await expect(page.getByTestId('ob-link-url')).toBeVisible();
+    await page.getByTestId('ob-back').click();
+    await page.getByTestId('ob-app-none').click();
+    await expect(page.getByTestId('home')).toBeVisible();
+    expect(await storedLocally(page)).not.toContain('sync.key');
+    await goTab(page, 'settings');
+    await expandSettings(page);
+    await expect(page.getByTestId('sync-setup')).toBeVisible();
+  });
+
+  test('Next steps: each line opens its Settings section, a line that is done goes, and the list can be hidden for good', async ({ page }) => {
+    await newInstall(page);
     await everythingOn(page); // Addresses & people starts off on a new install (15 Nov), and its line shows only while it is on
     await page.getByTestId('home-bell').click();
     await expect(page.getByTestId('next-steps')).toBeVisible();
@@ -217,29 +258,106 @@ test.describe('on a new device', () => {
     await expect(page.getByTestId('next-steps')).toHaveCount(0);
   });
 
-  for (const [width, french] of [[320, false], [375, false], [430, false], [320, true]] as const) {
-    test(`the welcome, the suits, the first card and the pairing screen fit at ${width}px, with 44px targets${french ? ', in French' : ''}`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 700 });
+  for (const [w, h] of PHONES) for (const lang of LANGS) {
+    test(`every set-up screen fits, with 44px targets (${w}×${h}, ${lang})`, async ({ page }) => {
+      test.slow();
+      await page.setViewportSize({ width: w, height: h });
       await page.goto('/');
-      if (french) {
-        await page.getByTestId('ob-lang-fr').click();
-        await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-      }
-      await checkFits(page, 'ob-language');
-      await next(page);
-      await checkFits(page, 'ob-pillars');
-      await next(page);
-      await checkFits(page, 'ob-first');
-      await page.getByTestId('ob-first-input').fill(french ? 'prendre rendez-vous chez le dentiste vendredi' : 'book the dentist on Friday');
-      await next(page);
-      await checkFits(page, 'ob-move');
-      await page.getByTestId('ob-back').click();
-      await page.getByTestId('ob-back').click();
-      await page.getByTestId('ob-back').click();
-      await page.getByTestId('ob-pair-link').click();
+      await page.getByTestId('ob-lang-' + lang).click();
+      await checkFits(page, 'ob-install');
+      await pastInstall(page);
+      await checkFits(page, 'ob-who');
+      await page.getByTestId('ob-returning').click();
       await checkFits(page, 'ob-pair');
+      await page.getByTestId('ob-back').click();
+      await page.getByTestId('ob-new').click();
+      await checkFits(page, 'ob-ai');
+      await page.getByTestId('ob-app-key').click();
+      await checkFits(page, 'ob-key');
+      await page.getByTestId('ob-back').click();
+      await page.getByTestId('ob-app-chatgpt').click(); // the longest words
+      await checkFits(page, 'ob-link');
+      await page.getByTestId('ob-link-on').click();
+      await expect(page.getByTestId('ob-link-url')).toBeVisible();
+      await page.getByTestId('ob-link-trouble-open').click();
+      await checkFits(page, 'ob-link');
+      await page.getByTestId('ob-link-later').click();
+      await checkFits(page, 'ob-recovery');
     });
   }
+});
+
+// ---- The install screen, per browser
+
+const UA = {
+  iosSafari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+  iosChrome: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0.0.0 Mobile/15E148 Safari/604.1',
+  iosWebview: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 390.0.0.28.85',
+  androidWebview: 'Mozilla/5.0 (Linux; Android 16; Pixel 9; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36',
+  android: 'Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+};
+
+/** A new device in a browser that says it is `ua`: the app's screen only reads the browser's own words, so this is how each is shown. */
+async function as(browser: Browser, info: TestInfo, ua: string, script?: () => void) {
+  const ctx = await browser.newContext({ ...(info.project.use as BrowserContextOptions), storageState: NEW_DEVICE, userAgent: ua, viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  if (script) await page.addInitScript(script);
+  await page.goto('/');
+  return { ctx, page };
+}
+
+test('the install screen: Safari’s and Chrome’s own steps on an iPhone, and the warning about skipping', async ({ browser }, info) => {
+  for (const [ua, kind, says] of [[UA.iosSafari, 'ios-safari', 'Open as Web App'], [UA.iosChrome, 'ios-chrome', 'right of the address bar']] as const) {
+    const { ctx, page } = await as(browser, info, ua);
+    await expect(page.getByTestId('ob-install')).toHaveAttribute('data-kind', kind);
+    await expect(page.getByTestId('ob-install-steps')).toContainText('Add to Home Screen');
+    await expect(page.getByTestId('ob-install-steps')).toContainText(says);
+    await expect(page.getByTestId('ob-install-steps').locator('li svg')).toHaveCount(3);
+    await expect(page.getByTestId('ob-install-ioswarn')).toContainText('the home-screen app won’t see it');
+    await noSideways(page, kind);
+    await page.getByTestId('ob-install-skip').click();
+    await expect(page.getByTestId('ob-who')).toBeVisible();
+    await ctx.close();
+  }
+});
+
+test('inside another app’s browser: open it in Safari or Chrome, with a button that copies the link', async ({ browser }, info) => {
+  for (const [ua, where] of [[UA.iosWebview, 'Safari'], [UA.androidWebview, 'Chrome']] as const) {
+    const { ctx, page } = await as(browser, info, ua, () => {
+      (window as unknown as { copied: string }).copied = '';
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s: string) => { (window as unknown as { copied: string }).copied = s; } } });
+    });
+    await expect(page.getByTestId('ob-install')).toHaveAttribute('data-kind', 'inapp');
+    await expect(page.getByTestId('ob-install-open')).toHaveText('Open this link in ' + where);
+    await page.getByTestId('ob-install-copy').click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { copied: string }).copied)).toBe('http://localhost:4174/');
+    await noSideways(page, 'in-app browser');
+    await ctx.close();
+  }
+});
+
+test('where the browser offers to install, one Install button; once installed, "open it from your home screen"', async ({ browser }, info) => {
+  const { ctx, page } = await as(browser, info, UA.android);
+  await expect(page.getByTestId('ob-install-steps')).toBeVisible(); // no offer yet: the steps
+  await page.evaluate(() => {
+    const e = new Event('beforeinstallprompt') as Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+    e.prompt = async () => { (window as unknown as { asked: boolean }).asked = true; };
+    e.userChoice = Promise.resolve({ outcome: 'accepted' });
+    window.dispatchEvent(e);
+  });
+  await expect(page.getByTestId('ob-install-steps')).toHaveCount(0);
+  await page.getByTestId('ob-install-button').click();
+  await expect(page.getByTestId('ob-install-done')).toContainText('home screen');
+  expect(await page.evaluate(() => (window as unknown as { asked: boolean }).asked)).toBe(true);
+  await ctx.close();
+});
+
+test('already running as an installed app: no install screen, and no Back on the first one', async ({ browser }, info) => {
+  const { ctx, page } = await as(browser, info, UA.iosSafari, () => { Object.defineProperty(navigator, 'standalone', { value: true }); });
+  await expect(page.getByTestId('ob-who')).toBeVisible();
+  await expect(page.getByTestId('ob-install')).toHaveCount(0);
+  await expect(page.getByTestId('ob-back')).toHaveCount(0);
+  await ctx.close();
 });
 
 /** Nothing scrolls sideways and every target is at least 44px, on the screen named. */
@@ -271,18 +389,16 @@ test.describe('with an AI, from Settings', () => {
     await page.getByTestId('ai-guided').click();
     // The tutorial: get a key, test it.
     await expect(page.getByTestId('ob-key')).toBeVisible();
-    await expect(page.getByTestId('ob-key-link')).toHaveAttribute('href', 'https://openrouter.ai/keys');
+    await expect(page.getByTestId('ob-key-link').nth(1)).toHaveAttribute('href', 'https://openrouter.ai/keys');
     await expect(page.getByTestId('ob-provider-hint')).toContainText('many models');
     await expect(page.getByTestId('ob-next')).toBeDisabled(); // nothing to talk to yet
     await page.getByTestId('ob-ai-anthropic').click();
     await expect(page.getByTestId('ob-key-link')).toHaveAttribute('href', /anthropic\.com/);
     await page.getByTestId('ob-ai-openai').click();
-    await expect(page.getByTestId('ob-key-link')).toHaveAttribute('href', 'https://openrouter.ai/keys'); // the switch has rendered
+    await expect(page.getByTestId('ob-key-link').nth(1)).toHaveAttribute('href', 'https://openrouter.ai/keys'); // the switch has rendered
     await sheet(page).getByTestId('ai-key').fill('sk-or-test');
-    await sheet(page).getByTestId('ai-key-save').click();
-    await expect(page.getByTestId('ob-next')).toBeEnabled();
     await page.getByTestId('ob-key-test').click();
-    await expect(page.getByTestId('ob-key-test-result')).toBeVisible();
+    await expect(page.getByTestId('ob-next')).toBeEnabled();
     await next(page);
 
     // The conversation. The AI's first line is the app's own: nothing is sent until the person has written.
@@ -335,7 +451,7 @@ test.describe('with an AI, from Settings', () => {
     await stub(page, PROPOSAL, 500);
     await guided(page, 'key');
     await sheet(page).getByTestId('ai-key').fill('sk-or-test');
-    await sheet(page).getByTestId('ai-key-save').click();
+    await page.getByTestId('ob-key-test').click();
     await next(page);
     await page.getByTestId('ob-chat-say').fill('Thesis, kids, sister.');
     await page.getByTestId('ob-chat-send').click();
@@ -352,76 +468,38 @@ test.describe('with an AI, from Settings', () => {
     await expect(page.getByTestId('ob-chat-say')).toBeVisible(); // still talking: try again
   });
 
-  // ---- The AI chat app through the connector (needs the relay on :8787, which has a throwaway wrap key)
-
-  /** From "Connect my AI chat app" to the steps in the app: who can use it and the privacy cost said first, sync and its recovery key, then the address and the pairing code. */
-  async function connectApp(page: Page) {
-    await expect(page.getByTestId('ob-link')).toBeVisible();
-    await expect(page.getByTestId('ob-link').getByTestId('conn-apps-who').locator('li')).toHaveCount(5);
-    await expect(page.getByTestId('ob-link')).toContainText('whoever runs the relay can read your whole deck');
-    await noJargon(page, 'connect the app');
-    await page.getByTestId('ob-link-on').click();
-    await expect(page.getByTestId('recovery-key')).toBeVisible(); // sync is on, its key to keep
-    await expect(page.locator('svg.qr')).toBeVisible();
-    await expect(page.getByTestId('key-copy')).toBeVisible();
-    await expect(page.getByTestId('key-save-file')).toBeVisible();
-    await expect(page.getByTestId('ob-link-key-later')).toHaveCount(0); // one tap, "I've saved it", before moving on
-    await noJargon(page, 'recovery key');
-    await page.getByTestId('ob-link-key-saved').click();
-    await expect(page.getByTestId('ob-link-url')).toHaveText(/^http:\/\/localhost:8787\/mcp$/);
-    await expect(page.getByTestId('ob-link-steps')).toContainText('Add custom connector');
-    // Per-app steps, each with the same weight: ChatGPT, Claude, Gemini, and a line for any other app that accepts MCP connectors.
-    const apps = page.getByTestId('ob-link').getByTestId('conn-apps-how').locator('li');
-    await expect(apps).toHaveCount(5);
-    for (const [i, name] of ['ChatGPT', 'Claude', 'Gemini', 'Le Chat'].entries()) await expect(apps.nth(i)).toContainText(name);
-    await expect(apps.nth(3)).toContainText('Custom MCP Connector');
-    await expect(apps.nth(4)).toContainText('accepts MCP connectors');
-    await expect(page.getByTestId('connector-code')).toBeVisible();
-    await expect(page.getByTestId('ob-link-state')).toContainText('Waiting for your app');
-  }
-
-  test('through the connector: Connect my AI chat app, step by step: sync and its key, the address and code, a check', async ({ page }) => {
+  test('the connector: the same screen as set-up’s, where only a call made after it opened counts, then the recovery key and back to Settings', async ({ page }) => {
     test.slow();
     await guided(page, 'connector');
-    await connectApp(page);
+    await page.getByTestId('ob-app-claude').click();
+    await page.getByTestId('ob-link-on').click();
+    await expect(page.getByTestId('ob-link-url')).toBeVisible();
     await expect(page.getByTestId('ob-link-error')).toHaveCount(0);
-    await noSideways(page, 'connect the app, steps');
-    // Not connected yet: the check says so.
-    await page.getByTestId('ob-link-check').click();
-    await expect(page.getByTestId('ob-link-state')).toContainText('hasn’t connected yet');
-    // The relay says the app has come in (it has not, for real: the status is stubbed).
-    await page.route('**/v1/spaces/*/connector', async route => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ on: true, lastUsed: Date.now(), url: 'http://localhost:8787/mcp' }) });
-    });
-    await page.getByTestId('ob-link-check').click();
-    await expect(page.getByTestId('ob-link-state')).toContainText('Your app is connected');
-    await expect(page.getByTestId('ob-link-state')).toContainText('Deal my day with Réussite');
-    await page.getByTestId('ob-link-continue').click();
+    await noJargon(page, 'connect the app');
+    await appCalls(page);
+    await expect(page.getByTestId('ob-connected')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('recovery-key')).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId('ob-link-key-saved').click();
     await expect(sheet(page)).toBeHidden();
     await expandSettings(page);
     await expect(page.getByTestId('connector-state')).toContainText('The connector is on');
-    await expect(page.getByTestId('sync-status')).toBeVisible();
-    // The recovery key was saved, sync is on: neither is on the bell page any more.
     await goNotifications(page);
     await expect(page.getByTestId('next-sync')).toHaveCount(0);
     await expect(page.getByTestId('next-key')).toHaveCount(0);
-    await expect(page.getByTestId('key-card')).toHaveCount(0);
   });
 
-  test('a relay without the connector says so, and "Not now" still finishes; the key is not saved yet', async ({ page }) => {
+  test('a relay without the connector says so, and it can be left; the key is shown, not yet saved', async ({ page }) => {
     test.slow();
     await page.route('**/v1/spaces/*/connector', async route => {
       if (route.request().method() !== 'POST') return route.fallback();
       await route.fulfill({ status: 503, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ error: 'connector_unavailable' }) });
     });
     await guided(page, 'connector');
+    await page.getByTestId('ob-app-claude').click();
     await page.getByTestId('ob-link-on').click();
-    await page.getByTestId('sheet').getByTestId('ob-link-key-saved').click();
-    // The relay has no connector: plain words, and a way on. Sync is on by now, so the button says what is left to do.
     await expect(page.getByTestId('ob-link-error')).toContainText('no connector set up');
-    await expect(page.getByTestId('ob-link-on')).toContainText('Switch on the connector');
     await page.getByTestId('ob-link-later').click();
+    await page.getByTestId('sheet').getByTestId('ob-link-key-saved').click();
     await expect(sheet(page)).toBeHidden();
   });
 
@@ -440,7 +518,6 @@ test.describe('with an AI, from Settings', () => {
       await page.getByTestId('ai-guided').click();
       await checkFits(page, 'ob-key');
       await sheet(page).getByTestId('ai-key').fill('sk-or-test');
-      await sheet(page).getByTestId('ai-key-save').click();
       await page.getByTestId('ob-key-test').click();
       await expect(page.getByTestId('ob-key-test-result')).toBeVisible();
       await checkFits(page, 'ob-key');
@@ -456,28 +533,6 @@ test.describe('with an AI, from Settings', () => {
       await checkFits(page, 'ob-chat');
     });
 
-    test(`Connecting the app fits at ${width}px, with 44px targets${french ? ', in French' : ''}`, async ({ page }) => {
-      test.slow();
-      await page.setViewportSize({ width, height: 700 });
-      await page.goto('/');
-      if (french) {
-        await setLanguage(page, 'fr');
-        await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
-      } else await goTab(page, 'settings');
-      await expandSettings(page);
-      await page.getByTestId('connector-guided').click();
-      await checkFits(page, 'ob-link');
-      await page.getByTestId('ob-link-on').click();
-      await checkFits(page, 'ob-link');
-      await expect(page.getByTestId('recovery-key')).toBeVisible();
-      await page.getByTestId('ob-link-key-saved').click();
-      await expect(page.getByTestId('ob-link-url')).toBeVisible();
-      await checkFits(page, 'ob-link');
-      await page.getByTestId('ob-link-check').click();
-      await checkFits(page, 'ob-link');
-      await page.getByTestId('ob-link-continue').click();
-      await expect(sheet(page)).toBeHidden();
-    });
   }
 });
 
@@ -490,7 +545,7 @@ async function device(browser: Browser, info: TestInfo, newDevice: boolean) {
 }
 const nudge = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
-test('"Restore with a recovery key" goes to pairing, then straight Home; nothing is pushed over the space', async ({ browser }, info) => {
+test('returning goes to the recovery key, then straight Home; nothing is pushed over the space', async ({ browser }, info) => {
   test.slow();
   const a = await device(browser, info, false);
   await a.page.goto('/#settings'); await expandSettings(a.page);
@@ -506,7 +561,8 @@ test('"Restore with a recovery key" goes to pairing, then straight Home; nothing
 
   const b = await device(browser, info, true);
   await b.page.goto('/');
-  await b.page.getByTestId('ob-pair-link').click();
+  await pastInstall(b.page);
+  await b.page.getByTestId('ob-returning').click();
   await expect(b.page.getByTestId('ob-pair')).toBeVisible();
   await noSideways(b.page, 'pairing');
   // A wrong key says so; the right one joins.
@@ -517,7 +573,7 @@ test('"Restore with a recovery key" goes to pairing, then straight Home; nothing
   await b.page.getByTestId('sync-join-go').click();
   // Straight Home: no categories, tutorial or conversation, no recovery key to save.
   await expect(b.page.getByTestId('home')).toBeVisible();
-  await expect(b.page.getByTestId('ob-pillars')).toHaveCount(0);
+  await expect(b.page.locator('.ob')).toHaveCount(0);
   // The space's own places and pillar names arrive; nothing from this device's defaults was pushed over them.
   await expect(async () => {
     await nudge(b.page);
@@ -528,7 +584,7 @@ test('"Restore with a recovery key" goes to pairing, then straight Home; nothing
   await expect(b.page.locator('.pile[data-suit=S]')).toHaveAttribute('aria-label', /Studio/);
   await goTab(b.page, 'home');
   await b.page.reload();
-  await expect(b.page.getByTestId('ob-language')).toHaveCount(0);
+  await expect(b.page.locator('.ob')).toHaveCount(0);
   await a.ctx.close(); await b.ctx.close();
 });
 
@@ -542,13 +598,14 @@ test('a device that pairs by the usual way never sees onboarding, even before an
   // A device that has a key but nothing else yet: the record of the key is enough.
   const b = await device(browser, info, true);
   await b.page.goto('/');
-  await b.page.getByTestId('ob-pair-link').click();
+  await pastInstall(b.page);
+  await b.page.getByTestId('ob-returning').click();
   await b.page.getByTestId('sync-join-key').fill(key);
   await b.page.getByTestId('sync-join-go').click();
   await expect(b.page.getByTestId('home')).toBeVisible();
   await b.page.reload(); // closed before finishing
   await expect(b.page.getByTestId('home')).toBeVisible();
-  await expect(b.page.getByTestId('ob-language')).toHaveCount(0);
+  await expect(b.page.locator('.ob')).toHaveCount(0);
   await a.ctx.close(); await b.ctx.close();
 });
 
@@ -559,7 +616,7 @@ test('a device with data never sees it, even with no record of having finished',
   await page.evaluate(() => localStorage.removeItem('reussite.onboarded'));
   await page.reload();
   await expect(page.getByTestId('tabbar')).toBeVisible();
-  await expect(page.getByTestId('ob-language')).toHaveCount(0);
+  await expect(page.locator('.ob')).toHaveCount(0);
   await goTab(page, 'today');
   await expect(page.getByTestId('first')).toContainText('Doctolib');
   // It is recorded now: wiping the list later does not start it. And there is no Next steps card on an install from before.
@@ -573,6 +630,6 @@ test('a device with only a changed setting never sees it', async ({ page }) => {
   await page.getByTestId('addresses-switch').click();
   await page.evaluate(() => localStorage.removeItem('reussite.onboarded'));
   await page.reload();
-  await expect(page.getByTestId('ob-language')).toHaveCount(0);
+  await expect(page.locator('.ob')).toHaveCount(0);
   await expect(page.getByTestId('addresses-switch')).not.toBeChecked();
 });

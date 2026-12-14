@@ -1,12 +1,12 @@
 // Pairing codes: how the person signs an AI app in without an account. Eight characters from an
-// alphabet without look-alikes (no 0 O Q, 1 I L, 2 Z, 5 S, 8 B, U), single use, valid for ten
-// minutes, stored only as a keyed hash.
+// alphabet without look-alikes (no 0 O Q, 1 I L, 2 Z, 5 S, 8 B, U), single use, valid for fifteen
+// minutes (people lose time in the other app), stored only as a keyed hash.
 import type { Env } from '../env';
 import { hashCode } from './wrap';
 
 export const CODE_ALPHABET = 'ACDEFGHJKMNPRTVWXY34679'; // 23 characters
 export const CODE_LENGTH = 8;
-export const CODE_TTL_MS = 10 * 60_000;
+export const CODE_TTL_MS = 15 * 60_000;
 /** A space can have this many unused codes at once; the oldest go first. */
 const MAX_LIVE_CODES = 3;
 

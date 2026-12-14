@@ -114,7 +114,7 @@ export interface ConnectorOnRequest { key: string }
 export interface ConnectorOnResponse {
   on: true;
   code: string;
-  /** ms epoch; the code is single use and lasts 10 minutes. */
+  /** ms epoch; the code is single use and lasts 15 minutes. */
   expires: number;
   /** The address to add in the AI app (Claude: Settings, Connectors, Add custom connector). */
   url: string;

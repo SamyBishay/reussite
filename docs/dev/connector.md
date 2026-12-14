@@ -46,7 +46,7 @@ AI app ──OAuth 2.1 + DCR──▶ /oauth/register, /authorize (pairing code)
 
 "Delete everywhere" (`DELETE /v1/spaces/:space`) does the same, and the connector's tables are in `SPACE_TABLES`. The rate limits of sync apply (60 writes a minute per space, per IP).
 
-The pairing code is 8 characters from `ACDEFGHJKMNPRTVWXY34679` (no 0 O Q, 1 I L, 2 Z, 5 S, 8 B, U), single use, valid 10 minutes, kept only as an HMAC under the wrap key. At most three unused codes per space.
+The pairing code is 8 characters from `ACDEFGHJKMNPRTVWXY34679` (no 0 O Q, 1 I L, 2 Z, 5 S, 8 B, U), single use, valid 15 minutes, kept only as an HMAC under the wrap key. At most three unused codes per space.
 
 ## Signing in (AI app → relay)
 

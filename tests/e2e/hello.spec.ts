@@ -55,7 +55,7 @@ test('the app page carries the words and the preview picture exists', async ({ p
 
 test.describe('on a new device', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
-  test('the welcome\'s "What is Réussite?" opens the hello page', async ({ page, context }) => {
+  test('the first screen\'s "What is Réussite?" opens the hello page', async ({ page, context }) => {
     await page.goto('/');
     const [hello] = await Promise.all([context.waitForEvent('page'), page.getByTestId('ob-more').click()]);
     await expect(hello).toHaveURL(/\/hello\/$/);

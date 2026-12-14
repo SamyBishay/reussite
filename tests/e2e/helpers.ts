@@ -280,3 +280,18 @@ export async function setLanguage(page: Page, lang: 'en' | 'fr') {
 /** The two phone sizes every layout fix is measured at, with the two languages (invariant 10). */
 export const PHONES: [number, number][] = [[320, 568], [390, 844]];
 export const LANGS = ['en', 'fr'] as const;
+
+/** Past set-up's first screen on a new device: "Continue" where the browser can't install (a desktop), else "Skip, continue in the browser". */
+export async function pastInstall(page: Page) {
+  await expect(page.getByTestId('ob-install')).toBeVisible();
+  await page.locator('[data-testid=ob-next], [data-testid=ob-install-skip]').click();
+}
+
+/** A new device through set-up the shortest way, with no AI: past the install screen, "I'm new here", "I don't use an AI", Home. */
+export async function newInstall(page: Page) {
+  await page.goto('/');
+  await pastInstall(page);
+  await page.getByTestId('ob-new').click();
+  await page.getByTestId('ob-app-none').click();
+  await expect(page.getByTestId('home')).toBeVisible();
+}

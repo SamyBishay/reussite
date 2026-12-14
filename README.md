@@ -8,7 +8,7 @@ Réussite helps you apply a method. It doesn't replace therapy or care from a pr
 
 ## For friends: start here
 
-**https://reussite.rudolphem.workers.dev/hello/** says what Réussite is, with pictures (in French: [/hello/fr/](https://reussite.rudolphem.workers.dev/hello/fr/)). Then open the app: it asks for the one thing you have been putting off, and you play your first card in about two minutes. Nothing to install first, and no account.
+**https://reussite.rudolphem.workers.dev/hello/** says what Réussite is, with pictures (in French: [/hello/fr/](https://reussite.rudolphem.workers.dev/hello/fr/)). Then open the app: it helps you install it and says how to connect an AI app, if you use one. No account.
 
 The [manual](https://reussite.rudolphem.workers.dev/manual/) has one short page per topic, for later.
 

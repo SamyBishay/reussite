@@ -77,7 +77,7 @@ function SwitchOffSheet({ done }: { done: () => void }) {
 export const openConnectorOff = (done: () => void = () => undefined) => openSheet(<SwitchOffSheet key={'cf' + Date.now()} done={done} />);
 
 /** `ABCD-EFGH` in large grouped characters, with the minutes left. */
-export function PairingCode({ code, onNew, busy }: { code: Code | null; onNew: () => void; busy: boolean }) {
+export function PairingCode({ code, onNew, busy, extra }: { code: Code | null; onNew: () => void; busy: boolean; extra?: preact.ComponentChildren }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   const left = code ? Math.max(0, Math.ceil((code.expires - now) / 1000)) : 0;
@@ -91,31 +91,7 @@ export function PairingCode({ code, onNew, busy }: { code: Code | null; onNew: (
           <p class="hint" role="timer" data-testid="connector-expiry">{t('connectorCodeLeft', { time: clock })}</p>
         </>
       ) : <p class="hint" data-testid="connector-no-code">{code ? t('connectorCodeExpired') : t('connectorCodeNone')}</p>}
-      <div class="actions"><button class="btn" type="button" disabled={busy || readOnly.value} onClick={onNew} data-testid="connector-new-code">{t('connectorNewCode')}</button></div>
-    </div>
-  );
-}
-
-/** The four chat apps in a fixed order, with equal weight (no vendor first by preference), and any other app that takes MCP connectors. */
-const APPS = [
-  { id: 'chatgpt', who: 'connWhoChatgpt', how: 'connHowChatgpt' },
-  { id: 'claude', who: 'connWhoClaude', how: 'connHowClaude' },
-  { id: 'gemini', who: 'connWhoGemini', how: 'connHowGemini' },
-  { id: 'lechat', who: 'connWhoLechat', how: 'connHowLechat' },
-] as const;
-
-/**
- * Which chat apps, from the vendors' own pages (read 2026-11-15; DECISIONS.md): `who` can use a custom connector, before the person starts;
- * `how`, the menu path in each app, while the address and the pairing code are on screen. Used here and on set-up's Connect screen.
- */
-export function ConnectorApps({ part }: { part: 'who' | 'how' }) {
-  return (
-    <div class="field connapps" data-testid={'conn-apps-' + part}><span>{t(part === 'who' ? 'connWhoTitle' : 'connHowTitle')}</span>
-      <ul class="obapps">
-        {APPS.map(a => <li data-testid={'conn-app-' + a.id}>{t(part === 'who' ? a.who : a.how)}</li>)}
-        <li data-testid="conn-app-other">{t(part === 'who' ? 'connWhoOther' : 'connHowOther')}</li>
-      </ul>
-      <p class="hint">{t(part === 'who' ? 'connWhoCheck' : 'connHowComputer')}</p>
+      <div class="actions">{extra}<button class="btn" type="button" disabled={busy || readOnly.value} onClick={onNew} data-testid="connector-new-code">{t('connectorNewCode')}</button></div>
     </div>
   );
 }
@@ -134,7 +110,6 @@ export function ConnectorPanel() {
 
   if (!on) return (
     <div class="uway-body" data-testid="connector">
-      <ConnectorApps part="who" />
       <p class="hint">{t('connectorSyncFirst')}</p>
       <div class="actions">
         <button class="btn primary" type="button" data-testid="connector-guided" onClick={() => void openGuidedAi('connector')}>{t('connectorGuided')}</button>
@@ -161,12 +136,12 @@ export function ConnectorPanel() {
       {!st ? <p class="hint" role="status">{t('connectorChecking')}</p> : !st.on ? (
         <>
           <p>{t('connectorIntro')}</p>
-          <ConnectorApps part="who" />
           <Privacy />
           {err && <p class="err" role="alert">{err}</p>}
           <div class="actions">
             <button class="btn primary" type="button" disabled={readOnly.value || spaceGone.value} data-testid="connector-on"
               onClick={() => openSheet(<SwitchOnSheet key={'co' + Date.now()} done={setCode} />)}>{t('connectorOn')}</button>
+            <button class="btn" type="button" disabled={readOnly.value || spaceGone.value} data-testid="connector-guided" onClick={() => void openGuidedAi('connector')}>{t('connectorGuided')}</button>
           </div>
         </>
       ) : (
@@ -178,8 +153,8 @@ export function ConnectorPanel() {
             <div class="actions"><button class="btn" type="button" onClick={copyUrl} data-testid="connector-copy-url">{t('connectorCopyUrl')}</button></div>
           </div>
           {err && <p class="err" role="alert" data-testid="connector-error">{err}</p>}
+          <div class="actions"><button class="btn primary" type="button" data-testid="connector-guided" onClick={() => void openGuidedAi('connector')}>{t('connectorGuided')}</button></div>
           <More open={!!code} testid="connector-more">
-            <ConnectorApps part="how" />
             <p class="hint">{t('connectorStep3')}</p>
             <PairingCode code={code} onNew={newCode} busy={busy} />
             <div class="actions">

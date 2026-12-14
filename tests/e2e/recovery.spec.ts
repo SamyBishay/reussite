@@ -2,7 +2,7 @@
 // again in Settings → Sync; and "Restore with a recovery key" (the first screen of set-up and Settings → Sync) brings the list back on a fresh browser profile.
 import { test, expect, type Browser, type BrowserContextOptions, type Page, type TestInfo } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { everythingOn, expandSettings, goTab, noSideways, setLanguage } from './helpers';
+import { everythingOn, expandSettings, goTab, newInstall, noSideways, pastInstall, setLanguage } from './helpers';
 
 const NEW_DEVICE = { cookies: [], origins: [] };
 
@@ -20,13 +20,9 @@ const liveTitles = (page: Page) => page.evaluate(() => new Promise<string[]>((re
 }));
 const nudge = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
-/** Set-up in three taps (the welcome, the suits, "Not now" on the first card), then one line on Home. */
+/** Set-up with no AI, then one line on Home. */
 async function setUpWithACard(page: Page, line: string) {
-  await page.goto('/');
-  await page.getByTestId('ob-next').click();
-  await page.getByTestId('ob-next').click();
-  await page.getByTestId('ob-first-skip').click();
-  await expect(page.getByTestId('home')).toBeVisible();
+  await newInstall(page);
   await page.getByTestId('home-input').fill(line);
   await page.getByTestId('home-input').press('Enter');
   await expect(page.getByTestId('home-line')).toContainText('Created: ');
@@ -81,8 +77,8 @@ for (const [width, height] of [[320, 568], [390, 844]] as const) {
     // A fresh profile restores it from the first screen of set-up, with the text of the saved file.
     const b = await freshDevice(browser, info, width, height);
     await b.page.goto('/');
-    await expect(b.page.getByTestId('ob-pair-link')).toContainText('Restore with a recovery key');
-    await b.page.getByTestId('ob-pair-link').click();
+    await pastInstall(b.page);
+    await b.page.getByTestId('ob-returning').click();
     await expect(b.page.getByTestId('ob-pair')).toBeVisible();
     await noSideways(b.page, 'restore');
     await b.page.getByTestId('sync-join-key').fill('0123-4567');
@@ -96,7 +92,7 @@ for (const [width, height] of [[320, 568], [390, 844]] as const) {
       expect(await liveTitles(b.page)).toContain('Call the bank');
     }).toPass({ timeout: 25_000, intervals: [700, 1000, 1500] });
     await b.page.reload();
-    await expect(b.page.getByTestId('ob-language')).toHaveCount(0);
+    await expect(b.page.locator('.ob')).toHaveCount(0);
     await goTab(b.page, 'projects');
     await a.ctx.close(); await b.ctx.close();
   });

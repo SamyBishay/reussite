@@ -100,16 +100,18 @@ test('the first run in French has no English left, by myself and with an AI', as
     const seen: Record<string, string[]> = {};
     const scan = async (where: string, only = '') => { const h = await english(page, only); if (h.length) seen[how + ': ' + where] = h; };
     await scan('first screen');
-    await page.getByTestId('ob-next').click();
-    await scan('categories');
-    await noSideways(page, 'categories in French');
-    await page.getByTestId('ob-next').click();
-    await scan('first card');
-    await page.getByTestId('ob-first-input').fill('appeler la banque');
-    await page.getByTestId('ob-next').click();
-    await scan('first move');
+    await page.locator('[data-testid=ob-next], [data-testid=ob-install-skip]').click();
+    await scan('new or returning');
+    await page.getByTestId('ob-returning').click();
+    await scan('restore');
     await page.getByTestId('ob-back').click();
-    await page.getByTestId('ob-first-skip').click();
+    await page.getByTestId('ob-new').click();
+    await scan('which AI');
+    await noSideways(page, 'which AI in French');
+    await page.getByTestId('ob-app-key').click();
+    await scan('set-up key');
+    await page.getByTestId('ob-back').click();
+    await page.getByTestId('ob-app-none').click();
     await expect(page.getByTestId('home')).toBeVisible();
     await scan('home');
     if (how === 'ai') {
@@ -123,12 +125,12 @@ test('the first run in French has no English left, by myself and with an AI', as
       await page.getByTestId('ob-back').click(); // the first screen of a way: Back closes the sheet
       await expect(page.getByTestId('sheet')).toBeHidden();
       await page.getByTestId('connector-guided').click();
+      await page.getByTestId('ob-app-claude').click();
       await scan('connect Claude', '[data-testid=sheet]');
       await noSideways(page, 'connect Claude in French');
       await page.getByTestId('ob-link-on').click();
-      await scan('recovery key', '[data-testid=sheet]');
-      await page.getByTestId('ob-link-key-saved').click();
       await expect(page.getByTestId('ob-link-url')).toBeVisible();
+      await page.getByTestId('ob-link-trouble-open').click();
       await scan('connect Claude, steps', '[data-testid=sheet]');
       await noSideways(page, 'connect Claude steps in French');
     }

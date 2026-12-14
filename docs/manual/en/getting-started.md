@@ -12,26 +12,25 @@ It works offline. Your deck lives on your device.
 
 ## Setting it up
 
-The first time you open it on a new device, Réussite says what it is: the card game patience, where everything you have to do is a card. One button, **Play your first card**, starts. The language is a small switch at the top (it starts in your phone's language).
+Each screen asks one thing, every screen has a Back, and if you leave half-way you come back to the same place.
 
-![The first screen: what Réussite is](shot:onboarding)
+![The first screen: install Réussite](shot:onboarding)
 
-1. **The four suits**, already filled in: ♠ **Work** (job or studies, bureaucracy, administrative paperwork), ♦ **Leisure** (fun, relaxation, consumption, hobbies, outings), ♣ **Personal projects** (side projects, chores, research) and ♥ **Interpersonal obligations** (functions and services for family and friends). Every card belongs to a suit, and a card you play lands on its suit's pile. Change a name or a description if another fits you better, or keep them.
-2. **What have you been putting off?** One thing, written the way you would say it ("call the bank tomorrow"); tap an example to try one. It becomes your first card.
-3. **Its first move.** The first small action that puts you at it, under two minutes and with nothing to work out. Réussite suggests one from the verb ("Open the Phone app" for a call); change it or write your own. Pick the card's suit, then **Deal it**.
+1. **Install it first.** Réussite shows the steps for your browser (or one **Install** button). This comes before everything because on an iPhone the Home Screen app keeps its own data: what you add in Safari doesn't follow. Inside another app's browser (a link opened from a message), it says to open the link in Safari or Chrome and copies it for you. **Skip, continue in the browser** goes on without installing. An installed app starts at the next screen.
+2. **I'm new here**, or **I already use Réussite**. If you already do, enter your recovery key: your cards, suits and places come from your other device, and nothing from this one overwrites them. See [Sync and recovering a lost device](sync-and-recovery.md).
+3. **Do you use an AI app?** Choose ChatGPT, Claude, another AI app, **I'd rather use an API key**, or **I don't use an AI**. With no AI you go straight to Home: Réussite reads what you type on this device and everything works.
+4. **Connect your app.** You first read what connecting means for your privacy, then tap **Show my code and address**. One screen has the address and the pairing code, each with its own Copy button, and the steps for your app. The code lasts fifteen minutes; **New code** replaces only the code. The screen waits for your app's first call, says **Connected ✓** and moves on. **It's not working** lists things to check and copies diagnostics; **Skip, I'll connect later** goes on. Connecting switches on sync, so you are shown your recovery key to keep.
 
-You land on Today with that card under **Start here**. Make its first move and start the timer. When you finish, the card lands on its pile, and a small card offers a reminder for tomorrow morning (on an iPhone, it first shows how to add Réussite to the Home Screen, which reminders need). One tap puts that card away for good.
+**With an API key** instead, the screen says how to get an OpenRouter key, step by step. Put it in the box and tap **Test key**. The key stays on this device.
 
-**Not now** on the second screen skips the first card, and **Skip, use defaults** on the first screen skips everything: both go to Home. Everything else is for later and has a sensible default: no cloud AI (Réussite understands you on this device), no sync, no reminders, no calendar link, and your place is "Anywhere" (add your places from the place menu or Settings). The bell on Home lists these as **Next steps**: an AI, sync (and saving the recovery key), reminders on this device, the calendar link and Addresses & people. Each line opens its section in Settings, a line goes by itself once it is done, and **Hide this** removes the list.
+You land on Home. Your four suits are already there: ♠ **Work**, ♦ **Leisure**, ♣ **Personal projects** and ♥ **Interpersonal obligations**. The bell on Home says so once; rename them in Settings if others fit you better. Sync, reminders, the calendar link and your places are for later, listed behind the bell as **Next steps**: each line opens its section in Settings, goes by itself once done, and **Hide this** removes the list.
 
-**An AI, later.** Out of the box Réussite understands you **on this device**: what you type on Home is read by the app itself, and nothing leaves the device. For **a cloud AI**, open Settings → **How Réussite understands you** (or the **Choose how Réussite understands you** line). It has two ways, and you can use one or both:
+**An AI, later.** Open Settings → **How Réussite understands you**. It has two ways, and you can use one or both:
 
-- **My own key.** Deal the day and the weekly review are a conversation inside the app. It costs a few cents a month, on your own key. **Get a key, step by step** shows how: make an account with OpenRouter (one key reaches many models) or Anthropic (a key for its own models), create a key, put it in the box. The key stays on this device. You can then tell the AI about your days and it suggests the four suits, your places and how you want an AI to work with you, on the review screen, with a tick for each line.
-- **My AI chat app, through the connector.** **Connect my AI chat app, step by step**: you deal your day by talking to your AI chat app (ChatGPT, Claude, Gemini, Le Chat or another that accepts connectors of the MCP kind); it reads and edits your deck, with your yes. The first screen says who can use it in each app. The steps switch on sync and show your recovery key to keep (with one **I've saved it** tap before going on), switch on the connector, say where to add it in each app, show the address and the pairing code, and check that it has come in. Your suits and places stay as they are; change them in Settings.
+- **My own key.** Deal the day and the weekly review are a conversation inside the app. It costs a few cents a month, on your own key. **Get a key, step by step** shows how, with OpenRouter (one key reaches many models) or Anthropic (a key for its own models). You can then tell the AI about your days and it suggests the four suits, your places and how you want an AI to work with you, on the review screen, with a tick for each line.
+- **My AI chat app, through the connector.** **Connect my AI chat app, step by step** is the same screen as at set-up: you deal your day by talking to your AI chat app, which reads and edits your deck, with your yes.
 
-There is no copy and paste. See [AI](ai.md).
-
-If you already use Réussite on another device, choose **Restore with a recovery key** on the first screen and enter your recovery key. Your places and settings come from the other device, and nothing from this one overwrites them. See [Sync and recovering a lost device](sync-and-recovery.md).
+There is no copy and paste of your deck into a chat. See [AI](ai.md).
 
 ## A small start
 

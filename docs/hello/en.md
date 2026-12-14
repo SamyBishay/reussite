@@ -44,6 +44,6 @@ Réussite applies a cognitive behavioural therapy (CBT) method for adult ADHD. I
 
 ## Start
 
-Open Réussite, type the one thing you have been putting off, and play your first card. It takes two minutes. On an iPhone, open it in Safari, tap Share, then Add to Home Screen.
+Open Réussite and follow the few screens: install it, say whether you use an AI, and you are on Home. Type the one thing you have been putting off, and play your first card. It takes a few minutes.
 
 More in [the manual](getting-started.md).

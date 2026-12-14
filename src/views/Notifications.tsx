@@ -4,7 +4,9 @@
 import { useEffect } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Rings } from '../app/Rings';
-import { today, readOnly, viewingElsewhere } from '../app/store';
+import { today, readOnly, viewingElsewhere, settings } from '../app/store';
+import { suitsLine, dismissSuitsLine } from '../app/onboarding';
+import { SUIT_ORDER } from '../data/settings';
 import { decisionsToCheck, carriedOn, greetingNow, appointmentsToAsk, reslotIds } from '../app/model';
 import { reviewDue } from '../app/ReviewBanner';
 import { openCarried, MissedCard, ReslotCard } from '../app/CarryUi';
@@ -23,7 +25,7 @@ import { StillBanner, stillRunning, ReadOnlyBanner, SyncStaleBanner, syncIsStale
 import { UpdateBanner, updateReady } from '../app/UpdateBanner';
 import { aiOn } from '../ai/ask';
 import { openDecisionPage } from '../flows/decision';
-import { t, type Key } from '../i18n';
+import { t, lang, type Key } from '../i18n';
 import type { ComponentChild } from 'preact';
 
 export interface Entry { key: string; node: ComponentChild }
@@ -68,6 +70,7 @@ export function entries(): Entry[] {
       </section>
     ));
   }
+  if (suitsLine.value) add('suits', <SuitsLine />);
   if (viewingElsewhere.value) add('viewing', <ViewingBanner />);
   if (tabNews.value.length) add('tabs:' + tabNews.value.join(','), <TabNews />);
   const next = nextLinesNow();
@@ -86,6 +89,17 @@ function TabNews() {
         ))}
       </ul>
       <button class="btn small ghost" type="button" onClick={() => void dismissTabNews()} data-testid="tab-news-ok">{t('ok')}</button>
+    </section>
+  );
+}
+
+/** After set-up, once: the four suits were applied without being asked about (src/app/onboarding.ts). */
+function SuitsLine() {
+  const names = SUIT_ORDER.map(k => settings.value.suits[k].glyph + ' ' + settings.value.suits[k].name[lang.value]).join(', ');
+  return (
+    <section class="banner" data-testid="suits-line">
+      <p>{t('suitsLine', { names })}</p>
+      <button class="btn small ghost" type="button" onClick={() => void dismissSuitsLine()} data-testid="suits-line-ok">{t('ok')}</button>
     </section>
   );
 }

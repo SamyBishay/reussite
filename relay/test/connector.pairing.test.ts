@@ -104,7 +104,7 @@ describe('who gets a token', () => {
     expect(res.headers.get('Location')).toBeNull();
   });
 
-  it('a code does not work after ten minutes', async () => {
+  it('a code does not work after its fifteen minutes', async () => {
     const { app, code } = await paired();
     await env.DB.prepare('UPDATE connector_codes SET expires = ? WHERE space = ?').bind(Date.now() - 1, app.keys.spaceId).run();
     const { clientId } = await register();

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { openMenu, expandSettings, stubNow } from '../e2e/helpers';
+import { openMenu, expandSettings, stubNow, pastInstall } from '../e2e/helpers';
 import { NEW_USER_SUITS } from '../../src/data/settings';
 
 // The manual's screenshots (docs/dev/manual.md). One run makes every picture the manual shows, in both languages and both
@@ -155,19 +155,21 @@ for (const lang of LANGS) for (const theme of THEMES) {
     test.describe('first run', () => {
       test.use({ storageState: NEW_DEVICE });
       test('onboarding', async ({ page }) => {
-        // The welcome: what Réussite is, its one button and the links under it, in one view.
+        // The first screen: what Réussite is and how to install it, in one view (the Android build's picture is the illustrated steps).
         await page.setViewportSize({ width: 375, height: 800 });
         await page.goto('/');
-        await expect(page.getByTestId('ob-language')).toBeVisible();
+        await expect(page.getByTestId('ob-install')).toBeVisible();
         if (lang === 'fr') await page.getByTestId('ob-lang-fr').click();
         await shot(page, 'onboarding');
       });
       test('the small start of a new install', async ({ page }) => {
         // A new install after set-up: two tabs, today's hand, and the deck folded under it. Three cards typed on Home, in the app's language.
         await page.goto('/');
-        await expect(page.getByTestId('ob-language')).toBeVisible();
+        await expect(page.getByTestId('ob-install')).toBeVisible();
         if (lang === 'fr') await page.getByTestId('ob-lang-fr').click();
-        await page.getByTestId('ob-skip').click();
+        await pastInstall(page);
+        await page.getByTestId('ob-new').click();
+        await page.getByTestId('ob-app-none').click();
         await expect(page.getByTestId('home')).toBeVisible();
         for (const line of lang === 'fr'
           ? ['appeler la banque demain', 'acheter du pain vendredi', 'répondre à l’électricien']

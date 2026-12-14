@@ -1,7 +1,8 @@
-// First-run setup layout (request of 10 Nov; the pages are the welcome, the four suits, the first card and its first move, and the pairing page; the AI screens are a sheet in Settings): every setup page starts right under the top padding (and the status-bar inset), scrolls when it is
-// taller than the screen (by wheel and touch-scroll, as a person does, not by script), and its last button can be brought into view.
+// First-run set-up layout (request of 10 Nov; the pages are those of 14 Dec: install, new or returning, restore, which AI, a key): every set-up page starts
+// right under the top padding (and the status-bar inset), scrolls when it is taller than the screen (by wheel and touch-scroll, as a person does, not by
+// script), and its last button can be brought into view.
 import { test, expect, type Page } from '@playwright/test';
-import { noSideways, PHONES, LANGS } from './helpers';
+import { noSideways, pastInstall, PHONES, LANGS } from './helpers';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -70,58 +71,42 @@ async function checkPage(page: Page, where: string) {
 }
 
 for (const [w, h] of PHONES) for (const lang of LANGS) {
-  test(`every setup page scrolls, starts under the top and keeps its last button reachable (${w}×${h}, ${lang})`, async ({ page }) => {
+  test(`every set-up page scrolls, starts under the top and keeps its last button reachable (${w}×${h}, ${lang})`, async ({ page }) => {
     test.setTimeout(90_000);
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/');
-    await expect(page.getByTestId('ob-language')).toBeVisible();
-    if (lang === 'fr') await page.getByTestId('ob-lang-fr').click();
-    await checkPage(page, 'first page');
-
-    // The pairing page.
-    await page.getByTestId('ob-pair-link').scrollIntoViewIfNeeded();
-    await page.getByTestId('ob-pair-link').click();
+    await expect(page.getByTestId('ob-install')).toBeVisible();
+    await page.getByTestId('ob-lang-' + lang).click();
+    await checkPage(page, 'install page');
+    await pastInstall(page);
+    await checkPage(page, 'new or returning');
+    await page.getByTestId('ob-returning').click();
     await expect(page.getByTestId('ob-pair')).toBeVisible();
-    await checkPage(page, 'pair page');
+    await checkPage(page, 'restore page');
     await page.getByTestId('ob-back').click();
-    await expect(page.getByTestId('ob-language')).toBeVisible();
-
-    // The four suits. After scrolling to the bottom of one page, the next starts at the top.
-    await page.getByTestId('ob-next').scrollIntoViewIfNeeded();
-    await page.getByTestId('ob-next').click();
-    await expect(page.getByTestId('ob-pillars')).toBeVisible();
-    await checkPage(page, 'suits page');
-    await page.getByTestId('ob-next').scrollIntoViewIfNeeded();
-    await page.getByTestId('ob-next').click();
-    // The first card, then its first move.
-    await expect(page.getByTestId('ob-first')).toBeVisible();
-    await checkPage(page, 'first card page');
-    await page.getByTestId('ob-first-input').fill(lang === 'fr' ? 'prendre rendez-vous chez le dentiste vendredi' : 'book the dentist on Friday');
-    await page.getByTestId('ob-next').scrollIntoViewIfNeeded();
-    await page.getByTestId('ob-next').click();
-    await expect(page.getByTestId('ob-move')).toBeVisible();
-    await checkPage(page, 'first move page');
-    await page.getByTestId('ob-back').click();
-    // "Not now" goes Home, which locks the page again as it always did.
-    await page.getByTestId('ob-first-skip').scrollIntoViewIfNeeded();
-    await page.getByTestId('ob-first-skip').click();
+    await page.getByTestId('ob-new').click();
+    await checkPage(page, 'AI page');
+    await page.getByTestId('ob-app-key').click();
+    await checkPage(page, 'key page');
+    // "Add a key later" goes Home, which locks the page again as it always did.
+    await page.getByTestId('ob-key-later').click();
     await expect(page.getByTestId('home')).toBeVisible();
   });
 }
 
 for (const [w, h] of PHONES) {
-  test(`on the iPhone home-screen app the setup pages start below the status-bar band (${w}×${h})`, async ({ page }) => {
+  test(`on the iPhone home-screen app the set-up pages start below the status-bar band (${w}×${h})`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/');
-    await expect(page.getByTestId('ob-language')).toBeVisible();
+    await expect(page.getByTestId('ob-install')).toBeVisible();
     // The classes `ios-app ios-noinset` (src/app/ios.ts: an iPhone home-screen app whose inset reads 0) make the top edge 86px of status-bar room; only a phone can show the real one (invariant 11: unverified on device).
     await page.evaluate(() => document.documentElement.classList.add('ios-app', 'ios-noinset'));
     await checkPage(page, 'first page, ios-app');
     const top = await page.locator('.ob').first().evaluate(e => e.getBoundingClientRect().top);
     expect(top).toBeGreaterThanOrEqual(86);
-    await page.getByTestId('ob-next').click();
-    await expect(page.getByTestId('ob-pillars')).toBeVisible();
-    await checkPage(page, 'categories page, ios-app');
+    await pastInstall(page);
+    await page.getByTestId('ob-new').click();
+    await checkPage(page, 'AI page, ios-app');
     expect(await page.locator('.ob').first().evaluate(e => e.getBoundingClientRect().top)).toBeGreaterThanOrEqual(86);
   });
 }

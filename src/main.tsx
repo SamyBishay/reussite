@@ -14,10 +14,12 @@ import { App } from './app/App';
 import { ErrorBoundary } from './app/Diagnostics';
 import { startErrorLog } from './app/errorlog';
 import { markIosApp } from './app/ios';
+import { watchInstall } from './app/install';
 import { Topbar } from './app/Topbar';
 import { watchTopbar } from './app/topbarSize';
 
 startErrorLog();
+watchInstall(); // the browser offers its install dialog once, early
 markIosApp();
 render(<ErrorBoundary><App /></ErrorBoundary>, document.getElementById('root')!);
 // The top edge is in index.html already; its content is drawn into it and it is never replaced.

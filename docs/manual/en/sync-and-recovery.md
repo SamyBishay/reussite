@@ -21,7 +21,7 @@ You can see the key again at any time: Settings → Sync & devices → **Show re
 
 ## Add another device
 
-On the new device, open Réussite, then Settings → Sync & devices → **Restore with a recovery key**. Or, on a brand new device, choose **Restore with a recovery key** on the first screen. Scan the QR code, or type the key. Spaces, dashes and lower case don't matter. If you mix up I, L and O with 1 and 0, it still reads it. A typo is caught by the check at the end.
+On the new device, open Réussite, then Settings → Sync & devices → **Restore with a recovery key**. Or, on a brand new device, choose **I already use Réussite** during set-up. Scan the QR code, or type the key. Spaces, dashes and lower case don't matter. If you mix up I, L and O with 1 and 0, it still reads it. A typo is caught by the check at the end.
 
 What was on the new device stays: it is added to your deck, never replaced.
 

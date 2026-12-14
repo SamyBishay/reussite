@@ -21,7 +21,7 @@ Vous pouvez revoir la clé quand vous voulez : Réglages → Synchronisation e
 
 ## Ajouter un autre appareil
 
-Sur le nouvel appareil, ouvrez Réussite, puis Réglages → Synchronisation et appareils → **Restaurer avec une clé de récupération**. Ou, sur un appareil tout neuf, choisissez **Restaurer avec une clé de récupération** sur le premier écran. Scannez le QR code, ou saisissez la clé. Les espaces, les tirets et les minuscules n’ont pas d’importance. Si vous confondez I, L et O avec 1 et 0, elle la lit quand même. Une faute de frappe est repérée par la vérification à la fin.
+Sur le nouvel appareil, ouvrez Réussite, puis Réglages → Synchronisation et appareils → **Restaurer avec une clé de récupération**. Ou, sur un appareil tout neuf, choisissez **J’utilise déjà Réussite** à la mise en route. Scannez le QR code, ou saisissez la clé. Les espaces, les tirets et les minuscules n’ont pas d’importance. Si vous confondez I, L et O avec 1 et 0, elle la lit quand même. Une faute de frappe est repérée par la vérification à la fin.
 
 Ce qui était sur le nouvel appareil reste : c’est ajouté à votre paquet, jamais remplacé.
 

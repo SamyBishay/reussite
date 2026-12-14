@@ -3,19 +3,11 @@
 // turns them all on. Places and trips, and Addresses and people, are off until switched on (or until such data arrives). Deal the day is one screen. The
 // weekly review waits for a week and ten cards. An install from before (a backup of this version or an older one, a v1 import) keeps everything.
 import { test, expect, type Page } from '@playwright/test';
-import { appDay, expandSettings, goNotifications, importSample, morningClock, noSideways, openMenu, PHONES, LANGS, setLanguage, dealTheDay } from './helpers';
+import { appDay, expandSettings, goNotifications, importSample, morningClock, newInstall, noSideways, openMenu, PHONES, LANGS, setLanguage, dealTheDay } from './helpers';
 
 const NEW_DEVICE = { cookies: [], origins: [] };
 const GROW = ['matrix', 'projects', 'calendar'] as const;
 const HLC = (n = 1) => '0000000000001:000' + n + ':seed';
-
-/** A new install: the welcome's Skip (the same start as finishing set-up without a first card). */
-async function newInstall(page: Page) {
-  await page.goto('/');
-  await expect(page.getByTestId('ob-language')).toBeVisible();
-  await page.getByTestId('ob-skip').click();
-  await expect(page.getByTestId('home')).toBeVisible();
-}
 
 const tabs = async (page: Page) => page.getByTestId('tabbar').locator('.tab').evaluateAll(els => els.map(e => e.getAttribute('data-testid')));
 
@@ -261,12 +253,7 @@ test.describe('a new install', () => {
       (window as unknown as { swCalls: number }).swCalls = 0;
       sw.register = (...a: Parameters<typeof reg>) => { (window as unknown as { swCalls: number }).swCalls++; return reg(...a); };
     });
-    await page.goto('/');
-    await expect(page.getByTestId('ob-language')).toBeVisible();
-    await page.getByTestId('ob-next').click();
-    await page.getByTestId('ob-next').click();
-    await page.getByTestId('ob-first-skip').click();
-    await expect(page.getByTestId('home')).toBeVisible();
+    await newInstall(page);
     await page.getByTestId('tab-today').click();
     await page.getByTestId('tab-home').click();
     await expect.poll(() => page.evaluate(() => (window as unknown as { swCalls: number }).swCalls)).toBe(1);

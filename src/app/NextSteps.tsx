@@ -42,7 +42,8 @@ export function nextLinesNow(): NextStep[] {
     canNotify: (st === 'default' || st === 'install' || st === 'granted') && !pushOn.value,
     addressesOn: addressesOn(),
     wantsConnector: n.connector,
-    connectorOn: !!connector.value?.on,
+    // Switched on is not connected: set-up's "Skip, I'll connect later" leaves it on with no app in yet, and the line stays until one has come.
+    connectorOn: !!connector.value?.on && !!connector.value.lastUsed,
     aiOff: settings.value.aiProvider === 'none' && !connector.value?.on,
     feedOff: !!relayBase() && !feedId.value,
   });

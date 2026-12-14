@@ -3,7 +3,7 @@
 // On this device leaves the connector as it was. No copy and paste anywhere in set-up or Settings, and the Connect screen names the three chat
 // apps in order with who can use each (DECISIONS.md 2026-11-15).
 import { test, expect, type Page } from '@playwright/test';
-import { noSideways, PHONES, LANGS, NO_SERVICE_WORKER } from './helpers';
+import { newInstall, noSideways, pastInstall, PHONES, LANGS, NO_SERVICE_WORKER, setLanguage } from './helpers';
 
 const NEW_DEVICE = { cookies: [], origins: [] };
 
@@ -57,13 +57,12 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
 
     // Set-up says nothing of pasting.
     await page.goto('/');
-    await expect(page.getByTestId('ob-language')).toBeVisible();
     await page.getByTestId('ob-lang-' + lang).click();
-    expect(await wordsOf(page, '.ob'), 'welcome').not.toMatch(PASTE);
-    await page.getByTestId('ob-next').click();
-    await expect(page.getByTestId('ob-pillars')).toBeVisible();
-    expect(await wordsOf(page, '.ob'), 'suits').not.toMatch(PASTE);
-    await page.getByTestId('ob-skip').click();
+    expect(await wordsOf(page, '.ob'), 'install').not.toMatch(PASTE);
+    await pastInstall(page);
+    await page.getByTestId('ob-new').click();
+    expect(await wordsOf(page, '.ob'), 'which AI').not.toMatch(PASTE);
+    await page.getByTestId('ob-app-none').click();
     await expect(page.getByTestId('home')).toBeVisible();
 
     // The section, and its three options: On this device (chosen on a new install), and A cloud AI with its two ways.
@@ -133,18 +132,19 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     await page.getByTestId('ob-back').click();
     await expect(page.getByTestId('sheet')).toBeHidden();
 
-    // The Connect screen: who can use it, in each app, before starting: ChatGPT, Claude, Gemini, then any app that takes MCP connectors.
+    // Connect my AI chat app: the three choices in one order, then the chosen app's own screen, saying first where it can be done.
     await page.getByTestId('connector-guided').click();
-    await expect(page.getByTestId('ob-link')).toBeVisible();
-    const who = page.getByTestId('ob-link').getByTestId('conn-apps-who').locator('li');
-    await expect(who).toHaveCount(5);
-    for (const [i, name] of ['ChatGPT', 'Claude', 'Gemini', 'Le Chat'].entries()) await expect(who.nth(i)).toContainText(new RegExp('^' + name));
-    await expect(page.getByTestId('ob-link').getByTestId('conn-app-chatgpt')).toContainText(W.chatgpt);
-    await expect(page.getByTestId('ob-link').getByTestId('conn-app-gemini')).toContainText(W.gemini);
-    await expect(page.getByTestId('ob-link').getByTestId('conn-app-lechat')).toContainText(/administrat/);
-    await expect(page.getByTestId('ob-link').getByTestId('conn-app-other')).toContainText('MCP');
-    expect(await wordsOf(page, '.ob'), 'connect').not.toMatch(PASTE);
-    await noSideways(page, 'connect: who can use it');
+    const apps = page.getByTestId('ob-ai').locator('.ob-big button');
+    await expect(apps).toHaveCount(3);
+    for (const [i, name] of ['ChatGPT', 'Claude'].entries()) await expect(apps.nth(i)).toContainText(name);
+    for (const [app, says] of [['chatgpt', 'chatgpt.com'], ['claude', 'claude.ai'], ['other', 'MCP']] as const) {
+      await page.getByTestId('ob-app-' + app).click();
+      if (lang === 'en') await expect(page.getByTestId('ob-link')).toContainText('whoever runs the relay can read your whole deck'); // said before anything is switched on
+      await expect(page.getByTestId('ob-link-first')).toContainText(says);
+      expect(await wordsOf(page, '.ob'), 'connect ' + app).not.toMatch(PASTE);
+      await noSideways(page, 'connect ' + app);
+      await page.getByTestId('ob-back').click();
+    }
     await page.getByTestId('ob-back').click();
     await expect(page.getByTestId('sheet')).toBeHidden();
   });
@@ -159,10 +159,8 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
       if (route.request().method() !== 'GET') { writes.push(route.request().method()); return route.fallback(); }
       await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ on: true, lastUsed: Date.now() - 60_000, url: 'http://localhost:8787/mcp' }) });
     });
-    await page.goto('/');
-    await page.getByTestId('ob-lang-' + lang).click();
-    await page.getByTestId('ob-skip').click();
-    await expect(page.getByTestId('home')).toBeVisible();
+    await newInstall(page);
+    if (lang === 'fr') await setLanguage(page, 'fr');
     await openSection(page);
 
     // Sync on, its key not saved yet: the recovery line opens the key.

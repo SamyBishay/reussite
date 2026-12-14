@@ -44,6 +44,6 @@ Réussite applique une méthode de thérapie cognitive et comportementale (TCC) 
 
 ## Commencer
 
-Ouvrez Réussite, écrivez la chose que vous repoussez, et jouez votre première carte. Deux minutes suffisent. Sur un iPhone, ouvrez-la dans Safari, touchez Partager, puis Sur l’écran d’accueil.
+Ouvrez Réussite et suivez les quelques écrans : installez-la, dites si vous utilisez une IA, et vous voilà à l’accueil. Écrivez la chose que vous repoussez, et jouez votre première carte. Quelques minutes suffisent.
 
 La suite dans [le manuel](getting-started.md).

@@ -38,7 +38,8 @@ describe('switching on', () => {
     expect(on.status).toBe(201);
     expect(on.body).toMatchObject({ on: true, url: 'https://relay.test/mcp' });
     expect(on.body.expires).toBeGreaterThan(Date.now() + 9 * 60_000);
-    expect(on.body.expires).toBeLessThanOrEqual(Date.now() + 10 * 60_000);
+    expect(on.body.expires).toBeLessThanOrEqual(Date.now() + 15 * 60_000);
+    expect(on.body.expires).toBeGreaterThan(Date.now() + 14 * 60_000);
 
     const row = await env.DB.prepare('SELECT wrapped FROM connector WHERE space = ?').bind(app.keys.spaceId).first<{ wrapped: string }>();
     expect(row!.wrapped).not.toContain(b64uEncode(app.keys.encKeyRaw));

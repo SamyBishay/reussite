@@ -1,5 +1,6 @@
 // Settings (brief §7), phase 0: Appearance, Method, Language, Data, About.
 import { useEffect, useState } from 'preact/hooks';
+import { suitsLine, dismissSuitsLine } from '../app/onboarding';
 import { settings, saveSettings, places, stays, db, toast, update, readOnly, today } from '../app/store';
 import { openSheet, closeSheet, suitName } from '../app/ui';
 import { placeIds, placeName, placeOptions } from '../app/sheets';
@@ -420,6 +421,8 @@ function Data() {
 }
 
 export function Settings() {
+  // Set-up's one line about the suits (src/app/onboarding.ts) says they can be changed here: it has done its job.
+  useEffect(() => { void dismissSuitsLine(); }, [suitsLine.value]);
   return (
     <div data-testid="settings">
       <Appearance />

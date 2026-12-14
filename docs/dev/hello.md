@@ -8,7 +8,7 @@ What Réussite is, for someone who was sent the link and has not opened the app.
 
 - **The words** are `docs/hello/en.md` and `docs/hello/fr.md`, in the manual's Markdown (`src/manual/markdown.ts`). The first heading and the paragraph under it are the hero, with the mark and an **Open Réussite** button; the rest is the page. A picture is a manual screenshot (`![…](shot:today)`, served from `/manual/shots/`), so `npm run manual:shots` keeps them current; a link to `getting-started.md` goes to that page of the manual in the same language. The French file holds its own narrow no-break spaces, like the manual's pages.
 - **`renderHello(lang, md, appUrl)`** is pure and tested (`src/manual/site.test.ts`: no script, the app link, every link and picture exists, the two languages have the same headings, pictures and links, French typography, the preview tags). It shares the manual's stylesheet, fonts (`/manual/fonts/`) and CSP; the mark's two pictures are copied from `src/assets/dove/` to `/hello/mark-light.webp` and `/hello/mark-dark.webp`.
-- **The app links to it** from the welcome screen of first run ("What is Réussite?", `ob-more`), in a new tab.
+- **The app links to it** from set-up’s first screen, the install screen ("What is Réussite?", `ob-more`), in a new tab.
 - **The service worker leaves it alone**: `/hello/…` is in the `NavigationRoute` denylist of `src/sw.ts` and in `globIgnores` of `vite.config.ts`, like `/manual/…`.
 - Tests: `tests/e2e/hello.spec.ts` (both languages, the switch, the manual link, Open goes to the app, the dark pictures, nothing sideways and the main button in the first screen at 320, 375, 390 and 430 px).
 

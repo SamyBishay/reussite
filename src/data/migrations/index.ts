@@ -136,6 +136,14 @@ const v10: Migration = data => data;
  */
 const v11: Migration = data => data;
 
+/**
+ * 11 → 12 (a card's own time zone): a card may carry `timeZone`, the zone its `at`, `dueAt` and `due` are read in. None is stored for
+ * what exists: a card with a place is read on its place's clock, one set to Anywhere follows the person as before (which zone it was
+ * meant in is not known, so none is guessed). Nothing stored changes. The bump keeps a device on schema 11 from reading a schema 12
+ * batch and showing an appointment at the wrong hour.
+ */
+const v12: Migration = data => data;
+
 /** What the 6 → 7 migration did: projects given an outcome (they had a goal to copy), and steps given `advances`. */
 export interface GoalsReport { outcomes: number; steps: number }
 export function goalsReport(before: Data, after: Data): GoalsReport {
@@ -154,7 +162,7 @@ export function goalsReport(before: Data, after: Data): GoalsReport {
 }
 
 /** migrations[i] upgrades from version i+1 to version i+2. Version 1 is the first v2 schema. */
-export const MIGRATIONS: Migration[] = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11];
+export const MIGRATIONS: Migration[] = [v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12];
 
 export function migrateData(data: Data, from: number, to = SCHEMA_VERSION, list = MIGRATIONS): Data {
   let out = data;

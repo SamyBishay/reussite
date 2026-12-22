@@ -2,12 +2,13 @@
 // stored documents instead of calling store.ts. What each write means lives in src/domain/effects.ts,
 // shared with the app, so a step ticked done here is exactly a step ticked done by hand.
 import type { Writer } from '../../../src/ai/apply';
-import type { Collection, Day, Project, Session, Stay, Task } from '../../../src/data/schema';
+import type { Collection, Day, Place, Project, Session, Stay, Task } from '../../../src/data/schema';
 import { dueRulePatches, finishEffects, newTaskFields, nextOccurrence, projectCompletes } from '../../../src/domain/effects';
 import { seenAfter } from '../../../src/domain/offers';
 import { releaseFrom } from '../../../src/domain/lists';
 import { settleHands } from '../../../src/domain/hands';
 import { writeSlot } from '../../../src/domain/slots';
+import { withZone } from '../../../src/domain/cardZone';
 import { copyId, openCopiesOn, skippedCopy } from '../../../src/domain/standing';
 import type { Edits } from './space';
 import type { View } from './view';
@@ -40,15 +41,20 @@ export function docWriter(e: Edits, view: View, now: () => Date = () => new Date
     Array.from({ length: Math.min(view.cold?.x.done[pid] ?? 0, 2) }, () => ({ project: pid, template: false, status: 'done' }) as unknown as TaskDoc);
   const projectsNow = () => new Map([...e.live('projects')].map(p => [p.id, p as unknown as Project & { id: string }]));
 
+  /** A one-off given a time keeps the zone it was given in, as in the app (`withZone`). A place made in this same change-set is known by the time the card is. */
+  const zoned = (cur: TaskDoc | undefined, p: Partial<Task>, projects: ReturnType<typeof projectsNow>) =>
+    withZone(cur, p, new Map([...e.live('places')].map(x => [x.id, x as unknown as Place])), projects, view.zones);
+
   const w: Writer & { made: Made[] } = {
     made,
     async createTask(f) {
       const { title, suit, project, ...extra } = f;
       const t = now();
-      return create('tasks', newTaskFields(title, suit ?? null, project ?? null, extra, projectsNow(), t.toISOString(), t.getTime()));
+      const projects = projectsNow();
+      return create('tasks', zoned(undefined, newTaskFields(title, suit ?? null, project ?? null, extra, projects, t.toISOString(), t.getTime()), projects));
     },
     async create(c, fields) { return create(c, fields); },
-    async update(c, id, patch) { e.update(c, id, patch); },
+    async update(c, id, patch) { e.update(c, id, c === 'tasks' ? zoned(task(id), patch as Partial<Task>, projectsNow()) as Record<string, unknown> : patch); },
     async finish(id, day) {
       const tk = task(id);
       if (!tk || tk.status !== 'open') return;

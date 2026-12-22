@@ -9,6 +9,8 @@ import { createClock, tick, type Clock } from '../data/hlc';
 import { SCHEMA_VERSION, type UndoDoc, type Collection, type Day, type Project, type Session, type Task, type Place, type Decision, type Stay, type MemoryNote, type Exchange, type Address, type Person } from '../data/schema';
 import { normAddress, normDecision, normExchange, normNote, normPerson } from '../data/normalize';
 import { whereNow, zoneOfPlace } from '../domain/places';
+import { localCards, zonesFor } from '../domain/cardZone';
+import { deviceZone } from '../domain/zones';
 import { parseSavedView, regionOf, resolveView, savedViewFor, type SavedView } from '../domain/view';
 import { withDefaults, firstWritten, type Settings } from '../data/settings';
 import { runMigrations } from '../data/migrations';
@@ -21,7 +23,8 @@ export type WithId<T> = T & { id: string };
 export const db = new ReussiteDb();
 let clock: Clock = createClock('pending');
 
-export const tasks = signal(new Map<string, WithId<Task>>());
+/** The cards as they are stored, each on its own clock (`timeZone`, else its place's): what an edit or a change-set reads and writes. */
+export const storedTasks = signal(new Map<string, WithId<Task>>());
 export const sessions = signal(new Map<string, WithId<Session>>());
 export const projects = signal(new Map<string, WithId<Project>>());
 export const days = signal(new Map<string, WithId<Day>>());
@@ -39,7 +42,9 @@ export const readOnly = signal(false);
 export const toastMsg = signal<string | null>(null);
 
 const now = signal(Date.now());
-setInterval(() => (now.value = Date.now()), 30_000);
+/** This device's time zone; it can change while the app is open. */
+const device = signal(deviceZone());
+setInterval(() => { now.value = Date.now(); device.value = deviceZone(); }, 30_000);
 
 /** Ticks every 30 seconds, so day changes and long timers are noticed. */
 export const clockNow = now;
@@ -58,6 +63,19 @@ export const today = computed(() => where.value.today);
 export const here = computed(() => where.value.here);
 export const currentStay = computed(() => where.value.stay);
 export const hereZone = computed(() => zoneOfPlace(places.value, here.value));
+
+/** The zones of the person's days (the place they are in each day, else this device's), for a card whose clock is another zone's. */
+export const zones = computed(() => zonesFor(places.value, stays.value.values(), settings.value.here, settings.value.dayStart, device.value));
+const localTasks = computed(() => localCards(storedTasks.value, places.value, projects.value, zones.value));
+/**
+ * The cards on the person's day and clock (src/domain/cardZone.ts): what every screen and rule reads. An appointment at 10:00 in France
+ * is at 11:00 here while the person is in Cairo. Setting it sets the stored cards.
+ */
+export const tasks = {
+  get value(): Map<string, WithId<Task>> { return localTasks.value; },
+  set value(m: Map<string, WithId<Task>>) { storedTasks.value = m; },
+  subscribe: (f: (m: Map<string, WithId<Task>>) => void) => localTasks.subscribe(f),
+};
 
 // What the lists look at (the place menu's View, src/domain/view.ts): a region, one of its areas, or everywhere. Kept on
 // this device (not synced), so the app reopens on the same area; it is tied to the region of "here" it was chosen in.
@@ -116,7 +134,7 @@ export async function start(): Promise<void> {
   }
   clock = createClock(node);
   const subs: [Collection, (m: Map<string, never>) => void][] = [
-    ['tasks', v => (tasks.value = v)],
+    ['tasks', v => (storedTasks.value = v)],
     ['sessions', v => (sessions.value = v)],
     ['projects', v => (projects.value = v)],
     ['days', v => (days.value = v)],

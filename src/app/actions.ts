@@ -1,6 +1,6 @@
 // Write-side actions. Every write goes through store.ts (createDoc, update, upsert, removeDoc).
-import { createDoc, update, upsert, removeDoc, today, toast, days, tasks, stays, places, people, addresses, settings, saveSettings, db, newId } from './store';
-import { T, chains, slotsOfDay, rawPlan, dayDoc, whereOf, elapsedSec, running, isEvent, cardsOn, minutesOn, ratio, planOf, dayCards, type T as Tk } from './model';
+import { createDoc, update, upsert, removeDoc, today, toast, days, tasks, storedTasks, zones, stays, places, people, addresses, settings, saveSettings, db, newId } from './store';
+import { T, stored, zoneOfCard, chains, slotsOfDay, rawPlan, dayDoc, whereOf, elapsedSec, running, isEvent, cardsOn, minutesOn, ratio, planOf, dayCards, type T as Tk } from './model';
 import { projects, decisions } from './store';
 import type { Address, By, Day, Person, Place, Project, Session, SessionSource, Slot, SlotLogEntry, Stay, Task, Verdict, Visit } from '../data/schema';
 import { writeSlot } from '../domain/slots';
@@ -9,7 +9,8 @@ import { fieldsOf } from '../data/doc';
 import { normAddress } from '../data/normalize';
 import { seenAfter, visitPromptFor } from '../domain/offers';
 import { addDays } from '../domain/dates';
-import { standingToPlace } from '../domain/agenda';
+import { occurrencesToPlace } from '../domain/agenda';
+import { occurrenceOn, ownOf, ownPatch, toOwn, withZone } from '../domain/cardZone';
 import { copyId, openCopiesOn, skippedCopy } from '../domain/standing';
 import { parentProblem } from '../domain/places';
 import { liveNextHeads, nudgeAfter } from '../domain/events';
@@ -24,8 +25,17 @@ const nowISO = () => new Date().toISOString();
 
 export const newTaskDoc = (title: string, suit: Task['suit'] | null, project: string | null, extra: Partial<Task> = {}): Task =>
   newTaskFields(title, suit, project, extra, projects.value, nowISO(), Date.now());
-export const createTask = (doc: Task, cause = 'createTask') => createDoc('tasks', doc, undefined, cause);
-export const patchTask = (id: string, p: Partial<Task>, cause = 'patchTask') => update<Task>('tasks', id, p, cause);
+export const createTask = (doc: Task, cause = 'createTask') => createDoc('tasks', withZone(undefined, doc, places.value, projects.value, zones.value) as Task, undefined, cause);
+/** Write fields of a card as they are stored: its day and times are on its own clock (`patchHere` takes the person's). */
+export const patchTask = (id: string, p: Partial<Task>, cause = 'patchTask') => {
+  const cur = stored(id);
+  return update<Task>('tasks', id, cur ? withZone(cur, p, places.value, projects.value, zones.value) : p, cause);
+};
+/** The same for a day or a time picked on the person's own clock (a drag on the calendar, a day chip): written on the card's clock. */
+const patchHere = (id: string, p: Partial<Task>, cause: string) => {
+  const tk = T(id), cur = stored(id);
+  return patchTask(id, tk && cur ? ownPatch(tk, p, zoneOfCard(cur), zones.value) : p, cause);
+};
 
 /**
  * A day's fields. A step that joins its list leaves any other day's (a card is on one list: src/domain/lists.ts).
@@ -222,7 +232,8 @@ export async function leaveLists(id: string) {
 // ---------- repeating steps ----------
 /** Create the next occurrence once; returns its id, or null when the series has ended. */
 export async function createNext(tk: Tk, day: string, cause = 'createNext'): Promise<string | null> {
-  const next = nextOccurrence(tk, day, tasks.value.values());
+  // The series goes on from the card's own day and hour, not from what they are where the person is.
+  const next = nextOccurrence(stored(tk.id) ?? tk, day, tasks.value.values());
   if (!next) return null;
   if ('existing' in next) return next.existing;
   return createTask(newTaskDoc(tk.title, tk.suit, tk.project, next.fields), cause);
@@ -283,7 +294,7 @@ export async function movePlan(id: string, dir: -1 | 1, k = today.value, shown?:
 /** "Plan it on…": put a step on a day's list (and so off any other day's). */
 export const planOn = (id: string, k: string, cause = 'planOn') => addToday(id, true, k, cause);
 export const dueOn = (id: string, k: string | null, at?: string | null, cause = 'dueOn') =>
-  patchTask(id, { due: k, dueRule: null, ...(k ? (at !== undefined ? { dueAt: at || null } : {}) : { dueAt: null }) }, cause);
+  patchHere(id, { due: k, dueRule: null, ...(k ? (at !== undefined ? { dueAt: at || null } : {}) : { dueAt: null }) }, cause);
 /**
  * Write a step's one slot (time set aside to work on it) and keep where it was in its log (src/domain/slots.ts). `reslotted` is a new
  * slot after the old one passed; it is only ever written by the person's confirm, never by the clock.
@@ -311,7 +322,7 @@ export async function shelve(id: string, k: string) {
 export async function moveFixed(id: string, k: string, at: string) {
   const tk = T(id);
   if (!tk) return;
-  if (tk.due) await patchTask(id, { at, due: k, dueRule: null }, 'moveFixed');
+  if (tk.due) await patchHere(id, { at, due: k, dueRule: null }, 'moveFixed');
   else { await planOn(id, k, 'moveFixed'); await patchTask(id, { at }, 'moveFixed'); }
 }
 /**
@@ -326,8 +337,11 @@ export async function missAppointment(id: string, to?: { day: string; at: string
   await patchTask(id, { missed: true }, 'missAppointment');
   if (tk.repeat) await createNext(tk, today.value, 'missAppointment');
   if (!to) return { freed, newId: null };
+  // The new time is picked on the person's clock; the new card keeps the old one's zone.
+  const cur = stored(id) ?? tk, zone = zoneOfCard(cur);
+  const own = zone ? toOwn(to.day, to.at, zone, zones.value) : to;
   const newId = await createTask(newTaskDoc(tk.title, tk.suit, tk.project, {
-    at: to.at, dur: tk.dur ?? null, lead: tk.lead ?? null, due: to.day, where: tk.where, addressId: tk.addressId ?? null, personId: tk.personId ?? null,
+    ...(cur.timeZone ? { timeZone: cur.timeZone } : {}), at: own.at, dur: tk.dur ?? null, lead: tk.lead ?? null, due: own.day, where: tk.where, addressId: tk.addressId ?? null, personId: tk.personId ?? null,
     note: tk.note, label: tk.label, urgent: tk.urgent, important: tk.important, est: tk.est, estBy: tk.estBy, prev: id,
   }), 'missAppointment');
   return { freed, newId };
@@ -351,11 +365,14 @@ export async function cloneTemplate(id: string, k = today.value, at?: string, ex
   const tk = T(id);
   if (!tk) return null;
   // A copy with a time is due that day, or it falls out of the day's fixed times and the calendar.
-  const time = at ?? tk.at ?? null;
+  // `k` and `at` are the person's; a series on another zone's clock has its copy on its own day and hour.
+  const zone = zoneOfCard(tk);
+  let time = at ?? tk.at ?? null, due = k;
+  if (time && zone) ({ day: due, at: time } = at ? toOwn(k, at, zone, zones.value) : { day: occurrenceOn(time, zone, k, zones.value).source, at: time });
   const nid = await createDoc('tasks', newTaskDoc(tk.title, tk.suit, tk.project, {
     est: tk.est ?? null, estBy: tk.estBy ?? null, where: whereOf(tk), from: id, note: tk.note || '', starter: tk.starter ?? null,
-    app: tk.app ?? null, link: tk.link ?? null, at: time, dur: tk.dur ?? tk.est ?? null, due: time ? k : null, important: true,
-    ...extra,
+    app: tk.app ?? null, link: tk.link ?? null, at: time, dur: tk.dur ?? tk.est ?? null, due: time ? due : null, important: true,
+    ...(tk.timeZone ? { timeZone: tk.timeZone } : {}), ...extra,
   }), copy, cause);
   await addToday(nid, true, k, cause);
   return nid;
@@ -371,11 +388,11 @@ export async function placeStandingToday(): Promise<void> {
   const k = today.value;
   // A copy made here for a series that no longer exists (an Undo took the series back) goes with it: it was never the person's own step.
   for (const c of tasks.value.values()) {
-    if (c.from && !tasks.value.has(c.from) && c.id === copyId(c.from, k) && c.status === 'open' && !c.started) await removeDoc('tasks', c.id, 'placeStandingToday');
+    if (c.from && !tasks.value.has(c.from) && c.id === copyId(c.from, ownOf(c)?.due ?? k) && c.status === 'open' && !c.started) await removeDoc('tasks', c.id, 'placeStandingToday');
   }
   const data = { tasks: tasks.value, days: days.value, decisions: decisions.value, places: places.value, stays: stays.value };
-  for (const tpl of standingToPlace(data, settings.value, k, Date.now())) {
-    const id = copyId(tpl.id, k);
+  for (const { tpl, day } of occurrencesToPlace(data, settings.value, k, Date.now())) {
+    const id = copyId(tpl.id, day);
     if (placing.has(id) || tasks.value.has(id)) continue;
     placing.add(id);
     try { await cloneTemplate(tpl.id, k, undefined, {}, id, 'placeStandingToday'); } finally { placing.delete(id); }
@@ -384,11 +401,12 @@ export async function placeStandingToday(): Promise<void> {
 /**
  * Call off one day of a standing series ("no choir this Monday"): its open copies on that day are dropped; when the day has no copy yet,
  * one is made dropped under the day's id (`copyId`), so that nothing places it and no calendar, feed or reminder shows it. The series goes on.
+ * `k` is the day on the series' own calendar.
  */
 export async function skipStanding(id: string, k: string, cause = 'skipStanding'): Promise<void> {
   const tk = T(id);
   if (!tk?.template) return;
-  const open = openCopiesOn(tasks.value.values(), id, k);
+  const open = openCopiesOn(storedTasks.value.values(), id, k);
   for (const c of open) await dropTask(c.id, cause);
   if (open.length || T(copyId(id, k))) return;
   await createDoc('tasks', newTaskDoc(tk.title, tk.suit, tk.project, { where: whereOf(tk), ...skippedCopy(tk, id, k) }), copyId(id, k), cause);
@@ -514,7 +532,7 @@ export const removeStay = (id: string) => removeDoc('stays', id, 'removeStay');
 /** "Before I leave" steps move with their stay's dates, so they turn urgent on their own. */
 export async function syncDueRules(stayId: string, s: Pick<Stay, 'to'> | undefined = stays.value.get(stayId), cause = 'syncDueRules') {
   if (!s) return;
-  for (const x of dueRulePatches(stayId, s, tasks.value.values())) await patchTask(x.id, { due: x.due }, cause);
+  for (const x of dueRulePatches(stayId, s, storedTasks.value.values())) await patchTask(x.id, { due: x.due }, cause);
 }
 
 // ---------- addresses and people (phase 4) ----------

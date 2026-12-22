@@ -1,8 +1,8 @@
 // The task sheet: the form for a step (place, repeat, waits for, goes to, dates, slots), a new step, and the places for a select.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { settings, projects, today, places, toast, stays, here } from './store';
-import { T, addressesOn, placesOn, addressesIn, peopleIn, addressById, personById, rawPlan, dayCards, isWaiting, dayDoc, whereOf, spentOf, byOrder, sessionsOf, personal, isOpen, isEvent, slotStateOf, type T as Tk } from './model';
-import { tasks } from './store';
+import { T, stored, zoneOfCard, localTimes, addressesOn, placesOn, addressesIn, peopleIn, addressById, personById, rawPlan, dayCards, isWaiting, dayDoc, whereOf, spentOf, byOrder, sessionsOf, personal, isOpen, isEvent, slotStateOf, type T as Tk } from './model';
+import { tasks, storedTasks, zones } from './store';
 import { patchTask, stopTimer, addByHand, removeToday, movePlan, cloneTemplate, reopen, skipThisTime, skipStanding, stopRepeating, addPlace, moveDone, syncDueRules, createTask, newTaskDoc, leaveLists, settle } from './actions';
 import { openHappened } from './EventUi';
 import { DropButton } from './ConfirmButton';
@@ -18,6 +18,8 @@ import { minutesBetween, shiftTime } from '../domain/calendar';
 import { timeHint } from '../domain/parse';
 import { timeFields, timingRoles, type TimingRole } from './Timing';
 import { deriveLabel } from '../domain/label';
+import { toLocal, toOwn, withZone, zoneName } from '../domain/cardZone';
+import { ZONES } from '../domain/zones';
 import { measureOf } from '../domain/goal';
 import { toEventFields } from '../domain/events';
 import { dueBeforeEnd, isArea } from '../domain/places';
@@ -169,7 +171,8 @@ function FeedsField({ where, value, onChange, onWhere }: { where: string; value:
 }
 
 function TaskSheet({ id, moveMode, first }: { id: string; moveMode: 'matrix' | 'calendar'; first: boolean }) {
-  const tk = T(id);
+  // The card as it is stored: its times are edited on its own clock.
+  const tk = stored(id);
   return tk ? <TaskForm tk={tk} moveMode={moveMode} first={first} /> : null;
 }
 
@@ -200,6 +203,21 @@ function NoteSheet({ id }: { id: string }) {
       <NoteField value={tk.note || ''} />
       <div class="actions"><button class="btn primary" type="submit" data-testid="note-save">{t('save')}</button></div>
     </form>
+  );
+}
+
+/** Whose clock a card's times are on: its place's (or the person's own, for Anywhere), one of their places', or any zone. '' is the first. */
+function ZoneField({ value, where, onChange }: { value: string; where: string; onChange: (v: string) => void }) {
+  const mine = [...new Set([...places.value.values()].filter(p => !p.parentId).map(p => p.timeZone).filter(Boolean))];
+  const shown = value && !mine.includes(value) ? [value, ...mine] : mine;
+  return (
+    <label class="field" data-testid="zone-field"><span>{t('timeZone')}</span>
+      <select name="timeZone" value={value} onChange={e => onChange((e.target as HTMLSelectElement).value)} data-testid="zone">
+        <option value="">{where === 'any' ? t('zoneFollows') : t('zoneOfPlace', { place: placeName(where) })}</option>
+        {shown.map(z => <option value={z}>{[...new Set([zoneName(z, places.value), z.replace(/_/g, ' ')])].join(' · ')}</option>)}
+        <optgroup label={t('zoneAll')}>{ZONES.filter(z => !shown.includes(z)).map(z => <option value={z}>{z.replace(/_/g, ' ')}</option>)}</optgroup>
+      </select>
+    </label>
   );
 }
 
@@ -242,11 +260,21 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
   const single = Number(!!atV) + Number(!!dueV) + Number(!!slotDraft);
   const source: TimingRole | null = single !== 1 || rule || tk.template || tk.fixed || slotEdited ? null
     : atV ? 'appointment' : dueV ? 'deadline' : dateV ? null : 'workSlot';
+  // The zone picked here; null until it is, so that Save keeps the one the card has, or gives a new time the zone of its day (`withZone`).
+  const [zoneV, setZoneV] = useState<string | null>(null);
+  const times: Partial<Task> = { project: tk.project, where, at: atV || null, dueAt: dueV || null, due: dateV || null };
+  const zoneShown = zoneV ?? (withZone(draft ? undefined : tk, { ...(tk.template ? { template: true } : {}), ...times, due: dateV || today.value }, places.value, projects.value, zones.value).timeZone ?? (where === whereOf(tk) ? tk.timeZone : null) ?? '');
+  const zone = zoneOfCard({ where, project: tk.project, timeZone: zoneShown || null });
+  /** The times typed, on the person's clock: what the slot is compared with, and what the line under the zone says. */
+  const here = localTimes({ ...tk, ...times, timeZone: zoneShown || null, template: false });
   const convert = (role: TimingRole) => {
     const at = atV || dueV || slotDraft?.at;
     if (!at) return;
     const dur = slotDraft?.dur ?? (atV && endV ? minutesBetween(atV, endV) : undefined);
-    const fields: Partial<Task> = timeFields(role, slotDraft?.day || dateV || today.value, at, dur);
+    const day = slotDraft?.day || dateV || today.value;
+    // A slot is on the person's clock, a deadline and an appointment on the card's.
+    const to = !zone || !!slotDraft === (role === 'workSlot') ? { day, at } : slotDraft ? toOwn(day, at, zone, zones.value) : toLocal(day, at, zone, zones.value);
+    const fields: Partial<Task> = timeFields(role, to.day, to.at, dur);
     setAtV(fields.at ?? '');
     setEndV(fields.at && fields.dur ? shiftTime(fields.at, fields.dur) : '');
     setSlotDraft(fields.slot ?? null);
@@ -258,7 +286,7 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
   const inPlan = !draft && rawPlan(today.value).includes(id);
   const projs = [...projects.value.values()].filter(p => p.status !== 'dropped').sort((a, b) => SUIT_ORDER.indexOf(a.suit) - SUIT_ORDER.indexOf(b.suit) || byOrder(a, b));
   // The next day a series still comes on: the one Skip calls off (the series goes on).
-  const nextDay = tk.template ? nextComing(tasks.value, { ...tk, id }, today.value) : null;
+  const nextDay = tk.template ? nextComing(storedTasks.value, { ...tk, id }, today.value) : null;
   const hint: Key = ev ? 'hintEvent' : tk.kind === 'decision' ? 'hintDecision' : tk.template ? 'hintStanding' : 'hintStep';
   const spent = spentOf(id);
   const open = tk.status === 'open';
@@ -347,6 +375,9 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
       setIf('link', link, tk.link);
     }
     if (el('prompt')) setIf('prompt', v('prompt').trim() || null, tk.prompt);
+    // Picked by hand: kept as picked, "Wherever I am" too (a new time would else take the zone of its day).
+    if (zoneV !== null && (atV || dueV) && (zoneV || null) !== (tk.timeZone ?? null)) p.timeZone = zoneV || null;
+    else if (zoneV === '') p.timeZone = null;
     if (el('at')) {
       setIf('at', v('at') || null, tk.at);
       // Length and lead are only asked once there is a time; without one they are left as they were.
@@ -483,9 +514,13 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
           )}
           <p class="hint">{t('atFieldHint')}</p>
           </fieldset>
+          {(atV || dueV) && <>
+            <ZoneField value={zoneShown} where={where} onChange={setZoneV} />
+            {!tk.template && (atV ? here.at !== atV : here.dueAt !== dueV) && <p class="hint" data-testid="zone-here">{t('zoneHere', { time: (here.due && here.due !== dateV ? fmtDate(here.due) + ' ' : '') + (atV ? here.at : here.dueAt) })}</p>}
+          </>}
           <fieldset class="fieldgroup time-slot" data-testid="group-slot"><legend>{t('fieldSlot')}</legend>
             <b>{t('workSlot')}</b>
-            <SlotFields key={slotDraft ? 'filled' : 'blank'} value={slotDraft} due={atV && !dueV ? null : dateV} dueAt={dueV} onEdit={() => setSlotEdited(true)} onChange={setSlotPreview} />
+            <SlotFields key={slotDraft ? 'filled' : 'blank'} value={slotDraft} due={atV && !dueV ? null : here.due} dueAt={here.dueAt} onEdit={() => setSlotEdited(true)} onChange={setSlotPreview} />
             {!slotDraft && !slotEdited && !tk.template && seen?.slot && <button class="btn small" type="button" data-testid="set-slot" onClick={() => { setSlotDraft(seen.slot!); setSlotPreview(seen.slot!); }}>
               {t('timeSlotHint', { time: fmtDate(seen.slot.day) + ' ' + seen.slot.at + ' · ' + fmtMin(seen.slot.dur) })}
             </button>}

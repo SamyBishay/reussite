@@ -11,7 +11,7 @@ import { nudgesDue, waitingList } from '../../../src/domain/events';
 import { addDays } from '../../../src/domain/dates';
 import { fixedOnDay } from '../../../src/domain/agenda';
 import { dayOrder } from '../../../src/domain/dayOrder';
-import { atOnDay, placeOfDay, wallOf } from '../../../src/domain/zone';
+import { atOnDay, ownOf, placeOfDay, wallOf } from '../../../src/domain/zone';
 import { readSlot, deadlineGap, passedAppointments } from '../../../src/domain/slots';
 import { chainIndex, chainOf, effectiveDue, isWaiting, type ChainIndex } from '../../../src/domain/chains';
 import { noteBlock, noteHead, notesMatching, type Note } from '../../../src/domain/memory';
@@ -48,30 +48,31 @@ export function chains(v: View): ChainIndex {
 }
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** When a standing step comes back: "every day at 20:00", "Mon Thu at 19:00". */
-export function standingText(t: Pick<Task, 'weekdays' | 'at'> & Partial<Pick<Task, 'until'>>): string {
+export function standingText(t: Pick<Task, 'weekdays' | 'at'> & Partial<Pick<Task, 'until'>>, here?: string): string {
+  const zone = ownOf(t)?.zone; // a series on another zone's clock than the person's says whose
   const w = Array.isArray(t.weekdays) ? [...new Set(t.weekdays.map(Number).filter(d => Number.isInteger(d) && d >= 1 && d <= 7))].sort() : [];
-  return (w.length === 7 ? 'every day' : w.length ? w.map(d => DOW[d - 1]).join(' ') : 'on no day') + (t.at ? ' at ' + t.at : '') + (t.until ? ' until ' + t.until : '');
+  return (w.length === 7 ? 'every day' : w.length ? w.map(d => DOW[d - 1]).join(' ') : 'on no day') + (t.at ? ' at ' + t.at + (zone && zone !== here ? ` ${zone} time` : '') : '') + (t.until ? ' until ' + t.until : '');
 }
 
 /**
  * The standing steps that come on day `k` and have no card on it yet, still to come or going on at the request (a past day has none): what the
  * app places on the day's list as soon as it is open, shown here so that `today` and `get_day` never hide an occurrence the calendar has.
  */
-function standingOn(v: View, k: string): TaskW[] {
+function standingOn(v: View, k: string): { t: TaskW; time: string; day: string }[] {
   if (k < v.today) return [];
   const now = v.at.getTime();
   return fixedOnDay({ tasks: v.tasks, days: v.days, decisions: v.decisions, places: v.places, stays: v.stays }, v.settings, k)
     .filter(e => e.template && e.taskId && v.tasks.has(e.taskId) && (k > v.today || e.at + (e.dur && e.dur > 0 ? e.dur : 30) * 60_000 > now))
-    .map(e => v.tasks.get(e.taskId!)!);
+    .map(e => ({ t: v.tasks.get(e.taskId!)!, time: e.time, day: e.source ?? k }));
 }
 
-/** The same, as ids and titles: what apply_changes names after it wrote a day's hand. */
-export const standingNames = (v: View, k: string): { id: string; title: string }[] => standingOn(v, k).map(t => ({ id: t.id, title: oneLine(t.title) }));
+/** The same, as ids and titles, `day` on the series' own calendar (its copy's id is made of it): what apply_changes names after it wrote a day's hand. */
+export const standingNames = (v: View, k: string): { id: string; title: string; day: string }[] => standingOn(v, k).map(({ t, day }) => ({ id: t.id, title: oneLine(t.title), day }));
 
 /** A step as a line; a chain's head says "+n after" and its chain's date, a step that waits says so, a standing step when it comes back. */
 export const line = (v: View, t: TaskW) => {
   const ix = chains(v), c = ix.chains.get(t.id);
-  const shown = t.template ? { ...t, title: `${t.title} (standing, ${standingText(t)})` } : t;
+  const shown = t.template ? { ...t, title: `${t.title} (standing, ${standingText(t, v.zone)})` } : t;
   return stepLine(shown, v.data, c ? { after: c.after, due: c.due } : isWaiting(ix, t.id) ? 'waiting' : undefined);
 };
 export const lines = (v: View, ts: TaskW[], max = MAX_LINES) => ts.slice(0, max).map(t => line(v, t)).join('\n');
@@ -182,7 +183,7 @@ export function dayText(v: View, k: string): string {
   if (day?.shape?.start) L.push(`Shape: from ${day.shape.start}${day.shape.end ? ` until ${day.shape.end}` : ''} (${day.shape.preset} day).`);
   if (day?.areas?.length) L.push('Half days: ' + day.areas.map(a => `${a.half === 'am' ? 'morning' : 'afternoon'} in ${v.places.get(a.placeId)?.name ?? a.placeId}`).join(', '));
   const fixed = fixedOn(d, k), series = standingOn(v, k);
-  if (fixed.length || series.length) L.push('Fixed times:\n' + [...fixed.map(t => `${t.at}${t.dur ? ' (' + mins(t.dur) + ')' : ''} ${line(v, t)}`), ...series.map(t => `${t.at}${t.dur ? ' (' + mins(t.dur) + ')' : ''} ${line(v, t)} [no card on the day yet: the app puts it in the hand when it opens; do not add a copy. Not happening that day: task.drop with its id and day]`)].sort().join('\n'));
+  if (fixed.length || series.length) L.push('Fixed times:\n' + [...fixed.map(t => `${t.at}${t.dur ? ' (' + mins(t.dur) + ')' : ''} ${line(v, t)}`), ...series.map(({ t, time }) => `${time}${t.dur ? ' (' + mins(t.dur) + ')' : ''} ${line(v, t)} [no card on the day yet: the app puts it in the hand when it opens; do not add a copy. Not happening that day: task.drop with its id and day]`)].sort().join('\n'));
   // Things the person waits for whose check date has come: asked from that day until answered, as Today does. Not steps, never on the list.
   if (k >= v.today) {
     const checks = nudgesDue(v.tasks.values(), k);
@@ -273,9 +274,10 @@ export function taskText(v: View, t: TaskW): string {
     f('estimate', t.est ? `${mins(t.est)}${p ? `, personal estimate ${mins(p.value)} (range ${mins(p.lo)} to ${mins(p.hi)})` : ''}` : null),
     f('due time', t.due && t.dueAt ? `${t.dueAt} on ${t.due} (a deadline: it is in no calendar and the card stays in the deck)` : null),
     f('at', t.at ? `${t.at}${t.dur ? ' for ' + mins(t.dur) : ''} (an appointment: it is in the calendar)` : null),
+    f('time zone', ownOf(t) ? `${ownOf(t)!.zone}: the card's clock, which a change to \`at\`, \`dueAt\` or \`due\` is written in${ownOf(t)!.due ? ` (${ownOf(t)!.due} ${ownOf(t)!.at ?? ownOf(t)!.dueAt} there); the times above are where the person is` : ''}` : null),
     f('slot', readSlot(t.slot) ? `${slotWords(readSlot(t.slot)!)} (work time set aside: movable, not an appointment)` : null),
     f('slot log', Array.isArray(t.slotLog) && t.slotLog.length ? t.slotLog.slice(-5).map(e => `${e.at.slice(0, 16)} ${e.by} ${e.why}: ${e.from && readSlot(e.from) ? slotWords(readSlot(e.from)!) : 'none'} → ${e.to && readSlot(e.to) ? slotWords(readSlot(e.to)!) : 'none'}`).join('; ') : null),
-    f('standing', t.template ? `${standingText(t)}${t.lead != null ? `, leave ${mins(t.lead)} before` : ''}; drop it to end the series` : null),
+    f('standing', t.template ? `${standingText(t, v.zone)}${t.lead != null ? `, leave ${mins(t.lead)} before` : ''}; drop it to end the series` : null),
     f('copy of', t.from ? `${t.from} ${oneLine(v.tasks.get(t.from)?.title ?? '')}` : null),
     f('where', t.where && t.where !== 'any' ? v.places.get(t.where)?.name ?? t.where : null),
     f('label', t.label), f('starter', t.starter), f('resume', t.resume), f('note', t.note),

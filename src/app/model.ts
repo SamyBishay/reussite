@@ -1,6 +1,6 @@
 // Read-side helpers, ported from v1. They read the signals, so views that call them re-render.
 import { computed } from '@preact/signals';
-import { tasks, sessions, projects, days, settings, today, pagePlace, viewAll, here, hereZone, decisions, places, stays, clockNow, addresses, people, type WithId } from './store';
+import { tasks, storedTasks, zones, sessions, projects, days, settings, today, pagePlace, viewAll, here, hereZone, decisions, places, stays, clockNow, addresses, people, type WithId } from './store';
 import type { Task, Day, Session, Address, Person, Slot } from '../data/schema';
 import { dueState, slotState, slotsFor, eventMissed as eventMissedAt, deadlineGap, passedAppointments, type DueState, type SlotState, type Clock } from '../domain/slots';
 import { fit, predict, type Point, type Prediction } from '../domain/estimates';
@@ -15,11 +15,13 @@ import { greeting, type LineInput } from '../domain/greeting';
 import { dayOrder, type DayOrder, type FixedItem } from '../domain/dayOrder';
 import { proposeDay, loadOf, type Proposal, type PropStep } from '../domain/propose';
 import { atOnDay, placeOfDay, wallOf } from '../domain/zone';
+import { cardZone, localCard, occurrenceOn, ownOf, zoneName, type OwnTime } from '../domain/cardZone';
 import { offerAddresses, offerPeople, lastVisit } from '../domain/offers';
 import { onPage, zoneOfPlace } from '../domain/places';
 import { showsInArea } from './areas';
 import { en } from '../i18n/en';
-import { t as tr, type Key } from '../i18n';
+import { t as tr, fmtDate, type Key } from '../i18n';
+import { deviceZone } from '../domain/zones';
 import { outcomeOf } from '../domain/goal';
 import { factsOf, featureOn, reviewWaits } from '../domain/start';
 
@@ -221,6 +223,22 @@ export function proposalFor(k: string = today.value): { proposal: Proposal; know
 
 /** The zone a day's clock is read in (its stay's place, else the one chosen by hand). */
 export const dayZone = (k: string): string | undefined => placeOfDay(k, stays.value.values(), settings.value.here, id => zoneOfPlace(places.value, id)).timeZone;
+
+// ---------- a card on another zone's clock (src/domain/cardZone.ts) ----------
+/** A card as it is stored, on its own clock: what its sheet edits. `T` is the same card on the person's clock. */
+export const stored = (id: string): T | undefined => storedTasks.value.get(id);
+/** The zone a card's times are written in; undefined when they follow the person. */
+export const zoneOfCard = (tk: Pick<Task, 'where' | 'project'> & Partial<Pick<Task, 'timeZone'>>): string | undefined => cardZone(tk, places.value, projects.value);
+/** Times typed on a card's own clock, on the person's. */
+export const localTimes = (tk: T): T => localCard(tk, places.value, projects.value, zones.value);
+/** A standing card's time on the person's clock on day `k`. */
+export const standingAt = (tk: T, k: string): string | null => (tk.at && ownOf(tk) ? occurrenceOn(tk.at, ownOf(tk)!.zone, k, zones.value).at : tk.at ?? null);
+/** "10:00 in France": a card's time on its own clock, when that is not the person's (with its date when that differs too); null when there is nothing to add. */
+export function ownText(tk: T, of: 'at' | 'dueAt' = 'at'): string | null {
+  const own: OwnTime | undefined = ownOf(tk), time = own?.[of];
+  if (!own || !time || (tk.template && own.zone === (hereZone.value ?? deviceZone()))) return null;
+  return tr('ownTime', { time: (own.due && own.due !== tk.due ? fmtDate(own.due) + ' ' : '') + time, place: zoneName(own.zone, places.value, whereOf(tk)) });
+}
 
 /** The instant of a clock time (HH:MM) on a day, by the day-start rule and the day's zone. */
 export const timeOnDay = (k: string, hhmm: string): number => atOnDay(k, hhmm, settings.value.dayStart, dayZone(k));

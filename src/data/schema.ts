@@ -4,7 +4,7 @@ import type { Repeat } from '../domain/repeat';
 import type { Option } from '../domain/decision';
 export type { Repeat, Option };
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 export type SuitId = 'S' | 'D' | 'C' | 'H';
 export type By = 'me' | 'ai';
@@ -109,6 +109,12 @@ export interface Task {
   // v2, schema 10
   /** An appointment whose time passed without it: set with `status: 'dropped'` when the person answers Missed (New time makes a new card). */
   missed?: boolean;
+  // v2, schema 12
+  /**
+   * The time zone (IANA name) the card's clock is read in: `at`, `dueAt` and the day they are on, `due`. None: its place's zone when it
+   * has a place, else the time follows the person (src/domain/cardZone.ts). Never the slot's, which is the person's own time.
+   */
+  timeZone?: string | null;
   [extra: string]: unknown;
 }
 

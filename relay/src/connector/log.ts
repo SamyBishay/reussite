@@ -20,7 +20,7 @@ const MAX_LINES = 80;
 export interface LogBatch { seq: number; device: string; batch: ChangeBatch }
 export interface LogFilter { task?: string; day?: string }
 
-const ID = /^[\w-]{1,48}$/, DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^\d{1,2}:\d{2}$/, STAMP = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
+const ID = /^[\w-]{1,48}$/, DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^\d{1,2}:\d{2}$/, STAMP = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/, ZONE = /^[A-Za-z_]+(\/[\w+-]+){0,2}$/;
 const str = (re: RegExp) => (v: unknown) => (typeof v === 'string' && re.test(v) ? v : null);
 const num = (v: unknown) => (typeof v === 'number' ? String(v) : null);
 const flag = (v: unknown) => (typeof v === 'boolean' ? String(v) : null);
@@ -31,7 +31,7 @@ const slot = (v: unknown) => {
 };
 /** The fields whose value is shown, per collection; every other field is named only. */
 const SHOWN: Record<string, Record<string, (v: unknown) => string | null>> = {
-  tasks: { status: str(/^(open|done|dropped)$/), slot, due: str(DATE), dueAt: str(TIME), at: str(TIME), dur: num, doneDay: str(DATE), nudge: str(DATE), started: str(STAMP), project: str(ID), order: num, est: num, carried: num, urgent: flag, important: flag, template: flag, missed: flag },
+  tasks: { status: str(/^(open|done|dropped)$/), slot, due: str(DATE), dueAt: str(TIME), at: str(TIME), timeZone: str(ZONE), dur: num, doneDay: str(DATE), nudge: str(DATE), started: str(STAMP), project: str(ID), order: num, est: num, carried: num, urgent: flag, important: flag, template: flag, missed: flag },
   days: { plan: ids, optional: ids, later: ids, pick: str(ID), first: v => str(ID)((v as { id?: unknown } | null)?.id), closed: str(STAMP) },
   sessions: { taskId: str(ID), d: str(DATE), m: num },
   projects: { status: str(/^\w+$/), due: str(DATE) },

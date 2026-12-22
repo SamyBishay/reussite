@@ -7,6 +7,7 @@ import type { DayKey } from './dates';
 import { quadrant, type Quadrant } from './tasks';
 import { onPage, type PlaceMap } from './places';
 import { readSlot } from './slots';
+import { ownOf } from './zone';
 
 type WithId<T> = T & { id: string };
 export type TaskW = WithId<Task>;
@@ -185,7 +186,9 @@ export function stepLine(t: Pick<TaskW, 'id' | 'title' | 'project' | 'due' | 'es
   // The head of a chain says how many steps wait after it and the earliest due date in the chain.
   const note = chain === 'waiting' ? ' (waiting)' : chain ? ` (+${chain.after} after${chain.due ? ', chain due ' + chain.due : ''})` : '';
   const wait = event && t.status === 'open' ? ` [waiting for${t.nudge ? ', check ' + t.nudge : ''}]` : '';
-  return [t.id, one(t.title) + wait + done + note, event ? '-' : 'Q' + quadOf(t), (t.due ? t.due + (t.dueAt ? ' ' + t.dueAt : '') : '-'), t.est ? t.est + 'm' : '-', one(projName(d.projects, t.project))].join(' | ');
+  // A time kept on another zone's clock: the day and time shown are the person's, and what is stored (what a change writes) is said beside them.
+  const own = ownOf(t), kept = own?.due ? ` (its own clock: ${[own.due, own.at ? 'at ' + own.at : '', own.dueAt ? 'dueAt ' + own.dueAt : '', own.zone].filter(Boolean).join(' ')})` : '';
+  return [t.id, one(t.title) + wait + done + note, event ? '-' : 'Q' + quadOf(t), (t.due ? t.due + (t.dueAt ? ' ' + t.dueAt : '') + kept : '-'), t.est ? t.est + 'm' : '-', one(projName(d.projects, t.project))].join(' | ');
 }
 export const STEP_HEADER = 'Cards (id | title | quadrant: Q1 now, Q2 protect, Q3 quick, Q4 later | due | estimate | project):';
 

@@ -11,7 +11,7 @@ import '@schedule-x/theme-default/dist/index.css';
 import '../styles/calendar.css';
 import { effect } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { addresses, clockNow, days, hereZone, places, projects, settings, stays, tasks, today } from '../app/store';
+import { addresses, clockNow, days, hereZone, places, projects, settings, stays, tasks, today, zones } from '../app/store';
 import { moveFixed, setSlot } from '../app/actions';
 import { T, clockNow3, slotStateOf } from '../app/model';
 import { readSlot } from '../domain/slots';
@@ -144,7 +144,7 @@ export function CalendarGrid({ mode, date }: GridProps) {
       const [from, to] = windowAround(latest.current.date);
       const evs = calViewEvents(
         { tasks: tasks.value, days: days.value, projects: projects.value, places: places.value, stays: stays.value, addresses: addresses.value },
-        { dayStart: settings.value.dayStart, area: areaFilter(), clock: clockNow3() },
+        { dayStart: settings.value.dayStart, area: areaFilter(), clock: clockNow3(), zones: zones.value },
         from, to,
       );
       // Today's planned steps are not drawn here: projectedEvents (src/domain/calView.ts) is kept but shelved (DECISIONS.md, 2026-11-01).
@@ -184,7 +184,7 @@ export function CalendarGrid({ mode, date }: GridProps) {
     el.addEventListener('touchmove', onPinch, { passive: false });
     el.addEventListener('gesturestart', noPageZoom);
     calendar.render(el);
-    const stop = effect(() => { void [clockNow.value, tasks.value, days.value, projects.value, places.value, stays.value, addresses.value, settings.value, lang.value]; sync(); });
+    const stop = effect(() => { void [clockNow.value, tasks.value, days.value, projects.value, places.value, stays.value, addresses.value, settings.value, lang.value, zones.value]; sync(); });
     move(controls, latest.current.mode, latest.current.date, phone);
     settle();
     return () => { stop(); scroll.current.token++; el.removeEventListener('wheel', onWheel); el.removeEventListener('touchstart', onPinchStart); el.removeEventListener('touchmove', onPinch); el.removeEventListener('gesturestart', noPageZoom); for (const ev of ['wheel', 'touchstart', 'pointerdown', 'keydown']) el.removeEventListener(ev, stopMoving); calendar.destroy(); api.current = null; };

@@ -7,6 +7,8 @@ import { normDecision, normExchange, normNote } from '../../../src/data/normaliz
 import { withDefaults, type Settings } from '../../../src/data/settings';
 import { whereNow, zoneOfPlace } from '../../../src/domain/places';
 import { wallOf } from '../../../src/domain/zone';
+import { localCard, localCards, zonesFor, type Zones } from '../../../src/domain/cardZone';
+import { addDays } from '../../../src/domain/dates';
 import type { Clock } from '../../../src/domain/slots';
 import type { Data } from '../../../src/domain/lists';
 import type { Snapshot } from '../../../src/ai/apply';
@@ -38,7 +40,26 @@ export class View {
     return m;
   }
 
-  get tasks() { return this.live<Task>('tasks'); }
+  /** The cards as they are stored, each on its own clock: what a change-set reads and writes. */
+  get stored() { return this.live<Task>('tasks'); }
+  /**
+   * The cards on the person's day and clock, as every screen of the app reads them (src/domain/cardZone.ts). Cards closed long ago keep
+   * their own: nothing reads their hour, and each conversion costs CPU the free plan counts.
+   */
+  get tasks(): Map<string, W<Task>> {
+    return this.once('local', () => {
+      const since = addDays(this.today, -30), recent = new Map<string, W<Task>>();
+      for (const [id, t] of this.stored) if ((t.at || t.dueAt) && (t.status === 'open' || (t.due ?? '') >= since)) recent.set(id, t);
+      const local = localCards(recent, this.places, this.projects, this.zones);
+      if (local === recent) return this.stored;
+      const out = new Map(this.stored);
+      for (const [id, t] of local) out.set(id, t);
+      return out;
+    });
+  }
+  get zones(): Zones { return this.once('zones', () => zonesFor(this.places, this.stays.values(), this.settings.here, this.settings.dayStart)); }
+  /** One card, stored or about to be, on the person's clock. */
+  localize<T extends Task>(t: T): T { return localCard(t, this.places, this.projects, this.zones); }
   get sessions() { return this.live<Session>('sessions'); }
   get projects() { return this.live<Project>('projects'); }
   get days() { return this.live<Day>('days'); }
@@ -86,6 +107,6 @@ export class View {
   /** What the change-set planner checks a change-set against. */
   snapshot(): Snapshot {
     const v = this;
-    return { today: this.today, tasks: this.tasks, projects: this.projects, days: this.days, decisions: this.decisions, places: this.places, stays: this.stays, get memory() { return v.memory; } };
+    return { today: this.today, tasks: this.stored, zones: this.zones, projects: this.projects, days: this.days, decisions: this.decisions, places: this.places, stays: this.stays, get memory() { return v.memory; } };
   }
 }

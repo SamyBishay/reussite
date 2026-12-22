@@ -138,7 +138,7 @@ function Review({ goals }: { goals?: boolean }) {
       const obl = [...tasks.value.values()].filter(x => x.template && x.status !== 'dropped' && !ended(x, today.value) && inPlace(x, place)).sort(byOrder);
       body = <><p class="hint">{t('rv6Hint')}</p><WeekStrip /><ul class="picklist">{obl.map(x => (
         <li><div><p><Title s={x.title} /></p><OfferChips offer={x.offer} value={offers[x.id]} onChange={c => setOffers({ ...offers, [x.id]: c })} place={place} /></div>
-          <DaySelect label={t('planItOn')} value="" onPick={k => void cloneTemplate(x.id, k, x.at ?? settings.value.obligationAt, offerFieldsFor(offers[x.id]), undefined, 'review')} /></li>
+          <DaySelect label={t('planItOn')} value="" onPick={k => void cloneTemplate(x.id, k, x.at ? undefined : settings.value.obligationAt, offerFieldsFor(offers[x.id]), undefined, 'review')} /></li>
       ))}</ul>{!obl.length && <p class="hint">{t('noObligations')}</p>}</>;
       break;
     }

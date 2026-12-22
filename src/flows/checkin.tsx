@@ -8,7 +8,7 @@ import { today, settings, tasks, here, days, places, stays, decisions, createDoc
 import { areaOfStep } from '../app/areas';
 import { areaName, placeName } from '../app/sheets';
 import { areasOnPage, HALF_DAY_AT, type Half, type HalfDay } from '../domain/areas';
-import { T, rawPlan, dayDoc, candidates, isOpen, quad, blocked, inPlace, personal, planEst, lastDoneOf, cardsOn, minutesOn, timeOnDay, dayZone, dayOrderOf, carriedOn, appointmentsToAsk, type T as Tk } from '../app/model';
+import { T, standingAt, rawPlan, dayDoc, candidates, isOpen, quad, blocked, inPlace, personal, planEst, lastDoneOf, cardsOn, minutesOn, timeOnDay, dayZone, dayOrderOf, carriedOn, appointmentsToAsk, type T as Tk } from '../app/model';
 import { dayPatch, cloneTemplate, addSession, newTaskDoc, startTask, planDaySlots } from '../app/actions';
 import { CarriedFlow, MissedFlow } from '../app/CarryUi';
 import { openSheet, closeSheet } from '../app/sheet';
@@ -63,7 +63,7 @@ export function planInput(k: string, shape: { start: string; preset: Preset; fix
     .sort((a, b) => String(a.created).localeCompare(String(b.created)));
   // A standing item with weekdays belongs to those days only; one already on today's list isn't offered twice.
   const obligations = [...tasks.value.values()].filter(x => x.template && x.status !== 'dropped' && !ended(x, k) && inPlace(x, place) && !skip.has(x.id) && !x.weekdays?.length && !timedRoots.has(x.id))
-    .map(x => ({ id: x.id, lastDone: lastDoneOf(x.id), at: x.at ?? null, est: planEst(x) }));
+    .map(x => ({ id: x.id, lastDone: lastDoneOf(x.id), at: standingAt(x, k), est: planEst(x) }));
   const loads = [...days.value.values()].filter(d => d.date < k && d.date >= addDays(k, -14) && typeof d.load === 'number').map(d => d.load as number).sort((a, b) => a - b);
   return {
     today: k, maxWorkSteps: s.maxWorkSteps, planningMin: s.planningMin, obligationAt: s.obligationAt, shape,

@@ -15,5 +15,6 @@ A step carries three times, each in its own field (schema 9, additive; `docs/dev
 - **Plan my day writes slots, never `at`**: `planDaySlots(day)` after the check-in's `accept` and the morning's `applied`, from `slotsFor(dayOrderOf(day))`. Fixed items get none; a step the day has no room for gets none.
 - **Calendar**: `calViewEvents` gives `kind: 'slot'` events (`.k-slot` in `src/styles/calendar.css`) in every view; dragging one on the hour grid calls `setSlot(…, 'moved')`. `feedText`, `ics` and `agenda` never read them (`src/app/feed.test.ts`).
 - **An event's day** is still its `due` (or its list's) when it has an `at` (DECISIONS 2026-11-02): a step with both a deadline on one day and an appointment on another is not representable. `dueAt` on a step with an `at` is allowed and means the deadline's time.
+- **Time zones**: a deadline's time and an appointment are on the card's clock, a slot on the person's (`docs/dev/time-zones.md`).
 - **Connector**: `dueAt` and `slot` are in `taskSet` (`src/ai/changeset.ts`); `dueAt` needs a `due`; a standing step and an event take neither; `get_method` and `docs/CHANGESET.md` say work time is a slot, never `at`. Rendering is in `relay/src/connector/render.ts`.
 - **WebKit**: a date or time input set to `''` by script keeps bad input and blocks its form; the slot fields are remade (a new `key`) when emptied (`SlotFields`).

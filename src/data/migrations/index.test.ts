@@ -245,6 +245,13 @@ describe('migrations 2 → 3, 3 → 4, 4 → 5, 5 → 6, 6 → 7, 7 → 8 and 8 
     expect(out.days![0]).not.toHaveProperty('later');
   });
 
+  it('11 → 12 changes nothing: no card is given a time zone it did not have', () => {
+    const data = { tasks: [{ id: 'a', _v: 11, _hlc: { at: 'h' }, title: 'Dentist', at: '10:00', due: '2027-01-12', where: 'france', odd: 1 }], memory: [], exchanges: [] };
+    const out = migrateData(structuredClone(data), 11, 12);
+    expect(out).toEqual(data);
+    expect(out.tasks![0]).not.toHaveProperty('timeZone');
+  });
+
   it('changes no data: migrations 2 → 3, 3 → 4 and 5 → 6 are the identity', () => {
     const data = { tasks: [{ id: 'a', _v: 2, _hlc: { title: 'h' }, title: 'x', odd: 1 }], memory: [], exchanges: [] };
     expect(migrateData(structuredClone(data), 2, 3)).toEqual(data);

@@ -4,6 +4,8 @@
 // ones through a Writer (store.ts and actions.ts in the app, a fake in tests).
 // AI-originated fields are marked `by`/`estBy`/`goalBy`/`smartBy: 'ai'`; weights are always 3.
 import { copyId, openCopiesOn, standingDay } from '../domain/standing';
+import { cardZone, occurrenceOn, type Zones } from '../domain/cardZone';
+import { validZone as knownZone } from '../domain/zone';
 import { eventClash, eventClashes, NUDGE_ONLY, UNTIL_STANDING, DUE_AT_NEEDS_DUE, SKIP_NOT_ITS_DAY, SKIP_NOT_STANDING, type Change, type ChangeSet, type TaskSet } from './changeset';
 import type { Address, Day, Decision, Place, Project, Smart, Stay, Task, Collection, Launch, MemoryLine, MemoryNote } from '../data/schema';
 import { COLUMNS, type Column, type Item, type Option } from '../domain/decision';
@@ -30,6 +32,8 @@ export interface Snapshot {
   stays: Map<string, W<Stay>>;
   /** Only read when a change names a memory note (the connector builds it on first use). */
   memory: Map<string, W<MemoryNote>>;
+  /** The zones of the person's days, to find which day of a series on another zone's clock they mean. `tasks` are the stored cards. */
+  zones?: Zones;
   /**
    * The addresses, to keep a suggested one from doubling one the person has, and the ids of their categories.
    * Left out by a caller that never reads addresses (the connector): `address.create` then comes to nothing.
@@ -176,6 +180,7 @@ export function planChanges(cs: ChangeSet, s: Snapshot, gen: Gen): Plan {
       if (k === 'after') { const a = ((v as string[] | null) ?? []).map(taskId).filter((x): x is string => !!x); o.after = a.length ? a : null; continue; }
       if (k === 'link') { if (v === null || isAllowedLink(v as string)) o.link = (v as string | null) || null; continue; }
       if (k === 'title' && !v) continue;
+      if (k === 'timeZone') { if (v === null || knownZone(v as string)) o.timeZone = (v as string | null) || null; continue; }
       if (k === 'label') { o.label = String(v).trim(); continue; }
       if (k === 'weekdays') { const w = [...new Set((v as number[] | null) ?? [])].sort((a, b) => a - b); o.weekdays = w.length ? w : null; continue; }
       if (k === 'slot') { o.slot = v === null ? null : readSlot(v); if (o.slot === null && v !== null) delete o.slot; continue; }
@@ -335,10 +340,12 @@ export function planChanges(cs: ChangeSet, s: Snapshot, gen: Gen): Plan {
         if (!tk || tk.status === 'dropped') break;
         if (c.day && tk.template) {
           // One day of a series called off: the series goes on, and that day's copy is dropped (made dropped if it was not placed yet).
-          if (c.day < s.today || !standingDay(tk, c.day)) { refused.push({ at: ci, text: SKIP_NOT_ITS_DAY }); break; }
-          const gone = s.tasks.get(copyId(tk.id, c.day));
-          if (gone && gone.status !== 'open' && !openCopiesOn(s.tasks.values(), tk.id, c.day).length) break;
-          items.push({ target: 'task', kind: 'drop', title: tk.title, diffs: [{ field: 'day', before: c.day, after: null }], ops: [{ t: 'skip', id: tk.id, day: c.day }] });
+          // The day named is the person's; a series on another zone's clock may have it on the day before or after on its own calendar.
+          const on = tk.at && s.zones ? occurrenceOn(tk.at, cardZone(tk, s.places, s.projects), c.day, s.zones).source : c.day;
+          if (c.day < s.today || !standingDay(tk, on)) { refused.push({ at: ci, text: SKIP_NOT_ITS_DAY }); break; }
+          const gone = s.tasks.get(copyId(tk.id, on));
+          if (gone && gone.status !== 'open' && !openCopiesOn(s.tasks.values(), tk.id, on).length) break;
+          items.push({ target: 'task', kind: 'drop', title: tk.title, diffs: [{ field: 'day', before: c.day, after: null }], ops: [{ t: 'skip', id: tk.id, day: on }] });
           break;
         }
         if (c.day) { refused.push({ at: ci, text: SKIP_NOT_STANDING }); break; }

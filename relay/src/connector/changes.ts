@@ -219,7 +219,7 @@ async function commit(c: Ctx, cs: ChangeSet, plan: Plan, how: string, notes: str
       return `${i + 1}. ${oneLine(String(t?.title ?? id))}${t && t.status !== 'open' ? ` [${String(t.status)}]` : ''}`;
     });
     hands.push(`Hand of ${k} as written (${list.length}):${list.length ? '\n' + list.join('\n') : ' empty.'}`);
-    const series = standingNames(c.v, k).filter(x => !edits.get('tasks', copyId(x.id, k)));
+    const series = standingNames(c.v, k).filter(x => !edits.get('tasks', copyId(x.id, x.day)));
     if (series.length) hands.push(`Coming into that hand by itself (a standing card, placed by the app at its time): ${series.map(x => `${x.title} (${x.id})`).join('; ')}. To call one off for that day only: task.drop with its id and "day": "${k}".`);
   }
   return {

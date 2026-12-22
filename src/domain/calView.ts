@@ -12,6 +12,7 @@ import { fixedOn, rawPlan, whereOf } from './lists';
 import { inArea, type Half } from './areas';
 import { locationOf } from './calItems';
 import { copyId, standingDay, thingKey } from './standing';
+import { ownOf, toLocal, type Zones } from './cardZone';
 import { readSlot, slotState, slotAfter, eventMissed, type Clock } from './slots';
 
 type WithId<T> = T & { id: string };
@@ -27,6 +28,8 @@ export interface CalViewData {
 
 export interface CalViewOptions {
   dayStart: string;
+  /** The zones of the person's days, to put a series that keeps another zone's clock on their day and hour (cardZone.ts). None: at its own time. */
+  zones?: Zones;
   /** The clock, to mark a slot that passed unplayed or ends after its card's deadline. None: slots are drawn plain. */
   clock?: Clock;
   /** Narrowed to one area: its steps and Anywhere's, and the half days spent there. Every step on the calendar follows it. */
@@ -116,6 +119,16 @@ export function calViewEvents(data: CalViewData, o: CalViewOptions, from: DayKey
     if (c.from) copies.set(c.from, [...(copies.get(c.from) ?? []), c]);
     else if (!c.template && c.at && c.kind !== 'event' && HHMM.test(c.at)) { const key = thingKey(c.title, c.at.padStart(5, '0')); ones.set(key, [...(ones.get(key) ?? []), c]); }
   }
+  // A series' occurrences on the person's day `k`: the day on the series' own calendar and the person's clock. Its own day and time, unless it keeps another zone's.
+  const away = new Map<string, { source: DayKey; at: string }[]>();
+  for (const tpl of standing) {
+    const zone = o.zones && ownOf(tpl)?.zone;
+    if (zone) for (let on = addDays(from, -2); on <= addDays(to, 2); on = addDays(on, 1)) {
+      const x = toLocal(on, tpl.at!, zone, o.zones!), key = tpl.id + ' ' + x.day;
+      away.set(key, [...(away.get(key) ?? []), { source: on, at: x.at }]);
+    }
+  }
+  const comesOn = (tpl: WithId<Task>, k: DayKey) => (o.zones && ownOf(tpl) ? away.get(tpl.id + ' ' + k) ?? [] : [{ source: k, at: tpl.at! }]);
   for (let k = from; k <= to; k = addDays(k, 1)) {
     const timed = fixedOn(lists, k).filter(t => !waiting(t) && HHMM.test(t.at ?? ''));
     for (const t of timed) {
@@ -127,11 +140,12 @@ export function calViewEvents(data: CalViewData, o: CalViewOptions, from: DayKey
     }
     // A standing item on its weekdays, until a copy of it is placed on the day (the copy is the event then).
     const plan = new Set(rawPlan(data.days, k));
-    for (const tpl of standing) {
+    for (const tpl of standing) for (const { source, at } of comesOn(tpl, k)) {
       const here = (c: WithId<Task>) => c.due === k || (!c.due && plan.has(c.id));
-      if (!standingDay(tpl, k) || data.tasks.has(copyId(tpl.id, k)) || (copies.get(tpl.id) ?? []).some(here) || (ones.get(thingKey(tpl.title, tpl.at!.padStart(5, '0'))) ?? []).some(here)) continue;
-      const slot = gridSlot(k, tpl.at!, o.dayStart);
-      out.push(task(tpl, k, { date: slot.date, time: slot.time, endTime: endClock(slot.time, tpl.dur ?? tpl.est) }));
+      const copied = (c: WithId<Task>) => (c.due ? (ownOf(c)?.due ?? c.due) === source : plan.has(c.id));
+      if (!standingDay(tpl, source) || data.tasks.has(copyId(tpl.id, source)) || (copies.get(tpl.id) ?? []).some(copied) || (ones.get(thingKey(tpl.title, at.padStart(5, '0'))) ?? []).some(here)) continue;
+      const slot = gridSlot(k, at, o.dayStart);
+      out.push(task(tpl, k, { id: `fixed:${tpl.id}:${source}`, date: slot.date, time: slot.time, endTime: endClock(slot.time, tpl.dur ?? tpl.est) }));
     }
     // Slots: time set aside to work on a step, drawn in the same views as events but never one (kind 'slot'; the feed and the exports
     // never read this kind). A step with a time of its own is an event and keeps that; a slot on it is drawn too, set apart by its style.

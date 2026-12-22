@@ -1,7 +1,7 @@
 // Shared view pieces, ported from v1's render helpers.
 import type { ComponentChildren } from 'preact';
 import { settings, projects, today, toast } from './store';
-import { quad, blocked, dueStateOf, eventMissed, waitingOn, spentOf, hasLogged, personal, estModel, addressById, personById, addressesOn, type T } from './model';
+import { quad, blocked, ownText, dueStateOf, eventMissed, waitingOn, spentOf, hasLogged, personal, estModel, addressById, personById, addressesOn, type T } from './model';
 import { openDue } from './due';
 import { SlotChip, SlotBefore } from './SlotUi';
 import { OPTS } from '../domain/estimates';
@@ -102,13 +102,15 @@ export function Meta({ tk, withQuad }: { tk: T; withQuad?: boolean }) {
   const p = projects.value.get(tk.project);
   const spent = spentOf(tk.id);
   const w = waitingOn(tk)[0];
+  const own = ownText(tk) ?? ownText(tk, 'dueAt');
   const parts: ComponentChildren[] = [
     <span key="s"><Suit s={tk.suit} /> {p ? p.name : t('inbox')}</span>,
     withQuad && <span key="q" class="tag">{quadName(quad(tk))}</span>,
     tk.kind === 'decision' && <span key="k" class="tag">{t('decisionTag')}</span>,
     <Est key="e" tk={tk} />,
     spent > 0 && <span key="sp">{t('timedSoFar', { t: fmtMin(spent) })}</span>,
-    tk.at && <span key="at" class="due">{t('appointment')} {tk.at}{tk.dur ? '–' + shiftTime(tk.at, tk.dur) : ''}</span>,
+    tk.at && !(tk.template && own) && <span key="at" class="due">{t('appointment')} {tk.at}{tk.dur ? '–' + shiftTime(tk.at, tk.dur) : ''}</span>,
+    own && <span key="own" class="due" data-testid="own-time">{own}</span>,
     tk.at && eventMissed(tk) && <span key="ms" class="tag missed" data-testid="missed-tag">{t('missedTag')}</span>,
     tk.slot && <SlotChip key="sl" tk={tk} />,
     tk.due && (!tk.at || tk.dueAt) ? (tk.status === 'open' ? <span key="due" class="deadline-pair"><DueChip tk={tk} /><SlotBefore tk={tk} compact /></span> : <Due key="due" k={tk.due} at={tk.dueAt} />) : tk.urgent && tk.status === 'open' && <span key="u" class="tag urg">{t('urgent')}</span>,

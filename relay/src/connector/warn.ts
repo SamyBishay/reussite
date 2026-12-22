@@ -9,6 +9,7 @@ import { addDays } from '../../../src/domain/dates';
 import { isOpen, oneLine, planOf, rawPlan, releaseFrom } from '../../../src/domain/lists';
 import { settleHands } from '../../../src/domain/hands';
 import { readSlot, slotAfter } from '../../../src/domain/slots';
+import { ownOf } from '../../../src/domain/zone';
 import type { View } from './view';
 
 const MAX_NAMED = 6;
@@ -21,7 +22,7 @@ export function dayName(v: View, k: string): string {
   return `${DOW[new Date(k + 'T12:00:00Z').getUTCDay()]} ${k}`;
 }
 
-type Eff = Pick<Task, 'title' | 'status' | 'due' | 'at' | 'template' | 'kind' | 'dueAt' | 'slot'>;
+type Eff = Pick<Task, 'title' | 'status' | 'due' | 'at' | 'template' | 'kind' | 'dueAt' | 'slot' | 'where' | 'project' | 'timeZone'>;
 
 export function writeWarnings(cs: ChangeSet, plan: Plan, v: View): string[] {
   const d = v.data;
@@ -30,24 +31,27 @@ export function writeWarnings(cs: ChangeSet, plan: Plan, v: View): string[] {
   // The steps as they will be: the stored ones with this change-set's patches, and the ones it creates (by their ref).
   const eff = new Map<string, Eff>();
   const touched = new Set<string>();
-  const get = (id: string): Eff | undefined => eff.get(id) ?? (v.tasks.get(id) as Eff | undefined);
+  // Read as stored (each card on its own clock) while the patches are laid on, then on the person's clock, as the hands and the slots are.
+  const raw = (id: string): Eff | undefined => eff.get(id) ?? (v.stored.get(id) as Eff | undefined);
+  const get = (id: string): Eff | undefined => { const t = eff.get(id); return t ? v.localize(t as Task) : (v.tasks.get(id) as Eff | undefined); };
   const title = (id: string): string => oneLine(get(id)?.title ?? plan.refTitles.get(id) ?? id);
   let anon = 0;
   for (const it of plan.items) for (const op of it.ops) {
     if (op.t === 'task') {
       const key = op.ref ? asRef(op.ref) : `new:${anon++}`;
-      eff.set(key, { title: op.fields.title, status: 'open', due: op.fields.due ?? null, at: op.fields.at ?? null, template: !!op.fields.template, kind: op.fields.kind ?? 'task', dueAt: op.fields.dueAt ?? null, slot: op.fields.slot ?? null });
+      eff.set(key, { title: op.fields.title, status: 'open', due: op.fields.due ?? null, at: op.fields.at ?? null, template: !!op.fields.template, kind: op.fields.kind ?? 'task', dueAt: op.fields.dueAt ?? null, slot: op.fields.slot ?? null,
+        where: op.fields.where ?? '', project: op.fields.project ?? 'inbox', timeZone: op.fields.timeZone ?? null });
       touched.add(key);
     } else if (op.t === 'update' && op.c === 'tasks') {
-      const cur = get(op.id);
+      const cur = raw(op.id);
       if (cur) { eff.set(op.id, { ...cur, ...(op.patch as Partial<Eff>) }); touched.add(op.id); }
     } else if (op.t === 'finish') {
-      const cur = get(op.id);
+      const cur = raw(op.id);
       if (cur) eff.set(op.id, { ...cur, status: 'done' });
     } else if (op.t === 'skip') {
-      for (const c of v.tasks.values()) if (c.from === op.id && c.due === op.day && c.status === 'open') eff.set(c.id, { ...(get(c.id) ?? c), status: 'dropped' });
+      for (const c of v.stored.values()) if (c.from === op.id && c.due === op.day && c.status === 'open') eff.set(c.id, { ...(raw(c.id) ?? c), status: 'dropped' });
     } else if (op.t === 'drop') {
-      const cur = get(op.id);
+      const cur = raw(op.id);
       if (cur) eff.set(op.id, { ...cur, status: 'dropped' });
     }
   }
@@ -93,6 +97,14 @@ export function writeWarnings(cs: ChangeSet, plan: Plan, v: View): string[] {
 
   for (const [k, ids] of joins) out.push(`Also: into ${dayName(v, k)}'s hand, the day of the slot: ${named(ids)}.`);
   if (settled.unslot.length) out.push(`Also: the slot comes off, as the card leaves that day's hand or joins another: ${named(settled.unslot)}. Send a new \`slot\` to keep a time.`);
+
+  // 0. A time on another zone's clock than the person's: both, so that nobody says yes to the wrong hour.
+  for (const id of touched) {
+    const t = get(id), own = ownOf(t);
+    if (!t || !own || !live(id)) continue;
+    const time = own.at ? t.at : t.dueAt;
+    out.push(`Time zone: ${title(id)} is at ${own.at ?? own.dueAt} on ${own.due} in ${own.zone}, which is ${time} on ${dayName(v, t.due!)} where the person is. Say both.`);
+  }
 
   // 1. A day's list written with `add` over steps it does not mention.
   const mentioned = new Map<string, Set<string>>();

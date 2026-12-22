@@ -37,6 +37,18 @@ A **stay** is a place with a first and a last day. Add one in Settings → Metho
 
 **Practice says:** a trip is easier when the things to do before leaving are in your deck weeks before, not the night before.
 
+## Time zones
+
+An appointment, or a deadline with a time, keeps the clock of its card’s place. Everything you see is on the clock of where you are that day: Today, the calendar, reminders and the calendar feed. When the two differ, the card says both: “11:00” and “10:00 in France”. Drag it on the calendar and it moves on your clock.
+
+Under a time in the card’s **Scheduling** fold, **Time zone** says whose clock it is on:
+
+- **The card’s place**: the usual choice when the card has a place.
+- **Wherever I am**: the time follows you. 08:00 is 08:00 in every country, which suits medicine or a morning walk.
+- A place of yours, or any time zone: for a call with someone elsewhere.
+
+A new one-off card marked **Anywhere** keeps the time zone of where you are that day, so give it a place, or pick a zone, if it happens somewhere else. Cards marked Anywhere from before this field existed go on following you until you pick one. A repeating card marked Anywhere follows you too. Slots are always on your own clock.
+
 ## Plan this trip
 
 Under a stay in Settings → Method, tap **Plan this trip**. It is there when you use a cloud AI (Settings → How Réussite understands you).

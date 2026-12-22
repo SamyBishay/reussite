@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { effect } from '@preact/signals';
 import type { ChangeSet } from '../ai/changeset';
-import type { Task } from '../data/schema';
+import { ownText, type T } from './model';
 import { shiftTime } from '../domain/calendar';
 import { t, fmtDate } from '../i18n';
 import { openSheet, closeSheet, sheet } from './sheet';
@@ -12,12 +12,13 @@ export const timingRoles = ['appointment', 'workSlot', 'deadline'] as const;
 export type TimingRole = typeof timingRoles[number];
 const hints = { appointment: 'atFieldHint', workSlot: 'slotHint', deadline: 'dueFieldHint' } as const;
 
-export function timingSummary(tk: Partial<Task>) {
+export function timingSummary(tk: T) {
+  const beside = (own: string | null) => (own ? ' (' + own + ')' : '');
   const range = (at: string, dur?: number | null) => at + (dur ? '–' + shiftTime(at, dur) : '');
   const parts: { role: TimingRole; text: string }[] = [];
-  if (tk.at) parts.push({ role: 'appointment', text: (tk.due ? deadlineWhen(tk.due) + ' ' : '') + range(tk.at, tk.dur) });
+  if (tk.at) parts.push({ role: 'appointment', text: (tk.due ? deadlineWhen(tk.due) + ' ' : '') + range(tk.at, tk.dur) + beside(ownText(tk)) });
   if (tk.slot) parts.push({ role: 'workSlot', text: deadlineWhen(tk.slot.day) + ' ' + range(tk.slot.at, tk.slot.dur) });
-  if (tk.due && (!tk.at || tk.dueAt)) parts.push({ role: 'deadline', text: deadlineWhen(tk.due, tk.dueAt) });
+  if (tk.due && (!tk.at || tk.dueAt)) parts.push({ role: 'deadline', text: deadlineWhen(tk.due, tk.dueAt) + beside(ownText(tk, 'dueAt')) });
   return parts;
 }
 

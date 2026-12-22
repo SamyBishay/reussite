@@ -48,6 +48,8 @@ A device remembers `{ seq, watermark, snapshotSeq }` (in `local`): the last rela
 
 Someone marks an event "happened" on one device and drops it on another: both write `status`, so the per-field last writer by HLC (`merge` in `src/data/doc.ts`) decides, as for any field, and the loser leaves no trace.
 
+**Schema 12** (a card's own time zone) adds the optional `tasks.timeZone` ([time-zones.md](time-zones.md)); the migration changes no stored data, and the rollout is schema 6's: the app first, then the relay, redeployed.
+
 A document with `_v` above the app's `SCHEMA_VERSION` (or a batch/snapshot with a higher `v`) stops the round: nothing from that page is applied or saved, the result says `newer`, and the app goes read-only and asks to reload. The data stays on the relay.
 
 ## Snapshots and pruning

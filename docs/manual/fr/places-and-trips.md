@@ -39,6 +39,18 @@ Un **séjour** est un lieu avec un premier et un dernier jour. Ajoutez-en un dan
 
 **La pratique dit :** un voyage est plus facile quand ce qu’il y a à faire avant de partir est dans votre paquet des semaines à l’avance, pas la veille au soir.
 
+## Fuseaux horaires
+
+Un rendez-vous, ou une échéance avec une heure, garde l’heure du lieu de sa carte. Tout ce que vous voyez est à l’heure de l’endroit où vous êtes ce jour-là : Aujourd’hui, le calendrier, les rappels et le flux du calendrier. Quand les deux diffèrent, la carte dit les deux : « 11:00 » et « 10:00 (France) ». Déplacez-la sur le calendrier : elle bouge à votre heure.
+
+Sous une heure, dans la partie **Dates et horaires** de la carte, **Fuseau horaire** dit à quelle heure elle se lit :
+
+- **Le lieu de la carte** : le choix habituel quand la carte a un lieu.
+- **Là où je suis** : l’heure vous suit. 08:00 reste 08:00 dans tous les pays, ce qui convient à un médicament ou à une marche du matin.
+- Un de vos lieux, ou n’importe quel fuseau : pour un appel avec quelqu’un ailleurs.
+
+Une nouvelle carte ponctuelle marquée **Partout** garde le fuseau de l’endroit où vous êtes ce jour-là : donnez-lui un lieu, ou choisissez un fuseau, si elle se passe ailleurs. Les cartes Partout d’avant ce champ continuent de vous suivre tant que vous n’en choisissez pas un. Une carte répétée marquée Partout vous suit aussi. Les créneaux sont toujours à votre heure.
+
 ## Préparer ce voyage
 
 Sous un séjour, dans Réglages → Méthode, touchez **Préparer ce voyage**. Il est là quand vous utilisez une IA dans le cloud (Réglages → Comment Réussite vous comprend).

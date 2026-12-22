@@ -71,6 +71,8 @@ Open **Scheduling** on a card to set any of these three times.
 - **At** is an appointment, something that happens at that time: a call, a visit, a lunch. It goes in the calendar and the reminders. If its time passes and it is not played, it stays on its own day marked **missed** and is never carried over. A small card asks once: **Happened** (played on that day) or **Missed**, then **New time** (a new appointment; the old one is kept as missed) or **Remove**. It asks on the following days too, until you answer.
 - **Slot** is time you set aside to work on the card: a day, a start and a length. Dealing your day gives each card in the hand a slot. It can move, there is only one per card, and it is not an appointment. A card with a slot is in that day's hand: set one for Friday and the card moves to Friday's hand; take it off that hand and the slot comes off too. When it passes and the card is still open, the card says **slot passed** and nothing else changes: it stays in today's hand, and you are not asked to re-slot it. Tap the chip if you want to give it a new slot. The sheet keeps a short log of where the slot has been.
 
+A time belongs to the card’s place. A dentist in France at 10:00 shows at 11:00 while you’re in Cairo, with “10:00 in France” beside it. [Places and trips](places-and-trips.md) explains the time zone field.
+
 On Home, “pay the rent by 17:00” sets a deadline, “lunch Monday 19:00” sets an appointment, and “write the report Thursday 14:00–15:00, due Friday at 17:00” sets a work slot with its own deadline. The confirmation names each time and lets you open its editor.
 
 ## Start here

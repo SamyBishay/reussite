@@ -42,6 +42,8 @@ const taskSet = z.object({
   /** An appointment: something that happens at this time (a call, a visit, a lunch). It goes in the calendar. Not for work time: use `slot`. */
   at: hhmm.nullable().optional(),
   dur: minutes.nullable().optional(),
+  /** The IANA zone `at`, `dueAt` and `due` are read in ("Europe/Paris"), when it is not the card's place's. null: the place's, or the person's own time. */
+  timeZone: text(60).nullable().optional(),
   /** Time set aside to work on this step: a day, a start and a length in minutes. Movable, never an event, one per step; null takes it off. */
   slot: z.object({ day, at: hhmm, dur: minutes }).nullable().optional(),
   /** A standing obligation (needs `at` and `weekdays`), and minutes of notice before it; null = the person's default. */

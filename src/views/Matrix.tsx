@@ -7,7 +7,7 @@ import { Decisions } from './Decisions';
 import { useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { tasks, today, settings, projects, places } from '../app/store';
-import { chainOfHead, isOpen, isObligation, inPlace, quad, byPriority, rawPlan, blocked, whereOf, type T } from '../app/model';
+import { chainOfHead, ownText, isOpen, isObligation, inPlace, quad, byPriority, rawPlan, blocked, whereOf, type T } from '../app/model';
 import { matchesQuery, queryWords } from '../domain/search';
 import { ChainFold } from '../app/ChainFold';
 import { openTask, openMove, moveToQuadrant } from '../app/sheets';
@@ -211,7 +211,7 @@ export function Matrix() {
           <summary>{t('obligationsTitle')} · {oblig.length}</summary>
           <p class="hint">{t('obligationsHint')}</p>
           <ul class="items">{oblig.map(x => (
-            <li key={x.id}><div class="item"><Suit s={x.suit} /><button type="button" class="linklike t" onClick={() => openTask(x.id)}><Title s={x.title} /></button><span class="ictrls">{x.at && <span class="due">{x.at}</span>}</span></div></li>
+            <li key={x.id}><div class="item"><Suit s={x.suit} /><button type="button" class="linklike t" onClick={() => openTask(x.id)}><Title s={x.title} /></button><span class="ictrls">{x.at && <span class="due">{ownText(x) ?? x.at}</span>}</span></div></li>
           ))}</ul>
         </details>
       )}

@@ -57,3 +57,10 @@ export function placeOfDay(
   const placeId = currentPlace(stays, k, chosen);
   return { placeId, timeZone: validZone(zoneOf(placeId)) };
 }
+
+/** A card's times as they are stored, on its own clock. On a standing card `due` is null and `at` is the series' time. */
+export interface OwnTime { zone: string; due: DayKey | null; at: string | null; dueAt: string | null }
+/** A symbol, so that it is never stored, sent or taken for a field of the card. */
+export const OWN: unique symbol = Symbol('own time');
+/** What a card read through `localCards` (cardZone.ts) says on its own clock, when that is not the person's (always, for a standing card with a zone). */
+export const ownOf = (t: object | null | undefined): OwnTime | undefined => (t as { [OWN]?: OwnTime } | null | undefined)?.[OWN];

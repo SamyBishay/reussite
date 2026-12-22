@@ -8,11 +8,12 @@ import { addDays, type DayKey } from './dates';
 import { isoDow } from './repeat';
 import { atOnDay, placeOfDay } from './zone';
 import { zoneOfPlace } from './places';
+import { ownOf, toLocal, zonesFor } from './cardZone';
 import { copyId, standingDay, thingKey } from './standing';
 
 type WithId<T> = T & { id: string };
 
-/** The documents the agenda reads: maps of live documents by id (tombstones removed). */
+/** The documents the agenda reads: maps of live documents by id (tombstones removed), the cards on the person's clock (`localCards`, cardZone.ts). */
 export interface AgendaData {
   tasks: ReadonlyMap<string, WithId<Task>>;
   days: ReadonlyMap<string, WithId<Day>>;
@@ -39,7 +40,7 @@ export interface AgendaSettings {
 export type AgendaKind = 'fixed' | 'checkin' | 'close' | 'review' | 'decision';
 
 export interface AgendaEvent {
-  /** Stable for the same thing on the same day: `fixed:<rootId>:<day>`, `checkin:<day>`, … */
+  /** Stable for the same thing on the same day: `fixed:<rootId>:<day>` (the day on the card's own calendar), `checkin:<day>`, … */
   id: string;
   kind: AgendaKind;
   /** The day it belongs to (by the day-start rule), which may differ from the calendar date of `at`. */
@@ -58,6 +59,8 @@ export interface AgendaEvent {
   rootId?: string;
   /** Not yet placed on the day: `taskId` is the standing item. */
   template?: boolean;
+  /** The day on the card's own calendar, when its time zone puts it on another than `day`: the one a series' copy is named and dated by. */
+  source?: DayKey;
   title?: string;
   /** Minutes before `at` to leave. */
   lead?: number;
@@ -93,11 +96,13 @@ export function agenda(data: AgendaData, s: AgendaSettings, from: DayKey, to: Da
   const where = new Map<DayKey, ReturnType<typeof placeOfDay>>();
   const at = (k: DayKey) => { let w = where.get(k); if (!w) where.set(k, (w = placeOfDay(k, stays, s.here, zoneOf))); return w; };
   const inRange = (k: DayKey) => k >= from && k <= to;
-  const put = (e: Omit<AgendaEvent, 'place' | 'zone' | 'at' | 'time'> & { clock: string }) => {
+  const zones = zonesFor(data.places, stays, s.here, s.dayStart);
+  // `instant`: known from the card's own clock; else the clock reading on the day is.
+  const put = (e: Omit<AgendaEvent, 'place' | 'zone' | 'at' | 'time'> & { clock: string; instant?: number }) => {
     if (out.has(e.id)) return;
     const w = at(e.day);
-    const { clock, ...rest } = e;
-    out.set(e.id, { ...rest, time: clock, at: atOnDay(e.day, clock, s.dayStart, w.timeZone), place: w.placeId, zone: w.timeZone });
+    const { clock, instant, ...rest } = e;
+    out.set(e.id, { ...rest, time: clock, at: instant ?? atOnDay(e.day, clock, s.dayStart, w.timeZone), place: w.placeId, zone: w.timeZone });
   };
 
   // Which days' lists a step is on, for steps without a due date.
@@ -109,8 +114,10 @@ export function agenda(data: AgendaData, s: AgendaSettings, from: DayKey, to: Da
 
   // Fixed-time steps, and the days a copy of a standing item already covers.
   const placed = new Set<string>();
-  const fixed = (t: WithId<Task>, k: DayKey, clock: string, tpl: WithId<Task> | undefined) => put({
-    id: 'fixed:' + (t.from ?? t.id) + ':' + k, kind: 'fixed', day: k, clock, taskId: t.id, rootId: t.from ?? t.id, title: t.title,
+  /** An occurrence on the card's own calendar: which day, and the moment, when it has a clock of its own. */
+  const onOwn = (day: DayKey, source: DayKey, at: string, zone: string) => ({ ...(source === day ? {} : { source }), instant: atOnDay(source, at, s.dayStart, zone) });
+  const fixed = (t: WithId<Task>, k: DayKey, clock: string, tpl: WithId<Task> | undefined, own = ownOf(t)) => put({
+    id: 'fixed:' + (t.from ?? t.id) + ':' + (own?.due ?? k), kind: 'fixed', day: k, clock, ...(own?.due && own.at ? onOwn(k, own.due, clockOf(own.at) ?? own.at, own.zone) : {}), taskId: t.id, rootId: t.from ?? t.id, title: t.title,
     lead: leadOf(t.lead) ?? leadOf(tpl?.lead) ?? leadOf(s.notifyLead) ?? 30, dur: t.dur ?? tpl?.dur ?? t.est ?? null,
   });
   for (const t of data.tasks.values()) {
@@ -118,8 +125,8 @@ export function agenda(data: AgendaData, s: AgendaSettings, from: DayKey, to: Da
     const root = t.from ?? t.id;
     const tpl = t.from ? data.tasks.get(t.from) : undefined;
     for (const k of t.due ? [t.due] : planDays.get(t.id) ?? []) {
+      placed.add(root + ':' + (ownOf(t)?.due ?? k));
       if (!inRange(k)) continue;
-      placed.add(root + ':' + k);
       const clock = clockOf(t.at);
       if (clock && !t.from) placed.add(thingKey(t.title, clock) + ':' + k);
       if (clock && t.status === 'open') fixed(t, k, clock, tpl);
@@ -128,10 +135,14 @@ export function agenda(data: AgendaData, s: AgendaSettings, from: DayKey, to: Da
   for (const tpl of data.tasks.values()) {
     const clock = clockOf(tpl.at);
     if (!tpl.template || tpl.status !== 'open' || !clock) continue;
-    for (let k = from; k <= to; k = addDays(k, 1)) {
-      if (!standingDay(tpl, k) || placed.has(tpl.id + ':' + k) || placed.has(thingKey(tpl.title, clock) + ':' + k) || data.tasks.has(copyId(tpl.id, k))) continue;
+    // A series on the clock of another zone: its days are its own calendar's, and each is on the person's day and hour (the difference changes in the year).
+    const zone = ownOf(tpl)?.zone, reach = zone ? 2 : 0;
+    for (let on = addDays(from, -reach); on <= addDays(to, reach); on = addDays(on, 1)) {
+      if (!standingDay(tpl, on) || placed.has(tpl.id + ':' + on) || data.tasks.has(copyId(tpl.id, on))) continue;
+      const { day: k, at: time } = zone ? toLocal(on, clock, zone, zones) : { day: on, at: clock };
+      if (!inRange(k) || placed.has(thingKey(tpl.title, time) + ':' + k)) continue;
       put({
-        id: 'fixed:' + tpl.id + ':' + k, kind: 'fixed', day: k, clock, taskId: tpl.id, rootId: tpl.id, template: true, title: tpl.title,
+        id: 'fixed:' + tpl.id + ':' + on, kind: 'fixed', day: k, clock: time, ...(zone ? onOwn(k, on, clock, zone) : {}), taskId: tpl.id, rootId: tpl.id, template: true, title: tpl.title,
         lead: leadOf(tpl.lead) ?? leadOf(s.notifyLead) ?? 30, dur: tpl.dur ?? tpl.est ?? null,
       });
     }
@@ -170,13 +181,16 @@ const DEFAULT_MINUTES = 30;
  * that day's list. A series that offers an address or a person is left to the check-in, which asks. Nothing for a copy already made (even
  * one the person moved), a one-off that stands in for it, an `until` passed, or a time long gone.
  */
-export function standingToPlace(data: AgendaData, s: AgendaSettings, k: DayKey, now: number): WithId<Task>[] {
-  const out: WithId<Task>[] = [];
+export const standingToPlace = (data: AgendaData, s: AgendaSettings, k: DayKey, now: number): WithId<Task>[] => occurrencesToPlace(data, s, k, now).map(o => o.tpl);
+
+/** The same, each with the day it is on the series' own calendar: what its copy is named and dated by. */
+export function occurrencesToPlace(data: AgendaData, s: AgendaSettings, k: DayKey, now: number): { tpl: WithId<Task>; day: DayKey }[] {
+  const out: { tpl: WithId<Task>; day: DayKey }[] = [];
   for (const e of fixedOnDay(data, s, k)) {
     if (!e.template || !e.taskId) continue;
     const tpl = data.tasks.get(e.taskId);
     if (!tpl || tpl.offer || e.at + (e.dur && e.dur > 0 ? e.dur : DEFAULT_MINUTES) * 60_000 <= now) continue;
-    out.push(tpl);
+    out.push({ tpl, day: e.source ?? k });
   }
   return out;
 }

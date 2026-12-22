@@ -76,14 +76,26 @@ async function armed(page: Page, btn: Locator, where: string) {
 for (const [w, h] of PHONES) for (const lang of LANGS) {
   const tag = `${w}×${h}, ${lang}`;
 
-  test(`Drop on Start here, plain and as a series (${tag})`, async ({ page }) => {
+  test(`Start here's overflow names the series before a second tap and leaves the row still (${tag})`, async ({ page }) => {
     await load(page, w, h, lang, ['r']);
     await goTab(page, 'today');
-    await expect(page.getByTestId('first')).toContainText('Water the plants');
-    await armed(page, page.getByTestId('first').getByTestId('drop'), 'start here, series');
+    const first = page.getByTestId('first'), more = first.getByTestId('first-more');
+    await expect(first).toContainText('Water the plants');
+    const before = await measure(more);
+    await more.click();
+    const choice = sheet(page).locator('.drop-choice');
+    await expect(choice).toContainText(lang === 'fr' ? 'cette série' : 'this series');
+    const confirm = await measure(choice.getByTestId('drop'));
+    expect(confirm.lines).toBe(1);
+    expect(confirm.right).toBeLessThanOrEqual(confirm.vw);
+    const after = await measure(more);
+    expect(after.self).toEqual(before.self);
+    expect(after.others).toEqual(before.others);
+    await noSideways(page, 'series confirmation');
+    await page.keyboard.press('Escape');
     await page.reload();
     await goTab(page, 'today');
-    await armed(page, page.getByTestId('first').getByTestId('drop'), 'start here, series (again)');
+    await expect(first).toContainText('Water the plants');
   });
 
   test(`Drop in the card's sheet, plain and as a series (${tag})`, async ({ page }) => {

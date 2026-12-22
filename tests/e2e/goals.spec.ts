@@ -23,6 +23,7 @@ async function addStep(page: Page, project: string, title: string) {
 
 async function moves(page: Page, project: string, title: string, answer: 'yes' | 'no' | null) {
   await card(page, project).locator('ol.steps li', { hasText: title }).getByRole('button', { name: title }).click();
+  await sheet(page).getByTestId('task-project').locator('summary').click();
   if (answer) await sheet(page).getByTestId('moves-' + answer).click();
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet(page)).toBeHidden();

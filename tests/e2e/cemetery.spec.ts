@@ -27,8 +27,10 @@ test('Start here drops its card on a second tap, on Today', async ({ page }) => 
   await addCard(page, 'Dull errand');
   const first = page.getByTestId('first');
   await expect(first).toContainText('Dull errand');
-  await first.getByTestId('drop').click();
-  await expect(first.getByTestId('drop')).toHaveText('Yes');
-  await first.getByTestId('drop').click();
+  await first.getByTestId('first-more').click();
+  const options = page.getByTestId('first-options');
+  await expect(options).toContainText('Drop this card?');
+  await expect(options.getByTestId('drop')).toHaveText('Yes');
+  await options.getByTestId('drop').click();
   await expect(page.locator('[data-task]', { hasText: 'Dull errand' })).toHaveCount(0);
 });

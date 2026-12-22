@@ -17,7 +17,7 @@ async function addChoir(page: Page) {
   // Added by hand with nothing running, it goes to the top of what is left: it is the first card.
   const row = page.locator('.row', { hasText: 'Choir, Hill House 602' });
   await page.getByTestId('first').locator('p.t').click();
-  await sheet(page).locator('details.more summary').click();
+  await sheet(page).getByTestId('task-more').locator('summary').click();
   await expandSheet(page);
   await sheet(page).locator('input[name=template]').check();
   await sheet(page).locator('input[name=at]').fill('19:00');
@@ -76,6 +76,7 @@ test('Add to calendar downloads an .ics with the day’s fixed-time items and no
   await importSample(page);
   await page.getByTestId('tab-today').click();
   await page.goto('/#task/t3'); // on today's list, no due date
+  await sheet(page).getByTestId('task-schedule').locator('summary').click();
   await sheet(page).locator('input[name=at]').fill('11:00');
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
   // The one-off file lives in Settings → Calendar, folded; the Calendar tab has no such buttons.

@@ -1,6 +1,6 @@
 # The matrix
 
-The matrix sorts your open cards in four boxes, always two by two, small enough to be on a phone screen at once. Each box shows its name and how many cards it holds on one line (press and hold the name, or hover, for what it means), its first three cards as small cards (the suit and the title on up to two lines, a red dot when its date is late or near) and **View all** for the rest; every card is also in one list, folded at the bottom. Urgency and importance are judged **separately**. On the review day the **Start the review** box is at the top, above the four boxes.
+The Matrix sorts open cards into four boxes. Each shows a count and up to two cards. Tap **View all** to see the rest. A red dot marks a nearby or past deadline. Under the grid, **All cards** opens a single list. You judge urgency and importance **separately**. On review day, **Start the review** appears above the grid.
 
 On a new Réussite the matrix is not a tab at first: it arrives at twelve open cards, or after your first weekly review (see [Getting started](getting-started.md)). Until then, the deck is the fold under today's hand on Today.
 
@@ -46,9 +46,15 @@ Moving a card to another box just sets its two ticks.
 
 ## Cards
 
-A card's form starts with what you need most: the **title**, written as the **first action** (the app or place, then what to do there: "Open Mail and reply to…"), the **first move**, the **note**, the **due date**, the **estimate** and the **suit**. The place follows only once you have places. Urgent and important are ticks you can reach without opening More. The rest is under **More**. A card can also have a **short name** (five or six words, like "Choir · Hill House"). That is what calendars show. Leave it empty and Réussite makes one from the title.
+Start with the **title**. Name the app or place and the action, as in “Open Mail and reply to the agency”. Add the **first move**, a **note**, the **estimate** and the **suit**. Tap a heading to edit more. Close it to see a summary of your choices.
 
-Opening a card shows its buttons (Save, Mark played, Move to…, Break it down, Drop and the others) in a row under the title, always in reach. Under the title are **Time** and **Until**: pick a fixed time and when it ends on your phone's own clock (the length is worked out for you, "Lasts 3 h 30"; moving the start keeps it). Under **More** you will find the short name, the project, the place, the kind (a card or a decision), "Waits for", the app and link, repeats, and what a standing item needs (its weekdays and, if it ends, its last day). When something under More is set, it says so ("More · 3 set"). "Leave early" appears once there is a time.
+- **Scheduling** holds the deadline, appointment and work slot. Pick **Time** and **Until** for an appointment. Moving the start keeps its length. You can also say how early to leave.
+- **Priority** has separate ticks for urgency and importance.
+- **Project and goal** lets you choose the project and say whether the card moves its goal.
+- **Place and links** (or **Links**) holds the app, link, prompt and short calendar name. Leave that name empty to use one made from the title.
+- **Type, repeats and dependencies** holds the kind of card, what it waits for and the days a series repeats.
+
+**Save** stays at the top. On an open task you can also **Mark played** there. Scroll below the headings to move, break down or drop a card.
 
 **Research says:** Simple if-then plans help people start; no study tested a title that names the app and the action. [See the evidence](research-5.md).
 
@@ -56,6 +62,6 @@ Opening a card shows its buttons (Save, Mark played, Move to…, Break it down, 
 
 ## Repeating steps and standing items
 
-A card can repeat every day, week, month or every few days, weeks or months. A **standing item** is leisure, people or care: an obligation, not a reward. With a time and weekdays (for example, choir on Wednesdays at 19:30), it appears in your hand on those days by itself, and you're told when to leave. Make it in the morning for the evening and tonight's one is in today's hand as soon as you save it, once. To end a series, set **Until** in its More section ("until 31 December"): that is its last day, and after it nothing is placed, shown on the calendar or notified. A repeating card has the same end date in its Repeats field. Leave it empty and the series goes on until you drop it.
+A card can repeat every day, week, month or every few days, weeks or months. A **standing item** is leisure, people or care: an obligation, not a reward. With a time and weekdays (for example, choir on Wednesdays at 19:30), it appears in your hand on those days by itself, and you're told when to leave. Make it in the morning for the evening and tonight's one is in today's hand as soon as you save it, once. To end a series, set **Until** under **Type, repeats and dependencies** ("until 31 December"): that is its last day, and after it nothing is placed, shown on the calendar or notified. A repeating card has the same end date in its Repeats field. Leave it empty and the series goes on until you drop it.
 
 Standing items are not in the quadrants, because a time places them and not urgency. The matrix lists them under the grid, in a folded line called **Obligations**.

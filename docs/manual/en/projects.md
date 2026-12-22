@@ -1,6 +1,6 @@
 # Projects
 
-A project groups cards toward a goal. Projects are listed under the four suits, two per suit. Each shows as a small card: its name, how many cards are open, its next card on one line, and its bar if it has one. Tap a card to open the whole project there, with its goal, its cards and the form to add one (**Fold** closes it again). When a suit has more than two projects, **View all 4** opens that suit's whole list of projects, in a sheet. The Inbox, the decisions and the finished projects stay below.
+A project groups cards toward a goal. Projects are listed under the four suits, two per suit. On a phone each project gets a full row showing its name, open card count, next action and goal bar when available. Tap the row to open the whole project there, with its goal, its cards and the form to add one (**Fold** closes it again). When a suit has more than two projects, **View all 4** opens that suit's whole list of projects, in a sheet. The Inbox and the finished projects stay below.
 
 On a new Réussite, Projects is not a tab at first: it arrives with your first project (not the Inbox) or at eight cards (see [Getting started](getting-started.md)).
 

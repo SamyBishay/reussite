@@ -8,9 +8,9 @@ import { openHappened } from './EventUi';
 import { DropButton } from './ConfirmButton';
 import { Clock } from './Clock';
 import { closeSheet, openSheet, Title, suitName, GoLink, basisLine, learningLine } from './ui';
-import { SlotFields, SlotLog, slotFromForm } from './SlotUi';
+import { SlotFields, SlotLog, slotFromForm, slotText } from './SlotUi';
 import { readSlot, writeSlot } from '../domain/slots';
-import { More, countSet } from './More';
+import { More } from './More';
 import { t, fmtMin, fmtDate, lang, type Key } from '../i18n';
 import { nextComing } from '../domain/standing';
 import { isAllowedLink } from '../domain/links';
@@ -240,13 +240,25 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
   const open = tk.status === 'open';
   const typed = Number(estV) || null;
   const pe = typed ? personal({ ...tk, est: typed }) : null;
-  const proj = projects.value.get(tk.project);
+  const [project, setProject] = useState(tk.project);
+  const proj = projects.value.get(project);
   // "Moves the goal?": asked when the step's project has a bar (or the step already answered).
   const [advV, setAdvV] = useState<boolean | null>(tk.advances ?? null);
   const measure = measureOf(proj);
-  const asksGoal = !tk.template && !ev && !!proj && tk.project !== 'inbox' && (measure.kind !== 'none' || tk.advances != null);
-  // Optional fields live under More; the summary counts the ones that have a value.
-  const hiddenSet = countSet(tk.label, tk.project !== 'inbox' ? tk.project : '', feed,kindV !== 'task', tk.template, tk.template ? tk.offer : '', after, tk.app, tk.link, tk.prompt, repeat, tk.template ? weekdays : [], tk.template ? untilV : '', rule);
+  const asksGoal = !tk.template && !ev && !!proj && project !== 'inbox' && (measure.kind !== 'none' || tk.advances != null);
+  // The controls stay mounted while folded. Summaries reflect edits before Save too.
+  const [due, setDue] = useState(tk.due ?? '');
+  const [dueAt, setDueAt] = useState(tk.dueAt ?? '');
+  const [slot, setSlot] = useState(readSlot(tk.slot));
+  const [urgent, setUrgent] = useState(!!tk.urgent);
+  const [important, setImportant] = useState(!!tk.important);
+  const [app, setApp] = useState(tk.app ?? '');
+  const [link, setLink] = useState(tk.link ?? '');
+  const [prompt, setPrompt] = useState(tk.prompt ?? '');
+  const [label, setLabel] = useState(tk.label ?? '');
+  const [standing, setStanding] = useState(!!tk.template);
+  const destination = feed.startsWith('a:') ? addressById(feed.slice(2)) : feed.startsWith('p:') ? personById(feed.slice(2)) : null;
+  const summary = (...items: (string | false | null | undefined)[]) => items.filter(Boolean).join(' · ');
   // The place is asked only once there is a place other than Anywhere to pick (or the card already has one).
   const placeShown = placesOn() && (places.value.size > 0 || where !== 'any');
   const stayList = [...stays.value.values()].filter(s => s.to >= today.value).sort((a, b) => a.from.localeCompare(b.from));
@@ -302,7 +314,14 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
     if (el('app')) setIf('app', v('app').trim() || null, tk.app);
     if (el('link')) {
       const link = v('link').trim() || null;
-      if (link && !isAllowedLink(link)) { setErr(t('linkRefused')); return; }
+      if (link && !isAllowedLink(link)) {
+        setErr(t('linkRefused'));
+        const field = el('link')!;
+        const group = field.closest('details');
+        if (group) group.open = true;
+        field.focus();
+        return;
+      }
       setIf('link', link, tk.link);
     }
     if (el('prompt')) setIf('prompt', v('prompt').trim() || null, tk.prompt);
@@ -369,52 +388,10 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
           <button class="btn small primary" type="button" data-testid="run-done" onClick={() => openDone(id)}>{t('done')}</button>
         </div>
       )}
-      <p class="hint">{t(hint)}</p>
+      {draft && <p class="hint">{t(hint)}</p>}
       <div class="actionbar" data-testid="task-actions">
         <button class="btn small primary" type="submit">{t('save')}</button>
-        {draft ? null : tk.template ? (
-          <>
-            <button class="btn small" type="button" onClick={() => { void cloneTemplate(id); closeSheet(); }}>{t('addToToday')}</button>
-            {open && nextDay && <button class="btn small" type="button" data-testid="skip-day" onClick={() => { void skipStanding(id, nextDay); toast(t('skipDayDone', { date: fmtDate(nextDay, { weekday: 'short', day: 'numeric', month: 'short' }) })); closeSheet(); }}>{t('skipDay', { date: fmtDate(nextDay, { weekday: 'short', day: 'numeric', month: 'short' }) })}</button>}
-          </>
-        ) : open && wasEvent ? (
-          <button class="btn small primary" type="button" onClick={() => openHappened(id)} data-testid="task-happened">{t('happenedBtn')}</button>
-        ) : open ? (
-          <>
-            {inPlan
-              ? <button class="btn small" type="button" onClick={() => { void removeToday(id); closeSheet(); }}>{t('takeOffToday')}</button>
-              : <button class="btn small" type="button" onClick={() => { void addByHand(id); closeSheet(); }}>{t('addToToday')}</button>}
-            <button class="btn small" type="button" onClick={() => openDone(id)}>{t('markDone')}</button>
-            <button class="btn small" type="button" onClick={() => openDoneOn(id)}>{t('doneOn')}</button>
-          </>
-        ) : (
-          <button class="btn small" type="button" onClick={() => { void reopen(id); closeSheet(); }}>{t('reopen')}</button>
-        )}
-        {inPlan && open && (
-          <>
-            <button class="btn small" type="button" onClick={() => { void movePlan(id, -1); closeSheet(); }}>{t('earlier')}</button>
-            <button class="btn small" type="button" onClick={() => { void movePlan(id, 1); closeSheet(); }}>{t('later')}</button>
-          </>
-        )}
-        {open && !tk.template && !draft && !wasEvent && (
-          <>
-            <button class="btn small" type="button" onClick={() => openMove(id, moveMode)}>{t('moveTo')}</button>
-            <button class="btn small" type="button" onClick={() => flows.breakDown(id)}>{t('breakItDown')}</button>
-            {tk.kind === 'decision' && <button class="btn small" type="button" onClick={() => flows.decide(null, { taskId: id })}>{t('openDecision')}</button>}
-            {tk.repeat && <button class="btn small" type="button" onClick={() => { void skipThisTime(id); closeSheet(); toast(t('skipped')); }}>{t('skipThisTime')}</button>}
-            {tk.repeat && <button class="btn small ghost" type="button" onClick={() => { void stopRepeating(id); closeSheet(); }}>{t('stopRepeating')}</button>}
-          </>
-        )}
-        {first && open && !wasEvent && (
-          <>
-            {!tk.started && <button class="btn small" type="button" data-testid="task-swap" onClick={() => openSwap()}>{t('swap')}</button>}
-            {!tk.started && <button class="btn small" type="button" data-testid="task-started-earlier" onClick={() => openStartedEarlier(id)}>{t('startedEarlier')}</button>}
-            <button class="btn small" type="button" data-testid="stuck" onClick={() => flows.stuck(id)}>{t('imStuck')}</button>
-          </>
-        )}
-        {tk.status !== 'dropped' && !draft && (
-          <DropButton tk={tk} onDrop={closeSheet} />
-        )}
+        {!draft && open && !tk.template && !wasEvent && <button class="btn small" type="button" onClick={() => openDone(id)}>{t('markDone')}</button>}
       </div>
       {draft && pickOn && (
         <div class="go quiet pickfrom" data-testid="add-from">
@@ -431,97 +408,121 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
           <p class="hint">{t('nudgeHint')}</p>
         </>
       )}
-      {/* First: the title, the first move, the note, the due date, the estimate and the suit (15 Nov); then the place, when there is one to pick. */}
       {!ev && <label class="field"><span>{t('starterField')}</span><input type="text" name="starter" defaultValue={tk.starter ?? ''} placeholder={t('starterPh')} autocomplete="off" /></label>}
       <NoteField value={tk.note || ''} onInput={setNoteV} />
-      {!ev && (
-        <>
-      <fieldset class="fieldgroup" data-testid="group-due"><legend>{t('fieldDue')}</legend>
-        <div class="row2">
-          <label class="field"><span>{t('dueField')}</span><input type="date" name="due" defaultValue={tk.due ?? ''} disabled={!!rule} /></label>
-          <label class="field"><span>{t('dueTimeField')}</span><input type="time" name="dueAt" defaultValue={tk.dueAt ?? ''} disabled={!!rule} data-testid="due-at" /></label>
-        </div>
-        <p class="hint">{t('dueFieldHint')}</p>
-      </fieldset>
-      <label class="field"><span>{t('estimateField')}</span><input type="number" name="est" min="1" max="600" inputMode="numeric" value={estV} onInput={e => setEstV((e.target as HTMLInputElement).value)} /></label>
-      {typed && open && <p class="hint pe" data-testid="personal">{pe && pe.value !== typed ? t('estUsually', { a: fmtMin(typed), b: fmtMin(pe.value), lo: fmtMin(pe.lo), hi: fmtMin(pe.hi) }) + ' · ' + basisLine({ ...tk, est: typed }) : pe ? basisLine({ ...tk, est: typed }) : learningLine()}</p>}
-        </>
-      )}
+      {!ev && <>
+        <label class="field"><span>{t('estimateField')}</span><input type="number" name="est" min="1" max="600" inputMode="numeric" value={estV} onInput={e => setEstV((e.target as HTMLInputElement).value)} /></label>
+        {typed && open && <p class="hint pe" data-testid="personal">{pe && pe.value !== typed ? t('estUsually', { a: fmtMin(typed), b: fmtMin(pe.value), lo: fmtMin(pe.lo), hi: fmtMin(pe.hi) }) + ' · ' + basisLine({ ...tk, est: typed }) : pe ? basisLine({ ...tk, est: typed }) : learningLine()}</p>}
+      </>}
       <label class="field"><span>{t('suit')}</span>
         <select name="suit">{SUIT_ORDER.map(s => <option value={s} selected={s === tk.suit}>{settings.value.suits[s].glyph} {suitName(s, true)}</option>)}</select>
       </label>
-      {!ev && (
-        <>
-      {placeShown && <label class="field" data-testid="where-field"><span>{t('where')}</span><PlaceSelect value={where} onChange={setWhere} /></label>}
-      <div class="field"><span>{t('urgImp')}</span>
-        <div class="toggles">
-          <label class="tog"><input type="checkbox" name="urgent" defaultChecked={!!tk.urgent} /> {t('urgentLabel')}</label>
-          <label class="tog"><input type="checkbox" name="important" defaultChecked={!!tk.important} /> {t('importantLabel')}</label>
-        </div>
-      </div>
-      <fieldset class="fieldgroup" data-testid="group-at"><legend>{t('fieldAt')}</legend>
-      <div class="row2 timebox" data-testid="timebox">
-        <label class="field"><span>{t('startField')}</span>
-          <span class="clockpick"><input type="time" name="at" value={atV} onInput={e => setStart((e.target as HTMLInputElement).value)} data-testid="at" />
-            {atV && <button class="chip-x" type="button" onClick={() => { setAtV(''); setEndV(''); }} aria-label={t('remove', { what: atV })}>×</button>}</span>
-        </label>
-        <label class="field"><span>{t('endField')}</span>
-          <input type="time" name="end" value={endV} disabled={!atV} onInput={e => setEndV((e.target as HTMLInputElement).value)} data-testid="end" />
-        </label>
-      </div>
-      {atV && endV && endV !== atV && <p class="hint" data-testid="length">{t('lengthIs', { t: fmtMin(minutesBetween(atV, endV)) })}{endV < atV ? ' · ' + t('endsNextDay') : ''}</p>}
-      {atV && (
-        <>
-          <label class="field"><span>{t('leadField')}</span><input type="number" name="lead" min="0" max="240" inputMode="numeric" defaultValue={tk.lead != null ? String(tk.lead) : ''} placeholder={String(settings.value.notifyLead)} data-testid="lead" /></label>
-          <p class="hint">{t('leadHint', { n: settings.value.notifyLead })}</p>
-        </>
-      )}
-      {seen && <p class="hint"><button class="btn small" type="button" data-testid="set-time" onClick={() => setStart(seen.at)}>{t('setTimeHint', { t: seen.at })}</button></p>}
-      <p class="hint">{t('atFieldHint')}</p>
-      </fieldset>
-      <fieldset class="fieldgroup" data-testid="group-slot"><legend>{t('fieldSlot')}</legend>
-        <SlotFields value={readSlot(tk.slot)} due={tk.at ? null : tk.due} dueAt={tk.dueAt} />
-        <p class="hint">{t('slotHint')}</p>
-        <SlotLog tk={tk} />
-      </fieldset>
-      {asksGoal && (
-        <div class="field" data-testid="moves-goal"><span>{t('movesGoal')}</span>
-          <div class="seg small" role="group" aria-label={t('movesGoal')}>
-            <button type="button" aria-pressed={advV === true} data-testid="moves-yes" onClick={() => setAdvV(advV === true ? null : true)}>{t('movesYes')}</button>
-            <button type="button" aria-pressed={advV === false} data-testid="moves-no" onClick={() => setAdvV(advV === false ? null : false)}>{t('movesNo')}</button>
-          </div>
-          {advV === true && measure.kind === 'count' && (
-            <label class="row-inline"><span class="hint">{t('movesAdds')}</span>
-              <input type="number" name="advanceBy" min="0" step="any" inputMode="decimal" defaultValue={tk.advanceBy != null ? String(tk.advanceBy) : ''} placeholder="1" data-testid="advance-by" />
-              {measure.unit && <span class="hint">{measure.unit}</span>}
+      {!ev && <>
+        {seen && <p class="hint"><button class="btn small" type="button" data-testid="set-time" onClick={() => setStart(seen.at)}>{t('setTimeHint', { t: seen.at })}</button></p>}
+        <More testid="task-schedule" title={t('taskSchedule')} preview={summary(
+          due && [t('fieldDue'), fmtDate(due), dueAt].filter(Boolean).join(' '),
+          atV && t('fieldAt') + ' ' + atV + (endV ? '–' + endV : ''), slot && slotText(slot), rule && t('beforeLeave'))}>
+          <fieldset class="fieldgroup" data-testid="group-due"><legend>{t('fieldDue')}</legend>
+            <div class="row2">
+              <label class="field"><span>{t('dueField')}</span><input type="date" name="due" defaultValue={tk.due ?? ''} onInput={e => setDue(e.currentTarget.value)} disabled={!!rule} /></label>
+              <label class="field"><span>{t('dueTimeField')}</span><input type="time" name="dueAt" defaultValue={tk.dueAt ?? ''} onInput={e => setDueAt(e.currentTarget.value)} disabled={!!rule} data-testid="due-at" /></label>
+            </div>
+            <p class="hint">{t('dueFieldHint')}</p>
+          </fieldset>
+          <fieldset class="fieldgroup" data-testid="group-at"><legend>{t('fieldAt')}</legend>
+          <div class="row2 timebox" data-testid="timebox">
+            <label class="field"><span>{t('startField')}</span>
+              <span class="clockpick"><input type="time" name="at" value={atV} onInput={e => setStart((e.target as HTMLInputElement).value)} data-testid="at" />
+                {atV && <button class="chip-x" type="button" onClick={() => { setAtV(''); setEndV(''); }} aria-label={t('remove', { what: atV })}>×</button>}</span>
             </label>
+            <label class="field"><span>{t('endField')}</span>
+              <input type="time" name="end" value={endV} disabled={!atV} onInput={e => setEndV((e.target as HTMLInputElement).value)} data-testid="end" />
+            </label>
+          </div>
+          {atV && endV && endV !== atV && <p class="hint" data-testid="length">{t('lengthIs', { t: fmtMin(minutesBetween(atV, endV)) })}{endV < atV ? ' · ' + t('endsNextDay') : ''}</p>}
+          {atV && (
+            <>
+              <label class="field"><span>{t('leadField')}</span><input type="number" name="lead" min="0" max="240" inputMode="numeric" defaultValue={tk.lead != null ? String(tk.lead) : ''} placeholder={String(settings.value.notifyLead)} data-testid="lead" /></label>
+              <p class="hint">{t('leadHint', { n: settings.value.notifyLead })}</p>
+            </>
           )}
-          <small class="hint">{t('movesGoalHint')}</small>
+          <p class="hint">{t('atFieldHint')}</p>
+          </fieldset>
+          <fieldset class="fieldgroup" data-testid="group-slot"><legend>{t('fieldSlot')}</legend>
+            <SlotFields value={readSlot(tk.slot)} onChange={setSlot} due={atV ? null : due} dueAt={dueAt} />
+            <p class="hint">{t('slotHint')}</p>
+            <SlotLog tk={tk} />
+          </fieldset>
+          {stayList.length > 0 && !ev && (
+            <div class="field"><span>{t('beforeLeave')}</span>
+              <div class="row2">
+                <select aria-label={t('beforeLeave')} value={rule?.beforeEndOf ?? ''} onChange={e => { const v = (e.target as HTMLSelectElement).value; setRule(v ? { beforeEndOf: v, daysBefore: rule?.daysBefore ?? 1 } : null); }}>
+                  <option value="">—</option>
+                  {stayList.map(s => <option value={s.id}>{placeName(s.placeId)} · {fmtDate(s.from)}–{fmtDate(s.to)}</option>)}
+                </select>
+                {rule && <label class="row-inline"><input type="number" min="0" max="30" value={rule.daysBefore} aria-label={t('daysBefore')} onChange={e => setRule({ ...rule, daysBefore: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })} /><span class="hint">{t('daysBefore')}</span></label>}
+              </div>
+            </div>
+          )}
+        </More>
+        <More testid="task-priority" title={t('taskPriority')} preview={summary(urgent && t('urgentLabel'), important && t('importantLabel'))}>
+          <div class="field"><span>{t('urgImp')}</span>
+            <div class="toggles">
+              <label class="tog"><input type="checkbox" name="urgent" defaultChecked={!!tk.urgent} onChange={e => setUrgent(e.currentTarget.checked)} /> {t('urgentLabel')}</label>
+              <label class="tog"><input type="checkbox" name="important" defaultChecked={!!tk.important} onChange={e => setImportant(e.currentTarget.checked)} /> {t('importantLabel')}</label>
+            </div>
+          </div>
+        </More>
+      </>}
+      <More testid="task-project" title={t('taskProject')} preview={summary(project !== 'inbox' && proj?.name,
+        asksGoal && advV !== null && t('movesGoal') + ' ' + t(advV ? 'movesYes' : 'movesNo'))}>
+        <label class="field"><span>{t('project')}</span>
+          <select name="project" onChange={e => setProject(e.currentTarget.value)}>{projs.map(p => <option value={p.id} selected={p.id === project}>{(settings.value.suits[p.suit]?.glyph ?? '') + ' ' + p.name}</option>)}</select>
+        </label>
+        {asksGoal && (
+          <div class="field" data-testid="moves-goal"><span>{t('movesGoal')}</span>
+            <div class="seg small" role="group" aria-label={t('movesGoal')}>
+              <button type="button" aria-pressed={advV === true} data-testid="moves-yes" onClick={() => setAdvV(advV === true ? null : true)}>{t('movesYes')}</button>
+              <button type="button" aria-pressed={advV === false} data-testid="moves-no" onClick={() => setAdvV(advV === false ? null : false)}>{t('movesNo')}</button>
+            </div>
+            {advV === true && measure.kind === 'count' && (
+              <label class="row-inline"><span class="hint">{t('movesAdds')}</span>
+                <input type="number" name="advanceBy" min="0" step="any" inputMode="decimal" defaultValue={tk.advanceBy != null ? String(tk.advanceBy) : ''} placeholder="1" data-testid="advance-by" />
+                {measure.unit && <span class="hint">{measure.unit}</span>}
+              </label>
+            )}
+            <small class="hint">{t('movesGoalHint')}</small>
+          </div>
+        )}
+      </More>
+      {!ev && <More testid="task-links" title={t(placeShown ? 'taskPlaceLinks' : 'taskLinks')} preview={summary(
+        placeShown && where !== 'any' && placeName(where), feedOn && destination?.name, app, link && t('linkField'), prompt && t('promptField'), label)}>
+        {placeShown && <label class="field" data-testid="where-field"><span>{t('where')}</span><PlaceSelect value={where} onChange={setWhere} /></label>}
+        {feedOn && !tk.template && <FeedsField where={where} value={feed} onChange={setFeed} onWhere={setWhere} />}
+        <div class="row2">
+          <label class="field"><span>{t('appField')}</span><input type="text" name="app" defaultValue={tk.app ?? ''} onInput={e => setApp(e.currentTarget.value)} placeholder="Mail, WhatsApp…" autocomplete="off" /></label>
+          <label class="field"><span>{t('linkField')}</span><input type="text" name="link" inputMode="url" defaultValue={tk.link ?? ''} onInput={e => setLink(e.currentTarget.value)} placeholder="https://…" autocomplete="off" /></label>
         </div>
-      )}
-      {tk.prompt && <div class="actions" style="margin-top:var(--s2)"><button class="btn small" type="button" onClick={copy}>{t('copyPrompt')}</button><GoLink tk={tk} variant="small" /></div>}
-      {!tk.prompt && <div class="actions" style="margin-top:var(--s3)"><GoLink tk={tk} variant="small" /></div>}
-        </>
-      )}
-      {err && <p class="err">{err}</p>}
-      <More n={hiddenSet} testid="task-more">
-      {!ev && (
-        <>
-          <label class="field"><span>{t('labelField')}</span><input type="text" name="label" defaultValue={tk.label ?? ''} placeholder={deriveLabel(titleV, tk.starter)} autocomplete="off" data-testid="label" /></label>
-          <p class="hint">{t('labelHint')}</p>
-        </>
-      )}
-      <label class="field"><span>{t('project')}</span>
-        <select name="project">{projs.map(p => <option value={p.id} selected={p.id === tk.project}>{(settings.value.suits[p.suit]?.glyph ?? '') + ' ' + p.name}</option>)}</select>
-      </label>
-      {feedOn && !tk.template && !ev && <FeedsField where={where} value={feed} onChange={setFeed} onWhere={setWhere} />}
+        <label class="field"><span>{t('promptField')}</span><textarea name="prompt" defaultValue={tk.prompt ?? ''} onInput={e => setPrompt(e.currentTarget.value)} /></label>
+        <label class="field"><span>{t('labelField')}</span><input type="text" name="label" defaultValue={tk.label ?? ''} onInput={e => setLabel(e.currentTarget.value)} placeholder={deriveLabel(titleV, tk.starter)} autocomplete="off" data-testid="label" /></label>
+        <p class="hint">{t('labelHint')}</p>
+      </More>}
+      {!ev && (tk.prompt || tk.app || tk.link) && <>
+        {tk.prompt && <div class="actions" style="margin-top:var(--s2)"><button class="btn small" type="button" onClick={copy}>{t('copyPrompt')}</button><GoLink tk={tk} variant="small" /></div>}
+        {!tk.prompt && <div class="actions" style="margin-top:var(--s3)"><GoLink tk={tk} variant="small" /></div>}
+      </>}
+      {err && <p class="err" role="alert">{err}</p>}
+      <More testid="task-more" title={t('taskOther')} preview={summary(
+        ev ? t('kindEvent') : kindV === 'decision' && t('kindDecision'), !ev && standing && t('standingField'),
+        !ev && repeat && t(('rep_' + kindOf(repeat)) as Key), after.length > 0 && t('waitsForField') + ' (' + after.length + ')',
+        !ev && untilV && fmtDate(untilV))}>
         <div class="row2">
           <label class="field"><span>{t('kindField')}</span>
             <select name="kind" data-testid="kind" onChange={e => setKindV((e.target as HTMLSelectElement).value as Task['kind'])}>
               <option value="task" selected={kindV === 'task'}>{t('kindTask')}</option><option value="decision" selected={kindV === 'decision'}>{t('kindDecision')}</option><option value="event" selected={kindV === 'event'}>{t('kindEvent')}</option>
             </select>
           </label>
-          {!ev && <div class="field"><span>{t('standingField')}</span><label class="tog"><input type="checkbox" name="template" defaultChecked={!!tk.template} /> {t('standingLabel')}</label></div>}
+          {!ev && <div class="field"><span>{t('standingField')}</span><label class="tog"><input type="checkbox" name="template" defaultChecked={!!tk.template} onChange={e => setStanding(e.currentTarget.checked)} /> {t('standingLabel')}</label></div>}
         </div>
         {feedOn && tk.template && !ev && (
           <label class="field"><span>{t('offerField')}</span>
@@ -532,14 +533,7 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
           </label>
         )}
         <AfterField id={id} value={after} onChange={setAfter} />
-        {!ev && <>
-        <div class="row2">
-          <label class="field"><span>{t('appField')}</span><input type="text" name="app" defaultValue={tk.app ?? ''} placeholder="Mail, WhatsApp…" autocomplete="off" /></label>
-          <label class="field"><span>{t('linkField')}</span><input type="text" name="link" inputMode="url" defaultValue={tk.link ?? ''} placeholder="https://…" autocomplete="off" /></label>
-        </div>
-        <label class="field"><span>{t('promptField')}</span><textarea name="prompt" defaultValue={tk.prompt ?? ''} /></label>
-        <RepeatField value={repeat} onChange={setRepeat} />
-        </>}
+        {!ev && <RepeatField value={repeat} onChange={setRepeat} />}
         {tk.template && !ev && (
           <div class="field" data-testid="weekdays"><span>{t('weekdaysField')}</span>
             <div class="toggles">{weekdayNames().map(([d, name]) => <label class="tog small"><input type="checkbox" checked={weekdays.includes(d)} onChange={e => setWeekdays((e.target as HTMLInputElement).checked ? [...weekdays, d].sort() : weekdays.filter(x => x !== d))} /> {name}</label>)}</div>
@@ -548,18 +542,51 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
             <p class="hint">{t('untilHint')}</p>
           </div>
         )}
-        {stayList.length > 0 && !ev && (
-          <div class="field"><span>{t('beforeLeave')}</span>
-            <div class="row2">
-              <select aria-label={t('beforeLeave')} value={rule?.beforeEndOf ?? ''} onChange={e => { const v = (e.target as HTMLSelectElement).value; setRule(v ? { beforeEndOf: v, daysBefore: rule?.daysBefore ?? 1 } : null); }}>
-                <option value="">—</option>
-                {stayList.map(s => <option value={s.id}>{placeName(s.placeId)} · {fmtDate(s.from)}–{fmtDate(s.to)}</option>)}
-              </select>
-              {rule && <label class="row-inline"><input type="number" min="0" max="30" value={rule.daysBefore} aria-label={t('daysBefore')} onChange={e => setRule({ ...rule, daysBefore: Math.max(0, Number((e.target as HTMLInputElement).value) || 0) })} /><span class="hint">{t('daysBefore')}</span></label>}
-            </div>
-          </div>
-        )}
       </More>
+      {!draft && <div class="task-tools">
+        {tk.template ? (
+          <>
+            <button class="btn small" type="button" onClick={() => { void cloneTemplate(id); closeSheet(); }}>{t('addToToday')}</button>
+            {open && nextDay && <button class="btn small" type="button" data-testid="skip-day" onClick={() => { void skipStanding(id, nextDay); toast(t('skipDayDone', { date: fmtDate(nextDay, { weekday: 'short', day: 'numeric', month: 'short' }) })); closeSheet(); }}>{t('skipDay', { date: fmtDate(nextDay, { weekday: 'short', day: 'numeric', month: 'short' }) })}</button>}
+          </>
+        ) : open && wasEvent ? (
+          <button class="btn small primary" type="button" onClick={() => openHappened(id)} data-testid="task-happened">{t('happenedBtn')}</button>
+        ) : open ? (
+          <>
+            {inPlan
+              ? <button class="btn small" type="button" onClick={() => { void removeToday(id); closeSheet(); }}>{t('takeOffToday')}</button>
+              : <button class="btn small" type="button" onClick={() => { void addByHand(id); closeSheet(); }}>{t('addToToday')}</button>}
+            <button class="btn small" type="button" onClick={() => openDoneOn(id)}>{t('doneOn')}</button>
+          </>
+        ) : (
+          <button class="btn small" type="button" onClick={() => { void reopen(id); closeSheet(); }}>{t('reopen')}</button>
+        )}
+        {inPlan && open && (
+          <>
+            <button class="btn small" type="button" onClick={() => { void movePlan(id, -1); closeSheet(); }}>{t('earlier')}</button>
+            <button class="btn small" type="button" onClick={() => { void movePlan(id, 1); closeSheet(); }}>{t('later')}</button>
+          </>
+        )}
+        {open && !tk.template && !wasEvent && (
+          <>
+            <button class="btn small" type="button" onClick={() => openMove(id, moveMode)}>{t('moveTo')}</button>
+            <button class="btn small" type="button" onClick={() => flows.breakDown(id)}>{t('breakItDown')}</button>
+            {tk.kind === 'decision' && <button class="btn small" type="button" onClick={() => flows.decide(null, { taskId: id })}>{t('openDecision')}</button>}
+            {tk.repeat && <button class="btn small" type="button" onClick={() => { void skipThisTime(id); closeSheet(); toast(t('skipped')); }}>{t('skipThisTime')}</button>}
+            {tk.repeat && <button class="btn small ghost" type="button" onClick={() => { void stopRepeating(id); closeSheet(); }}>{t('stopRepeating')}</button>}
+          </>
+        )}
+        {first && open && !wasEvent && (
+          <>
+            {!tk.started && <button class="btn small" type="button" data-testid="task-swap" onClick={() => openSwap()}>{t('swap')}</button>}
+            {!tk.started && <button class="btn small" type="button" data-testid="task-started-earlier" onClick={() => openStartedEarlier(id)}>{t('startedEarlier')}</button>}
+            <button class="btn small" type="button" data-testid="stuck" onClick={() => flows.stuck(id)}>{t('imStuck')}</button>
+          </>
+        )}
+        {tk.status !== 'dropped' && (
+          <DropButton tk={tk} onDrop={closeSheet} />
+        )}
+      </div>}
       {tk.status === 'done' && tk.doneDay && (
         <label class="field"><span>{t('doneOnField')}</span>
           <input type="date" defaultValue={tk.doneDay} onChange={e => { const v = (e.target as HTMLInputElement).value; if (v) void moveDone(id, v); }} data-testid="done-day" />

@@ -42,6 +42,7 @@ for (const language of LANGS) {
       await noSideways(page, `the card sheet at ${w}`);
 
       // A deadline with a time, and a slot; no appointment.
+      await sheet.getByTestId('task-schedule').locator('summary').click();
       await sheet.locator('input[name=due]').fill('2026-11-12');
       await sheet.getByTestId('due-at').fill('17:00');
       await sheet.getByTestId('slot-day').fill(TODAY);
@@ -59,6 +60,7 @@ for (const language of LANGS) {
 
       // Saving again with only the title changed leaves the slot and its log alone; taking the slot off is logged.
       await page.goto('/#task/rep');
+      await sheet.getByTestId('task-schedule').locator('summary').click();
       await expect(sheet.getByTestId('slot-log')).toBeVisible();
       await sheet.locator('input[name=title]').fill('Write the council report');
       await sheet.getByRole('button', { name: L.save, exact: true }).click();
@@ -66,6 +68,7 @@ for (const language of LANGS) {
       await expect.poll(async () => (await doc(page, 'rep')).title).toBe('Write the council report');
       expect((await doc(page, 'rep')).slotLog).toHaveLength(1);
       await page.goto('/#task/rep');
+      await sheet.getByTestId('task-schedule').locator('summary').click();
       await sheet.getByTestId('slot-clear').click(); // a time input cannot always be emptied by hand
       await sheet.getByRole('button', { name: L.save, exact: true }).click();
       await expect.poll(async () => (await doc(page, 'rep')).slot ?? null).toBeNull();

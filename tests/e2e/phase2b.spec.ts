@@ -21,12 +21,12 @@ for (const width of [320, 375, 430]) {
     await expect(row).toHaveCount(0);
     await noSideways(page, 'new task sheet with the hint');
 
-    // Tapping the hint fills the fixed time (in More), and the hint goes.
+    // Tapping the hint fills the fixed time (in Scheduling), and the hint goes.
     await sheet(page).getByTestId('set-time').click();
     await expect(sheet(page).getByTestId('set-time')).toHaveCount(0);
-    await sheet(page).locator('details.more summary').click();
+    await sheet(page).getByTestId('task-schedule').locator('summary').click();
     await expect(sheet(page).locator('input[name=at]')).toHaveValue('14:30');
-    await noSideways(page, 'new task sheet with More open');
+    await noSideways(page, 'new task sheet with Scheduling open');
 
     await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet(page)).toBeHidden();
@@ -34,7 +34,7 @@ for (const width of [320, 375, 430]) {
 
     // Saved with its time, and on today's list: a row at 09:00.
     await row.getByRole('button', { name: /^(Edit|Details)$/ }).click();
-    await sheet(page).locator('details.more summary').click();
+    await sheet(page).getByTestId('task-schedule').locator('summary').click();
     await expect(sheet(page).locator('input[name=at]')).toHaveValue('14:30');
     await expect(sheet(page).getByTestId('set-time')).toHaveCount(0);
   });
@@ -78,7 +78,7 @@ test('an existing step offers a time written in its title or note', async ({ pag
   await expect(sheet(page)).toBeHidden();
 
   await page.getByTestId('details').first().click();
-  await sheet(page).locator('details.more summary').click();
+  await sheet(page).getByTestId('task-schedule').locator('summary').click();
   await expect(sheet(page).locator('input[name=at]')).toHaveValue('09:30');
 });
 
@@ -94,9 +94,9 @@ const store = (page: Page, name: string) => page.evaluate(n => new Promise<Recor
 const live = async (page: Page, name: string) => (await store(page, name)).filter(d => !d._del);
 const RECEIPTS = 'Open Files and sort the scanned receipts';
 
-// The round Add button floats over the page's right edge: the line above the input must never sit under it.
+// All of the receipt must stay tappable above the input bar.
 for (const width of [320, 375, 430]) {
-  test(`the line above the input is not covered by the floating Add button at ${width}px`, async ({ page }) => {
+  test(`the line above the input stays clear of the Add button at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
     await importSample(page);
     await goTab(page, 'home');

@@ -17,7 +17,7 @@ test('Skip on a series calls off its next day only: the card leaves today and is
   await addCard(page, 'Choir, Hill House 602');
   const id = (await page.getByTestId('first').getAttribute('data-task'))!;
   await page.getByTestId('first').locator('p.t').click();
-  await sheet(page).locator('details.more summary').click();
+  await sheet(page).getByTestId('task-more').locator('summary').click();
   await expandSheet(page);
   await sheet(page).locator('input[name=template]').check();
   await sheet(page).locator('input[name=at]').fill('19:00');

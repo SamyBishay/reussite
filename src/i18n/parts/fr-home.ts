@@ -30,7 +30,7 @@ export const frHome: Partial<Strings> = {
   homeInputLabel: 'Dites-le à Réussite',
   homeAsking: 'Question en cours…',
   homeAddAsStep: 'Ajouter comme carte',
-  homeInputPh: 'Essayez : « appeler la banque demain »',
+  homeInputPh: 'Appeler la banque…',
   homeSend: 'Envoyer',
   greetAny1: "Bonjour.",
   greetAny2: "Salut.",

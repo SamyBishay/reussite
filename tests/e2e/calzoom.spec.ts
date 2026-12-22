@@ -10,6 +10,7 @@ async function open(page: Page, width: number, height: number) {
   await importSample(page);
   await page.goto('/#task/t2');
   const sheet = page.getByTestId('sheet');
+  await sheet.getByTestId('task-schedule').locator('summary').click();
   await sheet.locator('input[name=due]').fill(appDay(0));
   await sheet.locator('input[name=at]').fill('14:30');
   await expandSheet(page);

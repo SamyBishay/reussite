@@ -49,14 +49,14 @@ export function deadlineWhen(due: string, dueAt?: string | null): string {
 }
 
 /** Rule 1 on a card: "Slot it before …" when it has a deadline in the urgency window and no slot, or a slot that ends after it. Opens the slot sheet. */
-export function SlotBefore({ tk, still }: { tk: Task & { id: string }; still?: boolean }) {
+export function SlotBefore({ tk, still, compact }: { tk: Task & { id: string }; still?: boolean; compact?: boolean }) {
   const gap = deadlineGapOf(tk);
   if (!gap || !tk.due) return null;
   // In the deal (a flow on screen), a tag only: the slot is set once the hand is dealt, so the flow is not left for a sheet.
   if (still) return <span class={'slotchip before' + (gap === 'late' ? ' late' : '')} data-testid="slot-before" data-gap={gap}>{t('slotItBefore', { when: deadlineWhen(tk.due, tk.dueAt) })}</span>;
   return (
     <button type="button" class={'slotchip before' + (gap === 'late' ? ' late' : '')} data-testid="slot-before" data-gap={gap} onClick={e => { e.stopPropagation(); openSlot(tk.id); }}>
-      {t('slotItBefore', { when: deadlineWhen(tk.due, tk.dueAt) })}
+      {compact ? t('pickSlotShort') : t('slotItBefore', { when: deadlineWhen(tk.due, tk.dueAt) })}
     </button>
   );
 }
@@ -79,11 +79,15 @@ export function openSlot(id: string) {
 }
 
 /** The slot's three inputs, in a form: a day, a start and a length, and a button that empties them (a time input cannot always be cleared by hand). Read back by `slotFromForm`. */
-export function SlotFields({ value, due, dueAt }: { value: Slot | null; due?: string | null; dueAt?: string | null }) {
+export function SlotFields({ value, due, dueAt, onChange }: { onChange?: (slot: Slot | null) => void; value: Slot | null; due?: string | null; dueAt?: string | null }) {
   // The inputs are uncontrolled and made again (a new key) when emptied: WebKit leaves a date or time input that was set to '' by script
   // with bad input, which stops the form from being sent.
   const [vals, setVals] = useState({ day: value?.day ?? '', at: value?.at ?? '', dur: value ? String(value.dur) : '' }), [gen, setGen] = useState(0);
-  const on = (k: 'day' | 'at' | 'dur') => (e: Event) => setVals(v => ({ ...v, [k]: (e.target as HTMLInputElement).value }));
+  const on = (k: 'day' | 'at' | 'dur') => (e: Event) => {
+    const next = { ...vals, [k]: (e.target as HTMLInputElement).value };
+    setVals(next);
+    onChange?.(slotFromValues(next.day, next.at, next.dur));
+  };
   return (
     <>
       <div class="row3 slotfields" data-testid="slot-fields" key={gen}>
@@ -93,19 +97,21 @@ export function SlotFields({ value, due, dueAt }: { value: Slot | null; due?: st
       </div>
       {(() => {
         // Rule 1: a slot that ends after the card's deadline is allowed, and said.
-        const s = due && due >= today.value ? readSlot({ day: vals.day || today.value, at: vals.at, dur: Number(vals.dur) || 30 }) : null;
+        const s = due && due >= today.value ? slotFromValues(vals.day, vals.at, vals.dur) : null;
         return s && slotAfter(s, due!, dueAt) ? <p class="hint warn" data-testid="slot-late">{t('slotAfterDeadline', { when: deadlineWhen(due!, dueAt) })}</p> : null;
       })()}
-      {(vals.day || vals.at || vals.dur) && <p class="hint"><button class="btn small ghost" type="button" data-testid="slot-clear" onClick={() => { setVals({ day: '', at: '', dur: '' }); setGen(g => g + 1); }}>{t('slotRemove')}</button></p>}
+      {(vals.day || vals.at || vals.dur) && <p class="hint"><button class="btn small ghost" type="button" data-testid="slot-clear" onClick={() => { setVals({ day: '', at: '', dur: '' }); onChange?.(null); setGen(g => g + 1); }}>{t('slotRemove')}</button></p>}
     </>
   );
 }
 
 /** A slot from the three inputs, or null when they are empty or incomplete. A start with no day is today; no length is 30 minutes. */
 export function slotFromForm(get: (name: string) => string): Slot | null {
-  const at = get('slotAt');
-  if (!at) return null;
-  return readSlot({ day: get('slotDay') || today.value, at, dur: Number(get('slotDur')) || 30 });
+  return slotFromValues(get('slotDay'), get('slotAt'), get('slotDur'));
+}
+
+function slotFromValues(day: string, at: string, dur: string): Slot | null {
+  return at ? readSlot({ day: day || today.value, at, dur: Number(dur) || 30 }) : null;
 }
 
 const WHY = { planned: 'slotWhyPlanned', set: 'slotWhySet', moved: 'slotWhyMoved', reslotted: 'slotWhyReslotted', cleared: 'slotWhyCleared' } as const;

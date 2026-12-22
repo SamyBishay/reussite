@@ -44,9 +44,11 @@ async function load(page: Page) {
 }
 const row = (page: Page, title: string) => page.locator('main li, main section').filter({ hasText: title }).first();
 
-test('rule 1: a deadline with no slot says "Slot it before", and the slot sheet warns when the slot ends after it', async ({ page }) => {
+test('rule 1: a deadline with no slot shows its date once and offers a slot, and the slot sheet warns when the slot ends after it', async ({ page }) => {
   await load(page);
-  await expect(row(page, 'Send the form').getByTestId('slot-before')).toHaveText('Slot it before tomorrow 12:00');
+  const pair = row(page, 'Send the form').locator('.deadline-pair');
+  await expect(pair.locator('.duechip')).toHaveText('due tomorrow 12:00');
+  await expect(pair.getByTestId('slot-before')).toHaveText('Find a slot');
   await expect(row(page, 'Renew the passport').getByTestId('slot-before')).toHaveCount(0); // outside the urgency window
   await row(page, 'Send the form').getByTestId('slot-before').click();
   await expect(page.getByTestId('slot-before-hint')).toContainText('Due tomorrow 12:00');
@@ -62,6 +64,7 @@ test('rule 1: a deadline with no slot says "Slot it before", and the slot sheet 
 test('rule 2: an appointment from three days ago is still asked about, never carried, and Happened plays it on its day', async ({ page }) => {
   await load(page);
   await expect(page.getByTestId('carry-card')).toHaveCount(0);
+  await page.getByTestId('attention-toggle').click();
   const card = page.getByTestId('missed-card');
   await expect(card).toContainText('“Take the cat to the vet” was on Sat 7 at 10:00.');
   await card.getByTestId('missed-done').click();

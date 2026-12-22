@@ -31,6 +31,8 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     await page.goto('/#task/t3');
     await check('link');
     await goTab(page, 'matrix');
+    // This card can be below the two preview rows.
+    await page.getByTestId('matrix-search').fill('second paragraph');
     await page.getByTestId('matrix').locator('.t', { hasText: /second paragraph|deuxième|second/ }).first().click();
     await check('matrix');
   });

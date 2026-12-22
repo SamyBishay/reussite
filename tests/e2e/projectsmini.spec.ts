@@ -63,16 +63,20 @@ for (const width of [320, 360, 390, 430]) {
   });
 }
 
-test('two condensed cards sit side by side from 360px and stack below', async ({ page }) => {
+test('projects use full-width rows on phones and pair up on wider screens', async ({ page }) => {
   await crowded(page);
   const fold = page.getByTestId('project-fold');
   while (await fold.count()) await fold.first().click();
   const x = () => page.locator('[data-testid=suit-S] article.proj').evaluateAll(els => els.slice(0, 2).map(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y }; }));
-  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setViewportSize({ width: 768, height: 800 });
   let [a, b] = await x();
   expect(b!.y).toBeCloseTo(a!.y, 0);
   expect(b!.x).toBeGreaterThan(a!.x);
-  await page.setViewportSize({ width: 340, height: 800 });
-  [a, b] = await x();
-  expect(b!.y).toBeGreaterThan(a!.y);
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    [a, b] = await x();
+    expect(b!.y).toBeGreaterThan(a!.y);
+    expect(b!.x).toBeCloseTo(a!.x, 0);
+    expect((await page.locator('[data-testid=suit-S] article.proj').first().boundingBox())!.width).toBeGreaterThan(width - 45);
+  }
 });

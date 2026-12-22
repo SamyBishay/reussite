@@ -2,8 +2,9 @@
 // shell for every navigation, so the app works offline; a new version waits until the person taps
 // Reload in the update banner, which sends SKIP_WAITING (src/app/UpdateBanner.tsx).
 /// <reference lib="webworker" />
-import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
+import { addPlugins, cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { guard, isBroken } from './swGuard';
 import { OPEN_URL, pushToNotification } from './push/notification';
 
 declare const self: ServiceWorkerGlobalScope;
@@ -78,7 +79,27 @@ registerRoute(
   },
 );
 
-precacheAndRoute(self.__WB_MANIFEST);
+// A device whose files are broken (src/swGuard.ts) shows an empty screen, with no banner to tap: there, and only there, a new version takes over by itself and opens the page again.
+let mend = false;
+const takeOver = () => { mend = true; void self.skipWaiting(); };
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    for (const name of await caches.keys()) if (name.includes('-precache-') && await isBroken(await caches.open(name))) takeOver();
+  })().catch(() => undefined));
+});
+self.addEventListener('activate', (e) => {
+  if (!mend) return;
+  e.waitUntil((async () => {
+    await self.clients.claim();
+    // Not waited for: the page is loaded by this worker, once it is active. Without its hash, or it would only be a jump inside the page.
+    for (const c of await self.clients.matchAll({ type: 'window' })) void c.navigate(c.url.split('#')[0]!).catch(() => undefined);
+  })());
+});
+
+const manifest = self.__WB_MANIFEST;
+const files = new Set(manifest.map((f) => new URL(typeof f === 'string' ? f : f.url, self.location.href).href));
+addPlugins([guard((url) => files.has(url), takeOver)]);
+precacheAndRoute(manifest);
 cleanupOutdatedCaches();
 // /manual/… and /hello/… are the public manual's and the hello page's own pages (src/manual/site.ts), not the app: they go to the network.
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/^\/manual(\/|$)/, /^\/hello(\/|$)/] }));

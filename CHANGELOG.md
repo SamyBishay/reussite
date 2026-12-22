@@ -6,6 +6,7 @@
 - The buttons have their outline back. Home's box is one wide field again, with the round **+** above it, and the Matrix's small cards no longer stretch when a card has a work slot.
 - On an iPhone, the top of the app no longer starts too low.
 - When you type on Home, the box sits right above the keyboard.
+- The installed app no longer opens on an empty screen when an update arrives half finished; one that already does mends itself with this version.
 - A slot whose time has passed asks nothing: the card stays in today's hand, and in Start here, like any other.
 - A slot and the hand agree. Give a card a slot and it is in that day's hand; take it off that hand and the slot comes off.
 - With the connector, your AI chat app can read a change log: what was written lately, when, by which device and action, with no text of yours in it.

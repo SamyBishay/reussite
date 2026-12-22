@@ -41,8 +41,6 @@ export const enSteps = {
   taskPlaceLinks: 'Place and links',
   taskLinks: 'Links',
   taskOther: 'Type, repeats and dependencies',
-  confirmDropCard: 'Drop this card?',
-  confirmDropSeries: 'Drop this series?',
   moreLabel: 'More',
   moreSet: { one: '{n} set', other: '{n} set' } as P,
   kindField: 'Kind',

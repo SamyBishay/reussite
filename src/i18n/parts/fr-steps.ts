@@ -39,8 +39,6 @@ export const frSteps: Partial<Strings> = {
   taskPlaceLinks: 'Lieu et liens',
   taskLinks: 'Liens',
   taskOther: 'Type, répétitions et dépendances',
-  confirmDropCard: 'Abandonner cette carte ?',
-  confirmDropSeries: 'Abandonner cette série ?',
   moreLabel: 'Plus',
   moreSet: { one: '{n} renseigné', other: '{n} renseignés' },
   kindField: 'Type',

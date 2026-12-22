@@ -17,7 +17,6 @@ import { addressesOn, placesOn } from '../app/model';
 import { go, type View } from '../app/nav';
 import { isTouch } from '../app/keyboard';
 import { cardNow, homeLine, submitHome, captureHome } from '../app/home';
-import { AddCard } from '../app/AddCard';
 import { HomeHelp } from '../app/HomeHelp';
 import { aiOn, captureOn, loadCapture } from '../ai/ask';
 import { unread } from './Notifications';
@@ -160,7 +159,6 @@ function HomeInput() {
         </button>
       </div>}
       <div class="homein-in">
-        <AddCard inline />
         {!aiOn.value && <button type="button" class="icon-btn" onClick={() => openSheet(<HomeHelp fill={s => { setText(s); ta.current?.focus(); }} />)} aria-label={t('homeHelpBtn')} data-testid="home-help">?</button>}
         <textarea ref={ta} rows={1} value={text} placeholder={t('homeInputPh')} aria-label={t('homeInputLabel')} enterkeyhint="send" autocomplete="off" autocapitalize="sentences"
           onInput={e => setText((e.target as HTMLTextAreaElement).value)}

@@ -123,7 +123,7 @@ test('a repeating step comes back once when done', async ({ page }) => {
   await page.getByTestId('repeat').locator('select').selectOption('day');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await page.locator('.item', { hasText: 'scanned receipts' }).locator('.linklike').click();
-  await sheet(page).getByRole('button', { name: 'Mark played' }).click();
+  await sheet(page).getByRole('button', { name: 'Played', exact: true }).click();
   await sheet(page).getByRole('button', { name: 'I didn’t time it' }).click();
   await expect(page.locator('.toast')).toContainText('Comes back on');
   await expect(page.locator('.item', { hasText: 'scanned receipts' })).toHaveCount(1);
@@ -398,7 +398,7 @@ test('a card’s actions are in a bar at the top of its sheet, which stays in vi
   await page.locator('.item', { hasText: 'scanned receipts' }).locator('.linklike').click();
   const bar = sheet(page).getByTestId('task-actions');
   await expect(bar.getByRole('button', { name: 'Save' })).toBeVisible();
-  await expect(bar.getByRole('button', { name: 'Mark played' })).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Played', exact: true })).toBeVisible();
   await sheet(page).evaluate(el => { el.scrollTop = el.scrollHeight; });
   await expect(bar.getByRole('button', { name: 'Save' })).toBeInViewport();
   const [b, s] = await Promise.all([bar.boundingBox(), sheet(page).boundingBox()]);
@@ -450,6 +450,9 @@ test('Today’s list is ordered by dragging a grip, and the order stays; ↑ and
   const after = await planIds(page);
   expect(after[0]).toBe(before[before.length - 1]);
   expect(after).toHaveLength(before.length);
+  // Letting go of the card is not a tap on it (a tap on a row opens its sheet).
+  await page.waitForTimeout(150);
+  await expect(sheet(page)).toBeHidden();
   await page.reload();
   await expect(page.getByTestId('first')).toBeVisible();
   expect(await planIds(page)).toEqual(after);

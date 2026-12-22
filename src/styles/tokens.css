@@ -49,8 +49,8 @@
   /* Home's clock (src/app/DoveClock.tsx), in the painting's colours on a faint track: the hour pie in rose, the minutes ring in teal (blue in the dark), the seconds ring in gold, the hour ticks in grey. */
   --clk-hour:#9C4560;--clk-min:#3F8A84;--clk-sec:#9A7420;--clk-track:#D3DAD6;
 }
-/* An iPhone's home-screen app (src/app/ios.ts) whose page runs under the status bar but reports an inset of 0 (seen under a Dynamic Island, WebKit bug 301994): leave 86px, an island is 59 to 62px tall and the
-   status bar's blur fades out about 83px down (measured on the owner's phone, 2026-11-11). Where the inset is reported, the top edge (`#topbar`, app.css) pads by exactly that. */
+/* An iPhone's home-screen app whose page is as tall as the screen, so runs under the status bar, and still reads an inset of 0 once it has settled: leave 86px (an island is 59 to 62px tall and the
+   status bar's blur fades out about 83px down, measured on the owner's phone, 2026-11-11). A page that starts below the bar also reads 0 and gets nothing: src/app/ios.ts tells the two apart. */
 @media (orientation:portrait){:root.ios-app.ios-noinset{--sat:86px}}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){

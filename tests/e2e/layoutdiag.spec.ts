@@ -17,7 +17,7 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     await row.click();
     const screenEl = page.getByTestId('layout-diag');
     await expect(screenEl).toBeVisible();
-    for (const k of ['standalone', 'display', 'inset', 'applied', 'topbar', 'topbar-width', 'topbar-bg', 'content', 'inner', 'vv', 'screen', 'viewport', 'statusbar', 'theme']) {
+    for (const k of ['standalone', 'display', 'inset', 'applied', 'gap', 'history', 'topbar', 'topbar-width', 'topbar-bg', 'content', 'inner', 'vv', 'screen', 'viewport', 'statusbar', 'theme']) {
       const v = (await page.getByTestId('ld-' + k).locator('dd').innerText()).trim();
       expect(v, k).not.toBe('');
     }

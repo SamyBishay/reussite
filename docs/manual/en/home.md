@@ -22,7 +22,7 @@ The **Notifications** page lists everything that waits, all of it and not only t
 
 ## The one box
 
-Type or dictate a line at the bottom. Tap **+** in the same bar to fill out a card by hand. The text you were typing stays in the box. English or French, whichever you like, and accents and capitals don't matter. If no AI is connected, a **?** button sits next to the box: it opens **What you can type**, the list below, and tapping an example puts it in the box.
+Type or dictate a line at the bottom. Tap the round **+** above it to fill out a card by hand. The text you were typing stays in the box. English or French, whichever you like, and accents and capitals don't matter. If no AI is connected, a **?** button sits next to the box: it opens **What you can type**, the list below, and tapping an example puts it in the box.
 
 **Add a card.** Just write it: "call the bank tomorrow", "dentist Friday 14h". A leading "add", "ajouter", "remind me to", "I need to", "don't forget to", "je dois" or a list's dash or number is left out. A short line with no verb goes to your Inbox. A long sentence is a card too, as you wrote it.
 

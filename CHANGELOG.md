@@ -1,6 +1,10 @@
 # What's new
 
 ## Next — less clutter
+- **Drop it** is on the card itself: under Start here, on each card of today's hand and in the Matrix's lists. Tap a card anywhere to open it; its note is there, so the Note and ⋯ buttons are gone.
+- A card's sheet has **Save**, **Played**, **Take off today** and **Drop it** at the top. **Earlier** and **Later** are gone: drag the grip to change the order.
+- The buttons have their outline back. Home's box is one wide field again, with the round **+** above it, and the Matrix's small cards no longer stretch when a card has a work slot.
+- On an iPhone, the top of the app no longer starts too low.
 - A slot whose time has passed asks nothing: the card stays in today's hand, and in Start here, like any other.
 - A slot and the hand agree. Give a card a slot and it is in that day's hand; take it off that hand and the slot comes off.
 - With the connector, your AI chat app can read a change log: what was written lately, when, by which device and action, with no text of yours in it.
@@ -12,7 +16,7 @@
 - On a new Réussite, **Deal the day** is one screen: three cards and one for leisure or people, **Keep** or **Swap** each, then **Deal**. **The full morning ritual** is one tap away.
 - The weekly review starts once your deck is a week old and holds ten cards.
 - A new device no longer says "A new version is ready" in its first minutes.
-- Fewer buttons on a card. **Start here** shows **Start** (or **Continue**) and **Played**, then **Note**, **Move** and **Drop**; tap the card for the rest (Swap, I started earlier, I'm stuck, everything about it). **I'm stuck** stays on the card when you paused it or it came over from yesterday. Played asks how long it took, as Already played did.
+- Fewer buttons on a card. **Start here** shows **Start** (or **Continue**) and **Played**, then **Move**, **Not now** and **Drop it**; tap the card for the rest (its note, Swap, I started earlier, I'm stuck, everything about it). **I'm stuck** stays on the card when you paused it or it came over from yesterday. Played asks how long it took, as Already played did.
 - **Move** (and ⇄ on the Matrix) has the four boxes, the next days and Take off today in one sheet: moving a card to tomorrow is two taps, without leaving the screen. Every card in a Matrix box now has ⇄; tapping the card still opens it.
 - A card's form starts with what you need most: the title, the first move, the note, the due date, the estimate and the suit. The place shows only once you have places.
 - On Today, the round **+** is the one way to add: its sheet also offers **From your deck**, **Leisure & people** and, when your hand is not dealt yet, **Deal the day**.

@@ -1,6 +1,6 @@
 # The matrix
 
-The Matrix sorts open cards into four boxes. Each shows a count and up to two cards. Tap **View all** to see the rest. A red dot marks a nearby or past deadline. Under the grid, **All cards** opens a single list. You judge urgency and importance **separately**. On review day, **Start the review** appears above the grid.
+The Matrix sorts open cards into four boxes. Each shows a count and up to three cards. Tap **View all** to see the rest. A red dot marks a nearby or past deadline. Under the grid, **All cards** opens a single list. You judge urgency and importance **separately**. On review day, **Start the review** appears above the grid.
 
 On a new Réussite the matrix is not a tab at first: it arrives at twelve open cards, or after your first weekly review (see [Getting started](getting-started.md)). Until then, the deck is the fold under today's hand on Today.
 
@@ -54,7 +54,7 @@ Start with the **title**. Name the app or place and the action, as in “Open Ma
 - **Place and links** (or **Links**) holds the app, link, prompt and short calendar name. Leave that name empty to use one made from the title.
 - **Type, repeats and dependencies** holds the kind of card, what it waits for and the days a series repeats.
 
-**Save** stays at the top. On an open task you can also **Mark played** there. Scroll below the headings to move, break down or drop a card.
+**Save**, **Played**, **Take off today** (or **Add to today**) and **Drop it** stay at the top. Scroll below the headings to move or break down a card. In **View all** and **All cards**, each card has **Drop it** on it.
 
 **Research says:** Simple if-then plans help people start; no study tested a title that names the app and the action. [See the evidence](research-5.md).
 

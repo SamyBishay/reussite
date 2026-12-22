@@ -81,7 +81,7 @@ Aujourd’hui montre la première carte de votre main sous **Commencez ici**. El
 
 - **Lancer le chrono** démarre le chrono. Il devient **Reprendre** quand la carte a déjà du temps enregistré, et **Lancer seulement le chrono** quand la carte a une appli ou un lien (le bouton du lien l’ouvre alors et lance aussi le chrono).
 - **Jouée** joue la carte. Si vous ne l’avez pas chronométrée, Réussite demande combien de temps ça a pris. C’est aussi la façon de jouer une carte que vous avez terminée plus tôt.
-- **Note** ouvre la note seule. **Déplacer** et **Pas maintenant** sont à côté. Touchez **⋯** pour voir les détails ou abandonner la carte. **Oui** confirme l’abandon et envoie la carte au cimetière.
+- Dessous, plus petits : **Déplacer**, **Pas maintenant** et **Abandonner** (un second toucher confirme ; la carte attend au cimetière). Chaque carte de la main porte **Abandonner**.
 - **Je bloque** n’est sur la face que si vous avez mis la carte en pause ou si elle vient d’hier. Sinon, il est dans la fiche de la carte.
 
 **C’est vous qui choisissez la carte sous Commencez ici.**
@@ -90,7 +90,7 @@ Aujourd’hui montre la première carte de votre main sous **Commencez ici**. El
 - **Pas maintenant** la passe : la carte suivante prend sa place aussitôt, sans rien demander. Ce n’est pas un abandon : la carte reste dans la main du jour, garde son créneau et son échéance, et va au bout de la file. Elle revient quand les autres ont eu leur tour. Un chrono en cours se met en pause. Quand c’est la seule carte qui reste, Réussite le dit et la garde là.
 - Ce que vous avez passé ou choisi ne vaut que pour ce jour-là, et c’est pareil sur vos autres appareils.
 
-**Touchez la carte** pour ouvrir sa fiche. Elle a le reste : **Échanger**, **J’ai commencé plus tôt** (vous avez oublié de lancer le chrono ? deux touches), **Je bloque**, et tout ce qui concerne la carte.
+**Touchez la carte**, ou n’importe quelle carte de la main, pour ouvrir sa fiche. **Enregistrer**, **Jouée**, **Retirer d’aujourd’hui** et **Abandonner** sont en haut. Dessous, sa note et le reste : **Échanger**, **J’ai commencé plus tôt** (vous avez oublié de lancer le chrono ? deux touches), **Je bloque**, et tout ce qui concerne la carte.
 
 **Déplacer** ouvre une seule fiche pour tous les déplacements : les quatre cases (Maintenant, À protéger, Vite fait, Plus tard), puis **La prévoir le…** avec demain et les cinq jours suivants, et **Retirer d’aujourd’hui** quand la carte est dans la main du jour. Déplacer une carte à demain, c’est deux touches, sans quitter l’écran.
 

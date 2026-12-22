@@ -3,6 +3,7 @@
 // reports (`env(safe-area-inset-top)`, measured with a probe), blue where the page's content begins. A screenshot of this screen is the evidence.
 import { useEffect, useState } from 'preact/hooks';
 import { overlay } from './sheet';
+import { topReadings } from './ios';
 import { t } from '../i18n';
 
 export const openLayoutDiagnostics = () => { window.scrollTo(0, 0); overlay.value = <LayoutDiagnostics />; };
@@ -79,6 +80,8 @@ export function LayoutDiagnostics() {
     ['display', t('diagLDisplay'), r.displayStandalone],
     ['inset', t('diagLInset'), px(r.inset)],
     ['applied', t('diagLApplied'), px(r.applied) + ' · ' + t('diagLAppPad', { n: px(r.appPad) }) + (r.iosClass ? ' · ios-app' : '')],
+    ['gap', t('diagLGap'), px(r.screenHeight - r.innerHeight)],
+    ['history', t('diagLHistory'), topReadings.map(x => x.ms + ' ms: ' + Math.round(x.gap) + ' / ' + Math.round(x.inset) + (x.floor ? ' +86' : '')).join(' · ') || '—'],
     ['topbar', t('diagLTopbar'), r.topbar.found ? r.topbar.position + ' · top ' + r.topbar.top + ' · ' + r.topbar.rect : t('diagLTopbarNone')],
     ['topbar-width', t('diagLTopbarWidth'), r.topbar.width],
     ['topbar-bg', t('diagLTopbarBg'), r.topbar.background + ' · ' + t('diagLTopbarOpacity', { n: r.topbar.opacity })],

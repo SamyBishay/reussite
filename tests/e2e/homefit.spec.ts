@@ -29,6 +29,8 @@ async function island(page: Page) {
 }
 
 async function fits(page: Page, where: string) {
+  // The island's room comes once the page has settled (src/app/ios.ts): measure with it.
+  if (await page.evaluate(() => (navigator as { standalone?: boolean }).standalone === true)) await expect(page.locator('html')).toHaveClass(/ios-noinset/);
   // The page itself: no scroll, and the input bar still on screen under everything.
   const r = await page.evaluate(() => {
     const se = document.scrollingElement!;

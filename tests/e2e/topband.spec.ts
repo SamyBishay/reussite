@@ -7,14 +7,15 @@
 import { test, expect, type Page } from '@playwright/test';
 import { importSample, morningClock } from './helpers';
 
-/** Spoofs the iPhone home-screen app in an engine that is not one: `ios-app` goes on <html>, and, since the emulated inset reads 0, so does `ios-noinset`. */
-async function island(page: Page) {
-  await page.addInitScript(() => {
+/** Spoofs the iPhone home-screen app in an engine that is not one: `ios-app` goes on <html>, and, since the emulated inset reads 0 on a page as tall as the screen, so does `ios-noinset`
+ *  once that has settled. `screenH`: a screen of that height instead, whatever the page's: the page starts below the status bar when it is shorter. */
+async function island(page: Page, screenH?: number) {
+  await page.addInitScript(fixed => {
     Object.defineProperty(navigator, 'standalone', { value: true });
     Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
     Object.defineProperty(screen, 'width', { get: () => innerWidth });
-    Object.defineProperty(screen, 'height', { get: () => innerHeight });
-  });
+    Object.defineProperty(screen, 'height', { get: () => fixed || innerHeight });
+  }, screenH ?? 0);
 }
 
 /** The top edge's box and paint, and every interactive thing outside it whose visible part starts above its bottom edge. */
@@ -127,6 +128,42 @@ for (const w of [320, 375, 430]) {
     });
   });
 }
+
+// The owner's phone, 2026-12-22 (iPhone, 390x844, a 47px status bar): the date pill sat 145px down the screen, 47 (the bar, above the page) + 86 (the floor, wrongly added) + 12.
+for (const [device, w, screenH, bar] of [['a 47px bar', 390, 844, 47], ['a 59px bar', 393, 852, 59], ['a 62px bar', 402, 874, 62], ['a 20px bar', 375, 667, 20]] as const) {
+  test(`an iPhone page that starts below the status bar (${device}) adds no room of its own, from the first paint on`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: screenH - bar });
+    await island(page, screenH);
+    await morningClock(page);
+    await page.goto('/#matrix');
+    await expect(page.locator('html')).toHaveClass(/ios-app/);
+    expect((await topEdge(page)).padTop).toBe(0);
+    await page.waitForTimeout(1600); // past the settling time
+    expect((await topEdge(page)).padTop).toBe(0);
+    expect((await page.locator('.topbar-in').boundingBox())!.y).toBe(0);
+  });
+}
+
+test('iOS settles the page after launch: a page first reported as tall as the screen, then moved below the status bar, keeps no extra room, and the reverse gets it', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await island(page, 844);
+  await morningClock(page);
+  await page.goto('/#matrix');
+  const html = page.locator('html');
+  // As tall as the screen, inset 0, for long enough: the floor.
+  await expect(html).toHaveClass(/ios-noinset/);
+  expect((await topEdge(page)).padTop).toBe(86);
+  // Moved below the bar (this is what start-up used to miss: the floor stayed for good).
+  await page.setViewportSize({ width: 390, height: 797 });
+  await expect(html).not.toHaveClass(/ios-noinset/);
+  expect((await topEdge(page)).padTop).toBe(0);
+  // Again under the bar, then a keyboard's worth of height gone: nothing jumps.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(html).toHaveClass(/ios-noinset/);
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.waitForTimeout(300);
+  await expect(html).toHaveClass(/ios-noinset/);
+});
 
 test('without the fallback class the top edge pads by exactly the inset the browser reports', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); // the floor is for portrait

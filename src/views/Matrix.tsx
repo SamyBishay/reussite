@@ -1,7 +1,6 @@
 // The Eisenhower matrix (brief §5): four boxes in a 2x2 grid at every width, each showing its first cards, compact (the suit, a
 // two-line title, a dot when late or soon, ⇄ for the move sheet), and a small button for the rest, and the whole list folded at the bottom. Moves: ⇄ on every card; drag on desktop and tablet; long-press on phones. What is
 // shown follows the place menu's View (the page's place, one of its areas, or everywhere).
-import { timingSummary } from '../app/Timing';
 import { Cemetery } from './Cemetery';
 import { Decisions } from './Decisions';
 import { useRef, useState } from 'preact/hooks';
@@ -10,7 +9,7 @@ import { tasks, today, settings, projects, places } from '../app/store';
 import { chainOfHead, ownText, isOpen, isObligation, inPlace, quad, byPriority, rawPlan, blocked, whereOf, type T } from '../app/model';
 import { matchesQuery, queryWords } from '../domain/search';
 import { ChainFold } from '../app/ChainFold';
-import { openTask, openMove, moveToQuadrant } from '../app/sheets';
+import { openTask, openMove, moveToQuadrant, DropButton } from '../app/sheets';
 import { Title, Suit, quadName, DueChip, dueText, suitName, openSheet } from '../app/ui';
 import { daysBetween } from '../domain/dates';
 import { Fold } from '../app/More';
@@ -26,7 +25,7 @@ import { areaOfStep, showsInArea } from '../app/areas';
 const META: Record<number, [Key, Key]> = { 1: ['qNowSub', 'qNowHint'], 2: ['qProtectSub', 'qProtectHint'], 3: ['qQuickSub', 'qQuickHint'], 4: ['qLaterSub', 'qLaterHint'] };
 const QUADS: Quadrant[] = [1, 2, 3, 4];
 /** How many cards a box shows before "View all". */
-const PEEK = 2;
+const PEEK = 3;
 /** The search (the field at the top of the Matrix: it narrows the four boxes, their View all sheets and the All cards list) and the project and suit filters of All cards. */
 const filters = signal({ q: '', project: '', suit: '' });
 
@@ -80,6 +79,7 @@ function Item({ tk, planned, quadTag }: { tk: T; planned: boolean; quadTag?: Qua
         <DueChip tk={tk} />
         {tk.kind === 'decision' && <button type="button" class="icon-btn sm" onClick={() => void openDecision(null, { taskId: tk.id })} aria-label={t('openDecision')} data-testid="matrix-decision">⚖</button>}
         <button type="button" class="icon-btn sm" onClick={() => openMove(tk.id)} aria-label={t('moveTo')} data-testid="move-btn">⇄</button>
+        <DropButton key={tk.id} tk={tk} testid="item-drop" />
       </span>
     </div>
   );
@@ -93,14 +93,12 @@ function Mini({ tk, planned }: { tk: T; planned: boolean }) {
   const n = tk.due && (!tk.at || tk.dueAt) ? daysBetween(today.value, tk.due) : null;
   const near = n !== null && n <= settings.value.urgencyDays;
   const dueTitle = n !== null && tk.due ? dueText(tk.due, tk.dueAt).text : '';
-  const times = timingSummary(tk).filter(x => x.role !== 'deadline' || tk.dueAt);
   return (
     <div class={'item mini' + (planned ? ' planned' : '')} draggable data-task={tk.id} onDragStart={e => { e.dataTransfer?.setData('text/plain', tk.id); (e.currentTarget as HTMLElement).classList.add('dragging'); }}
       onDragEnd={e => (e.currentTarget as HTMLElement).classList.remove('dragging')}>
       <Suit s={tk.suit} />
-      <button type="button" class="linklike t" {...handlers} title={times.map(x => t(x.role) + ' ' + x.text).join(' · ') || dueTitle || undefined} onClick={() => { if (!wasLong()) openTask(tk.id); }}>
+      <button type="button" class="linklike t" {...handlers} title={dueTitle || undefined} onClick={() => { if (!wasLong()) openTask(tk.id); }}>
         <span class="clamp">{tk.kind === 'decision' && '⚖ '}<Title s={tk.title} />{chain && <> <span class="chainbadge" data-testid="chain-count" title={t('chainAfter', { n: chain.after })}>+{chain.after}</span></>}</span>
-        {times.length > 0 && <small class="mini-times">{times.map(x => t(x.role)).join(' · ')}</small>}
       </button>
       {near && <span class="dot" role="img" aria-label={dueTitle} data-testid="mini-dot" />}
       <button type="button" class="mini-move" onClick={() => openMove(tk.id)} aria-label={t('moveTo')} title={t('moveTo')} data-testid="mini-move"><span aria-hidden="true">⇄</span></button>
@@ -120,7 +118,7 @@ function QuadSheet({ k }: { k: Quadrant }) {
   );
 }
 
-/** One quadrant: its name and how many (what it means is its tooltip), the first two cards and a button for the rest. A card dropped on it moves there. */
+/** One quadrant: its name and how many (what it means is its tooltip), the first three cards and a button for the rest. A card dropped on it moves there. */
 function Box({ k, items, planSet, over, setOver }: { k: Quadrant; items: T[]; planSet: Set<string>; over: number | null; setOver: (k: number | null) => void }) {
   const searching = queryWords(filters.value.q).length > 0;
   return (

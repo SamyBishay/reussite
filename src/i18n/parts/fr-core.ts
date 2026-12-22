@@ -178,7 +178,6 @@ export const frCore: Partial<Strings> = {
   saved: 'Enregistré.',
   addToToday: 'Ajouter à aujourd’hui',
   takeOffToday: 'Retirer d’aujourd’hui',
-  markDone: 'Marquer comme jouée',
   dropIt: 'Abandonner',
   dropAgain: 'Oui',
   dropped: 'Abandonnée.',

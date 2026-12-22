@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isIosApp, wantsIosClass, wantsNoInsetClass } from './ios';
+import { isIosApp, wantsFloor } from './ios';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
@@ -19,25 +19,27 @@ describe('the iPhone home-screen app', () => {
     expect(isIosApp({ displayStandalone: true, touchCallout: false, userAgent: ANDROID })).toBe(false);
     expect(isIosApp({ standalone: true, userAgent: IPAD })).toBe(false);
   });
-  it('gives the class unless the system already left room above the page', () => {
-    expect(wantsIosClass({ standalone: true, userAgent: IPHONE, chromeGap: 0 })).toBe(true);
-    expect(wantsIosClass({ standalone: true, userAgent: IPHONE })).toBe(true);
-    expect(wantsIosClass({ standalone: true, userAgent: IPHONE, chromeGap: 62 })).toBe(false);
-    expect(wantsIosClass({ standalone: false, userAgent: IPHONE })).toBe(false);
-  });
 });
 
 describe('the 86px floor', () => {
-  it('is for an iPhone home-screen app in portrait whose inset reads 0', () => {
-    expect(wantsNoInsetClass(true, 0, true)).toBe(true);
-    expect(wantsNoInsetClass(true, 0.2, true)).toBe(true);
+  const at = (inset: number, gap: number, portrait = true) => wantsFloor(true, { inset, gap, portrait });
+  it('is never used when the page starts below the status bar: shorter than the screen by the bar, inset 0', () => {
+    // iPhone 13 (47), 15 Pro (59), 17 Pro (62), an older phone (20): the owner's report of 2026-12-22 was the first of these.
+    for (const bar of [20, 47, 54, 59, 62]) expect(at(0, bar)).toBe(false);
   });
-  it('is not used where the inset is reported, in landscape, or off the iPhone app', () => {
-    expect(wantsNoInsetClass(true, 59, true)).toBe(false);
-    expect(wantsNoInsetClass(true, 0, false)).toBe(false);
-    expect(wantsNoInsetClass(false, 0, true)).toBe(false);
+  it('is not used where the inset is reported, whatever the page\'s height', () => {
+    expect(at(47, 0)).toBe(false);
+    expect(at(62, 62)).toBe(false);
   });
-  it('treats an unreadable inset as missing', () => {
-    expect(wantsNoInsetClass(true, NaN, true)).toBe(true);
+  it('is for a page as tall as the screen that reads 0', () => {
+    expect(at(0, 0)).toBe(true);
+    expect(at(0.2, 1)).toBe(true);
+  });
+  it('says nothing in landscape or when the gap is too big to be the bar', () => {
+    expect(at(0, 0, false)).toBeNull();
+    expect(at(0, 340)).toBeNull();
+  });
+  it('is never used off the iPhone app', () => {
+    expect(wantsFloor(false, { inset: 0, gap: 0, portrait: true })).toBe(false);
   });
 });

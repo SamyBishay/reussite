@@ -33,7 +33,7 @@ for (const width of [320, 375, 430]) {
     await expect(row).toHaveCount(1);
 
     // Saved with its time, and on today's list: a row at 09:00.
-    await row.getByRole('button', { name: /^(Edit|Details)$/ }).click();
+    await row.getByTestId('details').click();
     await sheet(page).getByTestId('task-schedule').locator('summary').click();
     await expect(sheet(page).locator('input[name=at]')).toHaveValue('14:30');
     await expect(sheet(page).getByTestId('set-time')).toHaveCount(0);
@@ -94,9 +94,9 @@ const store = (page: Page, name: string) => page.evaluate(n => new Promise<Recor
 const live = async (page: Page, name: string) => (await store(page, name)).filter(d => !d._del);
 const RECEIPTS = 'Open Files and sort the scanned receipts';
 
-// All of the receipt must stay tappable above the input bar.
+// The round Add button floats over the page's right edge: the line above the input must never sit under it.
 for (const width of [320, 375, 430]) {
-  test(`the line above the input stays clear of the Add button at ${width}px`, async ({ page }) => {
+  test(`the line above the input is not covered by the floating Add button at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
     await importSample(page);
     await goTab(page, 'home');

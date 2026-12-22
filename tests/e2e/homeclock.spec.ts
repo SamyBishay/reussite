@@ -100,6 +100,7 @@ test('an iPhone home-screen app gets the ios-app class and at least 62px above t
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#home');
   await expect(page.locator('html')).toHaveClass(/ios-app/);
+  await expect(page.locator('html')).toHaveClass(/ios-noinset/); // the room comes once the page has settled
   // The top edge (#topbar) holds the status bar's room; the screen starts below it by layout.
   const top = await page.locator('#topbar').evaluate(el => parseFloat(getComputedStyle(el).paddingTop));
   expect(top).toBeGreaterThanOrEqual(86);
@@ -120,6 +121,7 @@ for (const w of [320, 375, 430]) {
     await page.setViewportSize({ width: w, height: 800 });
     await page.goto('/#home');
     await expect(page.locator('html')).toHaveClass(/ios-app/);
+    await expect(page.locator('html')).toHaveClass(/ios-noinset/); // the room comes once the page has settled
     for (const id of ['home-clock', 'home-bell', 'home-menu']) {
       const box = await page.getByTestId(id).boundingBox();
       expect(box!.y, id).toBeGreaterThanOrEqual(83);

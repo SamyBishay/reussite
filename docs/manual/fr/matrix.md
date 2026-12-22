@@ -1,6 +1,6 @@
 # La matrice
 
-La matrice classe les cartes ouvertes en quatre cases. Chacune indique le nombre de cartes et montre les deux premières. Touchez **Voir les 5** pour voir la suite. Un point rouge signale une échéance proche ou passée. Sous la grille, **Toutes les cartes** ouvre la liste complète. Vous jugez **séparément** l’urgence et l’importance. Le jour de la revue, **Commencer la revue** apparaît au-dessus de la grille.
+La matrice classe les cartes ouvertes en quatre cases. Chacune indique le nombre de cartes et montre les trois premières. Touchez **Voir les 5** pour voir la suite. Un point rouge signale une échéance proche ou passée. Sous la grille, **Toutes les cartes** ouvre la liste complète. Vous jugez **séparément** l’urgence et l’importance. Le jour de la revue, **Commencer la revue** apparaît au-dessus de la grille.
 
 Sur un Réussite tout neuf, la matrice n’est pas un onglet au début : elle arrive à douze cartes ouvertes, ou après votre première revue de la semaine (voir [Prise en main](getting-started.md)). D’ici là, le paquet est le pli sous la main du jour dans Aujourd’hui.
 
@@ -54,7 +54,7 @@ Commencez par le **titre**. Nommez l’appli ou le lieu et l’action, par exemp
 - **Lieu et liens** (ou **Liens**) regroupe l’appli, le lien, la consigne et le nom court du calendrier. Si vous laissez ce nom vide, Réussite le crée à partir du titre.
 - **Type, répétitions et dépendances** indique le type de carte, ce qu’elle attend et les jours de répétition d’une série.
 
-**Enregistrer** reste en haut. Pour une carte à jouer, **Marquer comme jouée** reste aussi à portée. Sous les rubriques, vous pouvez déplacer, découper ou abandonner la carte.
+**Enregistrer**, **Jouée**, **Retirer d’aujourd’hui** (ou **Ajouter à aujourd’hui**) et **Abandonner** restent en haut. Sous les rubriques, vous pouvez déplacer ou découper la carte. Dans **Voir les 5** et **Toutes les cartes**, chaque carte porte **Abandonner**.
 
 **La recherche dit :** de simples plans « si… alors » aident à s’y mettre ; aucune étude n’a testé un titre qui nomme l’appli et l’action. [Voir les preuves](research-5.md).
 

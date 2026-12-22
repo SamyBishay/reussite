@@ -1,5 +1,5 @@
-// The tap budget of the quick changes (fewer buttons on the cards' faces, 15 Nov). Each of the six quick changes (mark urgent, mark important,
-// reorder, move: to another box, off today or to another day, drop, add a note) is made as a person would on a phone, by taps only (no keyboard,
+// The tap budget of the quick changes (fewer buttons on the cards' faces, 15 Nov). Each of the quick changes (mark urgent, mark important,
+// move: to another box, off today or to another day, drop, add a note) is made as a person would on a phone, by taps only (no keyboard,
 // no long press, no drag), from each place a card shows: Start here on Today, a row of today's hand, a small card in a Matrix box, and a card in
 // the Matrix's View all sheet. The spec counts the taps and whether the person left the screen (a sheet over the same screen is not leaving
 // it; a change of tab, or of the day Today shows, is). BUDGET is what it cost before the faces were simplified (2dbe737); NOW is what it costs
@@ -26,32 +26,33 @@ const world = () => ({
 });
 
 type Place = 'start' | 'row' | 'mini' | 'all';
-type Change = 'urgent' | 'important' | 'reorder' | 'box' | 'offToday' | 'otherDay' | 'drop' | 'note';
+type Change = 'urgent' | 'important' | 'box' | 'offToday' | 'otherDay' | 'drop' | 'note';
 type Cost = { taps: number; leaves: boolean };
 const c = (taps: number, leaves = false): Cost => ({ taps, leaves });
 
 /** Before (read from the code at 2dbe737, confirmed by a run of this spec's first version, 15d9c22): what each quick change cost from each place. */
 const BUDGET: Record<Place, Record<Change, Cost>> = {
-  // Edit, then the form's ticks and Save; Edit, Later; Edit, Move to…, a box; Edit, Take off today; another day through the day navigator
+  // Edit, then the form's ticks and Save; Edit, Move to…, a box; Edit, Take off today; another day through the day navigator
   // and From your deck; Drop it, Yes; Edit, the note, Save.
-  start: { urgent: c(3), important: c(3), reorder: c(2), box: c(3), offToday: c(2), otherDay: c(3, true), drop: c(2), note: c(3) },
+  start: { urgent: c(3), important: c(3), box: c(3), offToday: c(2), otherDay: c(3, true), drop: c(2), note: c(3) },
   // The same from ⋯; Drop is in the form.
-  row: { urgent: c(3), important: c(3), reorder: c(2), box: c(3), offToday: c(2), otherDay: c(3, true), drop: c(3), note: c(3) },
+  row: { urgent: c(3), important: c(3), box: c(3), offToday: c(2), otherDay: c(3, true), drop: c(3), note: c(3) },
   // A tap opens the form; another day needs the Today tab.
-  mini: { urgent: c(3), important: c(3), reorder: c(2), box: c(3), offToday: c(2), otherDay: c(4, true), drop: c(3), note: c(3) },
+  mini: { urgent: c(3), important: c(3), box: c(3), offToday: c(2), otherDay: c(4, true), drop: c(3), note: c(3) },
   // ⇄ and a box; the title opens the form; another day: close the sheet, the Today tab, and the navigator.
-  all: { urgent: c(2), important: c(2), reorder: c(2), box: c(2), offToday: c(2), otherDay: c(5, true), drop: c(3), note: c(3) },
+  all: { urgent: c(2), important: c(2), box: c(2), offToday: c(2), otherDay: c(5, true), drop: c(3), note: c(3) },
 };
 
 /** Now: what each quick change costs with the simpler faces. */
 const COST: Record<Place, Record<Change, Cost>> = {
-  // Move, then a box, a day or Off today; a tap on the card, Later; Drop it, Yes; Note, the note, Save.
-  start: { urgent: c(2), important: c(2), reorder: c(2), box: c(2), offToday: c(2), otherDay: c(2), drop: c(2), note: c(3) },
-  // A row is as it was; its sheet's Move to… now also has the days.
-  row: { urgent: c(3), important: c(3), reorder: c(2), box: c(3), offToday: c(2), otherDay: c(3), drop: c(3), note: c(3) },
+  // Move, then a box, a day or Off today; Drop it, Yes; a tap on the card, the note, Save.
+  start: { urgent: c(2), important: c(2), box: c(2), offToday: c(2), otherDay: c(2), drop: c(2), note: c(3) },
+  // A row's sheet has Move to…, now with the days; Drop is on the row (22 Dec).
+  row: { urgent: c(3), important: c(3), box: c(3), offToday: c(2), otherDay: c(3), drop: c(2), note: c(3) },
   // ⇄ on the small card, then a box, a day or Off today; a tap opens the form.
-  mini: { urgent: c(2), important: c(2), reorder: c(2), box: c(2), offToday: c(2), otherDay: c(2), drop: c(3), note: c(3) },
-  all: { urgent: c(2), important: c(2), reorder: c(2), box: c(2), offToday: c(2), otherDay: c(2), drop: c(3), note: c(3) },
+  mini: { urgent: c(2), important: c(2), box: c(2), offToday: c(2), otherDay: c(2), drop: c(3), note: c(3) },
+  // Drop is on the card there too (22 Dec).
+  all: { urgent: c(2), important: c(2), box: c(2), offToday: c(2), otherDay: c(2), drop: c(2), note: c(3) },
 };
 
 const NOTE = 'Ring before ten';
@@ -98,7 +99,7 @@ const card = (page: Page, place: Place): Locator => place === 'start' ? page.get
   : place === 'mini' ? page.getByTestId('quad4').locator('.item.mini[data-task=b]')
   : sheet(page).locator('.item[data-task=d]');
 
-/** Opens the card's form from its place: a tap on Start here's title, a row's ⋯, a Matrix card's title. */
+/** Opens the card's form from its place: a tap on its title, anywhere. */
 async function openForm(t: Taps, page: Page, place: Place) {
   const k = card(page, place);
   if (place === 'start') await t.tap(k.locator('p.t'));
@@ -126,11 +127,6 @@ const PATHS: Record<Change, Path> = {
   // A row opens its sheet first, then Move and the new box.
   urgent: moveBox(3),
   important: moveBox(2),
-  // Start here one later; every other card one earlier.
-  reorder: async (t, page, place) => {
-    await openForm(t, page, place);
-    await t.tap(sheet(page).getByRole('button', { name: place === 'start' ? '↓ Later' : '↑ Earlier', exact: true }));
-  },
   box: moveBox(1),
   offToday: async (t, page, place) => {
     if (place === 'row') {
@@ -146,16 +142,14 @@ const PATHS: Record<Change, Path> = {
     await t.tap(sheet(page).getByTestId('move-days').locator(`[data-day="${TOMORROW}"]`));
   },
   drop: async (t, page, place) => {
-    if (place === 'start') await t.tap(card(page, place).getByTestId('first-more'));
-    else {
-      await openForm(t, page, place);
-      await t.tap(sheet(page).getByTestId('drop'));
-    }
-    await t.tap(sheet(page).getByTestId('drop'));
+    if (place === 'mini') await openForm(t, page, place);
+    const drop = place === 'start' ? card(page, place).getByTestId('drop') : place === 'row' ? card(page, place).getByTestId('row-drop')
+      : place === 'all' ? card(page, place).getByTestId('item-drop') : sheet(page).getByTestId('drop');
+    await t.tap(drop);
+    await t.tap(drop);
   },
   note: async (t, page, place) => {
-    if (place === 'start') await t.tap(card(page, place).getByTestId('first-note'));
-    else await openForm(t, page, place);
+    await openForm(t, page, place);
     const note = sheet(page).getByTestId('note');
     await t.tap(note);
     await note.fill(NOTE);
@@ -167,10 +161,6 @@ const PATHS: Record<Change, Path> = {
 const CHECKS: Record<Change, (page: Page, id: string) => Promise<void>> = {
   urgent: async (page, id) => { await expect.poll(async () => (await task(page, id)).urgent).toBe(true); },
   important: async (page, id) => { await expect.poll(async () => (await task(page, id)).important).toBe(true); },
-  reorder: async (page, id) => {
-    const was = world().days[TODAY]!.plan.indexOf(id);
-    await expect.poll(async () => (await plan(page, TODAY)).indexOf(id)).toBe(id === 'a' ? was + 1 : was - 1);
-  },
   box: async (page, id) => { await expect.poll(async () => { const x = await task(page, id); return [x.urgent, x.important]; }).toEqual([true, true]); },
   offToday: async (page, id) => { await expect.poll(async () => (await plan(page, TODAY)).includes(id)).toBe(false); },
   // On tomorrow's hand, and so off today's.

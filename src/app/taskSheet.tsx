@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { settings, projects, today, places, toast, stays, here } from './store';
 import { T, stored, zoneOfCard, localTimes, addressesOn, placesOn, addressesIn, peopleIn, addressById, personById, rawPlan, dayCards, isWaiting, dayDoc, whereOf, spentOf, byOrder, sessionsOf, personal, isOpen, isEvent, slotStateOf, type T as Tk } from './model';
 import { tasks, storedTasks, zones } from './store';
-import { patchTask, stopTimer, addByHand, removeToday, movePlan, cloneTemplate, reopen, skipThisTime, skipStanding, stopRepeating, addPlace, moveDone, syncDueRules, createTask, newTaskDoc, leaveLists, settle } from './actions';
+import { patchTask, stopTimer, addByHand, removeToday, cloneTemplate, reopen, skipThisTime, skipStanding, stopRepeating, addPlace, moveDone, syncDueRules, createTask, newTaskDoc, leaveLists, settle } from './actions';
 import { openHappened } from './EventUi';
 import { DropButton } from './ConfirmButton';
 import { Clock } from './Clock';
@@ -176,34 +176,12 @@ function TaskSheet({ id, moveMode, first }: { id: string; moveMode: 'matrix' | '
   return tk ? <TaskForm tk={tk} moveMode={moveMode} first={first} /> : null;
 }
 
-/** The note's box: shown in full (it grows to its text) when it opens and as it is typed. The card's form and the note sheet share it. */
+/** The note's box: shown in full (it grows to its text) when it opens and as it is typed. */
 export function NoteField({ value, onInput }: { value: string; onInput?: (v: string) => void }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fit = () => { const el = ref.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; } };
   useEffect(() => { fit(); requestAnimationFrame(fit); }, []);
   return <label class="field note-field"><span>{t('note')}</span><textarea ref={ref} name="note" data-testid="note" defaultValue={value} onInput={e => { onInput?.((e.target as HTMLTextAreaElement).value); fit(); }} /></label>;
-}
-
-/** Note, on Start here's face: the card's note alone, and Save. */
-export function openNote(id: string) {
-  openSheet(<NoteSheet key={'note' + id + Date.now()} id={id} />);
-}
-function NoteSheet({ id }: { id: string }) {
-  const tk = T(id);
-  if (!tk) return null;
-  const submit = (e: Event) => {
-    e.preventDefault();
-    const v = ((e.currentTarget as HTMLFormElement).elements.namedItem('note') as HTMLTextAreaElement).value;
-    closeSheet();
-    if (v !== (tk.note || '')) { void patchTask(id, { note: v }); toast(t('saved')); }
-  };
-  return (
-    <form onSubmit={submit} data-testid="note-sheet">
-      <h3><Title s={tk.title} /></h3>
-      <NoteField value={tk.note || ''} />
-      <div class="actions"><button class="btn primary" type="submit" data-testid="note-save">{t('save')}</button></div>
-    </form>
-  );
 }
 
 /** Whose clock a card's times are on: its place's (or the person's own, for Anywhere), one of their places', or any zone. '' is the first. */
@@ -444,7 +422,18 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
       {draft && <p class="hint">{t(hint)}</p>}
       <div class="actionbar" data-testid="task-actions">
         <button class="btn small primary" type="submit">{t('save')}</button>
-        {!draft && open && !tk.template && !wasEvent && <button class="btn small" type="button" onClick={() => openDone(id)}>{t('markDone')}</button>}
+        {/* What is done with a card sits at the top, in view while the form scrolls: played, on or off today's hand, dropped. The rarer tools follow the fields. */}
+        {draft ? null : tk.template ? <button class="btn small" type="button" onClick={() => { void cloneTemplate(id); closeSheet(); }}>{t('addToToday')}</button>
+          : open && wasEvent ? <button class="btn small" type="button" onClick={() => openHappened(id)} data-testid="task-happened">{t('happenedBtn')}</button>
+          : open ? (
+            <>
+              <button class="btn small" type="button" data-testid="task-played" onClick={() => openDone(id)}>{t('done')}</button>
+              {inPlan
+                ? <button class="btn small" type="button" data-testid="task-off-today" onClick={() => { void removeToday(id); closeSheet(); }}>{t('takeOffToday')}</button>
+                : <button class="btn small" type="button" data-testid="task-to-today" onClick={() => { void addByHand(id); closeSheet(); }}>{t('addToToday')}</button>}
+            </>
+          ) : <button class="btn small" type="button" onClick={() => { void reopen(id); closeSheet(); }}>{t('reopen')}</button>}
+        {!draft && tk.status !== 'dropped' && <DropButton tk={tk} onDrop={closeSheet} />}
       </div>
       {draft && pickOn && (
         <div class="go quiet pickfrom" data-testid="add-from">
@@ -617,48 +606,21 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
           </div>
         )}
       </More>
-      {!draft && <div class="task-tools">
+      {!draft && open && !wasEvent && (!tk.template || nextDay) && <div class="task-tools" data-testid="task-tools">
         {tk.template ? (
-          <>
-            <button class="btn small" type="button" onClick={() => { void cloneTemplate(id); closeSheet(); }}>{t('addToToday')}</button>
-            {open && nextDay && <button class="btn small" type="button" data-testid="skip-day" onClick={() => { void skipStanding(id, nextDay); toast(t('skipDayDone', { date: fmtDate(nextDay, { weekday: 'short', day: 'numeric', month: 'short' }) })); closeSheet(); }}>{t('skipDay', { date: fmtDate(nextDay, { weekday: 'short', day: 'numeric', month: 'short' }) })}</button>}
-          </>
-        ) : open && wasEvent ? (
-          <button class="btn small primary" type="button" onClick={() => openHappened(id)} data-testid="task-happened">{t('happenedBtn')}</button>
-        ) : open ? (
-          <>
-            {inPlan
-              ? <button class="btn small" type="button" onClick={() => { void removeToday(id); closeSheet(); }}>{t('takeOffToday')}</button>
-              : <button class="btn small" type="button" onClick={() => { void addByHand(id); closeSheet(); }}>{t('addToToday')}</button>}
-            <button class="btn small" type="button" onClick={() => openDoneOn(id)}>{t('doneOn')}</button>
-          </>
+          nextDay && <button class="btn small" type="button" data-testid="skip-day" onClick={() => { void skipStanding(id, nextDay); toast(t('skipDayDone', { date: fmtDate(nextDay, { weekday: 'short', day: 'numeric', month: 'short' }) })); closeSheet(); }}>{t('skipDay', { date: fmtDate(nextDay, { weekday: 'short', day: 'numeric', month: 'short' }) })}</button>
         ) : (
-          <button class="btn small" type="button" onClick={() => { void reopen(id); closeSheet(); }}>{t('reopen')}</button>
-        )}
-        {inPlan && open && (
-          <>
-            <button class="btn small" type="button" onClick={() => { void movePlan(id, -1); closeSheet(); }}>{t('earlier')}</button>
-            <button class="btn small" type="button" onClick={() => { void movePlan(id, 1); closeSheet(); }}>{t('later')}</button>
-          </>
-        )}
-        {open && !tk.template && !wasEvent && (
           <>
             <button class="btn small" type="button" onClick={() => openMove(id, moveMode)}>{t('moveTo')}</button>
             <button class="btn small" type="button" onClick={() => flows.breakDown(id)}>{t('breakItDown')}</button>
+            <button class="btn small" type="button" onClick={() => openDoneOn(id)}>{t('doneOn')}</button>
             {tk.kind === 'decision' && <button class="btn small" type="button" onClick={() => flows.decide(null, { taskId: id })}>{t('openDecision')}</button>}
             {tk.repeat && <button class="btn small" type="button" onClick={() => { void skipThisTime(id); closeSheet(); toast(t('skipped')); }}>{t('skipThisTime')}</button>}
-            {tk.repeat && <button class="btn small ghost" type="button" onClick={() => { void stopRepeating(id); closeSheet(); }}>{t('stopRepeating')}</button>}
+            {tk.repeat && <button class="btn small" type="button" onClick={() => { void stopRepeating(id); closeSheet(); }}>{t('stopRepeating')}</button>}
+            {first && !tk.started && <button class="btn small" type="button" data-testid="task-swap" onClick={() => openSwap()}>{t('swap')}</button>}
+            {first && !tk.started && <button class="btn small" type="button" data-testid="task-started-earlier" onClick={() => openStartedEarlier(id)}>{t('startedEarlier')}</button>}
+            {first && <button class="btn small" type="button" data-testid="stuck" onClick={() => flows.stuck(id)}>{t('imStuck')}</button>}
           </>
-        )}
-        {first && open && !wasEvent && (
-          <>
-            {!tk.started && <button class="btn small" type="button" data-testid="task-swap" onClick={() => openSwap()}>{t('swap')}</button>}
-            {!tk.started && <button class="btn small" type="button" data-testid="task-started-earlier" onClick={() => openStartedEarlier(id)}>{t('startedEarlier')}</button>}
-            <button class="btn small" type="button" data-testid="stuck" onClick={() => flows.stuck(id)}>{t('imStuck')}</button>
-          </>
-        )}
-        {tk.status !== 'dropped' && (
-          <DropButton tk={tk} onDrop={closeSheet} />
         )}
       </div>}
       {tk.status === 'done' && tk.doneDay && (

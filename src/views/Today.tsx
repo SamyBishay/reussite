@@ -4,8 +4,8 @@ import { signal } from '@preact/signals';
 import { today, settings, currentStay, places, hereZone, clockNow } from '../app/store';
 import { T, dayCards, dayDoc, whereOf, candidates, carriedOn, cardsOn, minutesOn, isOpen, appointmentsToAsk, decisionsToCheck, personal, planEst, isWaiting, dayOrderOf, hasLogged, nudges, type T as Tk } from '../app/model';
 import { startTask, addToday, setPlanOrder, reopen, removeToday, movePlan, setFirst, makeStartHere, notNow } from '../app/actions';
-import { openTask, openDone, pauseTimer, openPick, openMove, openNote, flows, DropButton } from '../app/sheets';
-import { Title, Meta, GoLink, timerLabel, openSheet, closeSheet } from '../app/ui';
+import { openTask, openDone, pauseTimer, openPick, openMove, flows, DropButton } from '../app/sheets';
+import { Title, Meta, GoLink, timerLabel } from '../app/ui';
 import { ChainFold } from '../app/ChainFold';
 import { DoneFold } from '../app/DoneFold';
 import { Clock } from '../app/Clock';
@@ -71,21 +71,10 @@ const NotNow = ({ id, others }: { id: string; others: number }) =>
 /** The appointment it is time to leave for while Start here is a card, which stays. */
 type Leave = { time: string; title: string };
 
-function CardMore({ tk, first = false }: { tk: Tk; first?: boolean }) {
-  const show = () => openSheet(
-    <div data-testid="first-options">
-      <h3><Title s={tk.title} /></h3>
-      <button class="btn" type="button" onClick={() => openTask(tk.id, 'matrix', first)}>{t('details')}</button>
-      <DropButton tk={tk} question onDrop={closeSheet} />
-    </div>
-  );
-  return <button type="button" class="btn small ghost" data-testid="first-more" aria-label={t('moreLabel')} aria-haspopup="dialog" onClick={show}>⋯</button>;
-}
-
 /**
  * Start here (15 Nov: fewer buttons on the face). One main row: Start (Continue once time is logged; Pause while it runs) and Played; one quiet row:
- * Note, Move, Not now, More, and I'm stuck only for a card that was paused or carried over. A tap on the card opens its sheet, which holds the rest
- * (Swap, I started earlier, I'm stuck, the whole form). `tests/e2e/taps.spec.ts` keeps every quick change within the taps it took before.
+ * Move, Not now, Drop it (always, running or not), and I'm stuck only for a card that was paused or carried over. A tap on the card opens its sheet, which holds the rest
+ * (its note, Swap, I started earlier, I'm stuck, the whole form). `tests/e2e/taps.spec.ts` keeps every quick change within the taps it took before.
  */
 function FirstCard({ tk, others, leave }: { tk: Tk; others: number; leave?: Leave }) {
   const run = !!tk.started;
@@ -119,10 +108,9 @@ function FirstCard({ tk, others, leave }: { tk: Tk; others: number; leave?: Leav
         )}
       </div>
       <div class="go quiet">
-        <button class="btn small ghost" type="button" data-testid="first-note" onClick={() => openNote(tk.id)}>{t('note')}</button>
         {!run && <button class="btn small ghost" type="button" data-testid="first-move" onClick={() => openMove(tk.id)}>{t('moveShort')}</button>}
         <NotNow id={tk.id} others={others} />
-        {!run && <CardMore tk={tk} first />}
+        <DropButton key={tk.id} tk={tk} />
         {stuckOnFace && <button class="btn small ghost" type="button" onClick={() => flows.stuck(tk.id)} data-testid="stuck">{t('imStuck')}</button>}
       </div>
       {!run && hasGo && <p class="hint">{t('openingStartsTimer')}</p>}
@@ -146,7 +134,7 @@ function FixedFirst({ tk, time, leave, others }: { tk: Tk; time: string; leave: 
           <button class="btn" type="button" data-testid="start-played" onClick={() => openDone(tk.id)}>{t('done')}</button>
         </div>
       )}
-      <div class="go quiet"><NotNow id={tk.id} others={others} /></div>
+      <div class="go quiet"><NotNow id={tk.id} others={others} />{!tk.template && <DropButton key={tk.id} tk={tk} />}</div>
     </section>
   );
 }
@@ -155,7 +143,7 @@ function FixedFirst({ tk, time, leave, others }: { tk: Tk; time: string; leave: 
 function SuggestCard({ tk, played, others }: { tk: Tk; played: boolean; others: number }) {
   const start = async () => { await addToday(tk.id, true); await startTask(tk.id); };
   return (
-    <section class="first focus" data-testid="first" data-task={tk.id}>
+    <section class="first focus tap" data-testid="first" data-task={tk.id} onClick={openFromBody(tk.id)} tabIndex={0} onKeyDown={openOnKey(tk.id)}>
       {played && <Rings />}
       <div class="top"><p class="eyebrow">{t('startHere')}</p></div>
       {played && <p class="hint" style="margin:0"><b>{t('listPlayed')}</b> {t('allDone')}</p>}
@@ -170,13 +158,13 @@ function SuggestCard({ tk, played, others }: { tk: Tk; played: boolean; others: 
       <div class="go quiet">
         {!played && <button class="btn small ghost" type="button" onClick={openPlanDay} data-testid="checkin">{t('planTheDay')}</button>}
         <NotNow id={tk.id} others={others} />
-        <CardMore tk={tk} />
+        <DropButton key={tk.id} tk={tk} />
       </div>
     </section>
   );
 }
 
-/** A tap on the body of Start here (running or not) or of a running row opens its sheet; a timer keeps running. Buttons, links and fields inside it keep their own meaning. */
+/** A tap on the body of a card (Start here, a row of the hand) opens its sheet; a timer keeps running. Buttons, links and fields inside it keep their own meaning. */
 const openFromBody = (id: string, first = false) => (e: MouseEvent) => {
   if ((e.target as Element).closest('button, a, input, select, textarea, summary, label, .grip')) return;
   openTask(id, 'matrix', first);
@@ -192,10 +180,10 @@ function Row({ tk, n, k, optional, at, shown }: { tk: Tk; n: number; k: string; 
   const done = tk.status === 'done', run = !!tk.started;
   const isToday = k === today.value;
   return (
-    <li {...(done ? {} : { 'data-sort': '' })} class={'row' + (done ? ' done' : '') + (run ? ' running' : '') + (optional ? ' optional' : '')} data-row={tk.id} data-task={tk.id} onClick={run ? openFromBody(tk.id) : undefined}>
+    <li {...(done ? {} : { 'data-sort': '' })} class={'row' + (done ? ' done' : '') + (run ? ' running' : '') + (optional ? ' optional' : '')} data-row={tk.id} data-task={tk.id} onClick={openFromBody(tk.id)}>
       <span class={'num' + (done ? ' suit-' + tk.suit : '')} aria-hidden="true">{done ? settings.value.suits[tk.suit]?.glyph : n}</span>
       <div class="body">
-        <p class="t"><Title s={tk.title} />{optional && <> <span class="tag">{t('ifRoom')}</span></>}</p>
+        <p class="t"><button class="rowopen" type="button" onClick={() => openTask(tk.id)} data-testid="details"><Title s={tk.title} /></button>{optional && <> <span class="tag">{t('ifRoom')}</span></>}</p>
         <p class="meta"><Meta tk={tk} />{run && <><span aria-hidden="true">·</span><Clock tk={tk} /></>}{at && !run && !done && !tk.at && <><span aria-hidden="true">·</span><span class="proj-at" data-testid="proj-at" title={t('projectedAt', { t: at })}>{t('projectedAt', { t: at })}</span></>}{!done && (tk.link || tk.prompt || tk.app) && <><span aria-hidden="true">·</span><GoLink tk={tk} variant="inline" /></>}</p>
         {!done && <ChainFold tk={tk} />}
         {tk.resume && !done && <p class="resume">{t('resume', { text: tk.resume })}</p>}
@@ -212,7 +200,7 @@ function Row({ tk, n, k, optional, at, shown }: { tk: Tk; n: number; k: string; 
           </>
           : run ? <><button class="icon-btn" type="button" onClick={() => pauseTimer(tk.id)} aria-label={t('pause')}>❚❚</button><button class="icon-btn ok" type="button" onClick={() => openDone(tk.id)} aria-label={t('done')}>✓</button></>
             : <><button class="icon-btn" type="button" onClick={() => void makeStartHere(tk.id)} aria-label={t('startHere')} title={t('startHere')} data-testid="row-first">{TO_TOP}</button><button class="icon-btn" type="button" onClick={() => startTask(tk.id)} aria-label={timerLabel(tk)} data-testid="row-start">▶</button><button class="icon-btn ok" type="button" onClick={() => openDone(tk.id)} aria-label={t('done')} data-testid="row-done">✓</button></>}
-        <button class="icon-btn" type="button" onClick={() => openTask(tk.id)} aria-label={t('details')} data-testid="details">⋯</button>
+        {!done && <DropButton key={tk.id} tk={tk} testid="row-drop" />}
       </div>
     </li>
   );

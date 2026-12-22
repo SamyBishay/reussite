@@ -19,16 +19,9 @@ export function ConfirmButton({ label, confirmLabel, onConfirm, testid, cls = 'b
   );
 }
 
-/** Drop a step, on a second tap: the step's sheet, the Start here cards, a step waited for, a carried card. `onDrop` runs once it is dropped. */
-export function DropButton({ tk, onDrop, testid = 'drop', question = false }: { tk: Tk; question?: boolean; onDrop?: () => void; testid?: string }) {
+/** Drop a step, on a second tap: the face of Start here and of every row of the hand, the top of the card's sheet, a card in the Matrix's lists, a step waited for, a carried card. `onDrop` runs once it is dropped. */
+export function DropButton({ tk, onDrop, testid = 'drop' }: { tk: Tk; onDrop?: () => void; testid?: string }) {
   const drop = () => dropTask(tk.id).then(f => { toast(droppedLine(f)); onDrop?.(); });
-  // Opening Start here's overflow is the first tap. Name the action before offering the second.
-  if (question) return (
-    <div class="drop-choice">
-      <span id="drop-question">{t(tk.repeat ? 'confirmDropSeries' : 'confirmDropCard')}</span>
-      <button type="button" class="btn small" aria-describedby="drop-question" data-testid={testid} onClick={drop}>{t('dropAgain')}</button>
-    </div>
-  );
   return (
     <ConfirmButton testid={testid} label={tk.repeat ? t('dropSeries') : t('dropIt')} confirmLabel={t('dropAgain')}
       onConfirm={drop} />

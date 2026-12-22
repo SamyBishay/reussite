@@ -81,7 +81,7 @@ Today shows the first card of your hand under **Start here**. It shows the card'
 
 - **Start the timer** begins the timer. It reads **Continue** once the card has time logged, and **Just start the timer** when the card has an app or a link (the link's own button opens it and starts the timer too).
 - **Played** plays the card. If you did not time it, it asks how long it took. This is also how you play a card you finished earlier.
-- **Note** opens just the note. **Move** and **Not now** are beside it. Tap **⋯** for details or to drop the card. **Yes** confirms the drop and sends the card to the Cemetery.
+- Under them, smaller: **Move**, **Not now** and **Drop it** (a second tap confirms; the card waits in the Cemetery). Every card of the hand has **Drop it** on it.
 - **I'm stuck** is on the face only when you paused the card or it came over from yesterday. Otherwise it is in the card's sheet.
 
 **You choose what is under Start here.**
@@ -90,7 +90,7 @@ Today shows the first card of your hand under **Start here**. It shows the card'
 - **Not now** passes it: the next card takes its place at once, with nothing asked. It is not a drop: the card stays in today's hand, keeps its slot and deadline, and goes to the back of the line. It comes round again once the others have had their turn. A running timer is paused. When it is the only card left, Réussite says so and keeps it there.
 - What you passed or chose counts for that day only, and it is the same on your other devices.
 
-**Tap the card** to open its sheet. It has the rest: **Swap**, **I started earlier** (forgot to start the timer? two taps), **I'm stuck**, and everything about the card.
+**Tap the card**, or any card of the hand, to open its sheet. **Save**, **Played**, **Take off today** and **Drop it** are at the top. Below are its note and the rest: **Swap**, **I started earlier** (forgot to start the timer? two taps), **I'm stuck**, and everything about the card.
 
 **Move** opens one sheet for every kind of move: the four boxes (Now, Protect, Quick, Later), then **Plan it on…** with Tomorrow and the next five days, and **Take off today** when the card is in today's hand. Moving a card to tomorrow is two taps, without leaving the screen.
 

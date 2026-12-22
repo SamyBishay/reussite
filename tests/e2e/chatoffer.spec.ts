@@ -49,6 +49,7 @@ test('connector on, no key: Plan the day and the review banner offer the chat, a
   // Today has no Plan-in-your-AI-chat button (2026-11-01): Home's card is where it is offered. The review banner keeps its own.
   await expect(page.getByTestId('today-plan-chat')).toHaveCount(0);
   await expect(page.getByTestId('today-adder-chat')).toHaveCount(0);
+  await page.getByTestId('attention-toggle').click();
   const review = page.getByTestId('review-chat');
   await expect(review).toHaveText('Review in your AI chat');
   await review.click();
@@ -74,6 +75,7 @@ test('with a key on the device, or with the connector off, the offer is not show
   await expect(page.getByTestId('home-plan')).toBeVisible();
   await expect(page.getByTestId('home-plan-chat')).toHaveCount(0);
   await goTab(page, 'today');
+  await page.getByTestId('attention-toggle').click();
   await expect(page.getByTestId('review-card')).toBeVisible();
   await expect(page.getByTestId('review-chat')).toHaveCount(0);
 });
@@ -92,6 +94,7 @@ test('in French the offer and its sentence are French, and fit at 320px', async 
   await expect(page.locator('.toast')).toContainText('dites « Distribue ma journée avec Réussite »');
   await noSideways(page, 'home with the offer, 320px');
   await goTab(page, 'today');
+  await page.getByTestId('attention-toggle').click();
   await expect(page.getByTestId('review-chat')).toHaveText('La faire dans votre chat IA');
   await noSideways(page, 'today with the offers, 320px');
 });

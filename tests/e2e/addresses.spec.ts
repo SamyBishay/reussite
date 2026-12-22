@@ -325,7 +325,7 @@ test('the Google Takeout import shows its summary first, adds what is new, and a
 test('a standing obligation chooses what the planner offers', async ({ page }) => {
   await newStep(page, 'See a friend');
   await openStep(page, 'See a friend');
-  await sheet(page).locator('details.more summary').click();
+  await sheet(page).getByTestId('task-more').locator('summary').click();
   await expandSheet(page);
   await expect(sheet(page).getByTestId('offer')).toHaveCount(0); // only a standing obligation offers
   await sheet(page).locator('input[name=template]').check();
@@ -338,7 +338,7 @@ test('a standing obligation chooses what the planner offers', async ({ page }) =
   await page.goto('/#projects');
   await page.getByText('Standing items').click();
   await page.locator('[data-task]').filter({ hasText: 'See a friend' }).first().getByRole('button').first().click();
-  await sheet(page).locator('details.more summary').click();
+  await sheet(page).getByTestId('task-more').locator('summary').click();
   await expandSheet(page);
   await expect(sheet(page).getByTestId('feeds-select')).toHaveCount(0);
   await expandSheet(page);

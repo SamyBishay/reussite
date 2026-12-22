@@ -139,6 +139,7 @@ test('Make it a decision opens the decision with the step, on today’s list', a
 
 test('Today and the bell offer the same cards, with no bulk carry', async ({ page }) => {
   await start(page);
+  await page.getByTestId('attention-toggle').click();
   await expect(page.getByTestId('carry-card')).toContainText('Some cards from yesterday are still open');
   expect((await doc(page, 'days', TODAY)).plan).toEqual(['bank']);
   await page.getByTestId('carry-open').click();
@@ -157,6 +158,7 @@ test('a passed appointment is one small card on the bell page and on Today: Happ
   await page.getByTestId('home-bell').click();
   await expect(page.getByTestId('missed-card')).toContainText('“Call the dentist” was on Sun 25 at 14:00.');
   await page.getByTestId('tab-today').click();
+  await page.getByTestId('attention-toggle').click();
   await page.getByTestId('missed-done').click(); // Happened: played on its own day
   await expect(page.getByTestId('missed-card')).toContainText('Call the bank');
   expect(await doc(page, 'tasks', 'call')).toMatchObject({ status: 'done', doneDay: YESTERDAY });

@@ -22,7 +22,7 @@ La page **Notifications** liste tout ce qui attend, et pas seulement le plus pre
 
 ## La boîte unique
 
-Écrivez ou dictez une ligne en bas. En anglais ou en français, comme vous voulez ; les accents et les majuscules n’ont pas d’importance. Si aucune IA n’est connectée, un bouton rond **?** se trouve à côté de la boîte : il ouvre **Ce que vous pouvez écrire**, la liste ci-dessous, et toucher un exemple le met dans la boîte.
+Écrivez ou dictez une ligne en bas. Touchez **+** dans la même barre pour remplir une carte à la main. Le texte en cours reste dans la boîte. En anglais ou en français, comme vous voulez ; les accents et les majuscules n’ont pas d’importance. Si aucune IA n’est connectée, un bouton **?** se trouve à côté de la boîte : il ouvre **Ce que vous pouvez écrire**, la liste ci-dessous, et toucher un exemple le met dans la boîte.
 
 **Ajouter une carte.** Écrivez-la simplement : « appeler la banque demain », « dentiste vendredi 14h ». Un « ajouter », « je dois », « il faut », « ne pas oublier de », « add » ou « remind me to » au début est laissé de côté, comme le tiret ou le numéro d’une liste. Une ligne courte sans verbe va dans votre boîte de réception. Une longue phrase devient aussi une carte, telle que vous l’avez écrite.
 

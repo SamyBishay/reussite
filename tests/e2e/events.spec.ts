@@ -92,6 +92,7 @@ test('a nudge shows from its day, with three answers; a step can be turned into 
 
   // It leaves the list and is never Start here; the nudge row asks about it, once.
   await expect(page.getByTestId('first')).not.toContainText('Hear back from the bank');
+  await page.getByTestId('attention-toggle').click();
   const nudge = page.getByTestId('nudge-row');
   await expect(nudge).toHaveCount(1);
   await expect(nudge).toContainText('Check: Hear back from the bank');
@@ -120,6 +121,7 @@ for (const width of [320, 375, 430]) {
     await page.setViewportSize({ width, height: 800 });
     const long = 'The very long confirmation from the notary’s clerk about the second signature on the sale';
     await makeChain(page, long, day(-1), true);
+    await page.getByTestId('attention-toggle').click();
     await noSideways(page, 'today with a nudge');
     await expect(page.getByTestId('nudge-row')).toBeVisible();
     await goTab(page, 'projects');

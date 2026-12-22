@@ -297,6 +297,7 @@ test.describe('an install from before', () => {
       await page.goto('/');
       await everything(page, 'schema ' + schema);
       await page.goto('/#today');
+      await page.getByTestId('attention-toggle').click();
       await expect(page.getByTestId('review-card')).toBeVisible();
       await dealTheDay(page);
       await expect(page.getByTestId('sheet').locator('[data-testid^=ci-]').first()).toBeVisible();

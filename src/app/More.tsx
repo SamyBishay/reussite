@@ -1,5 +1,5 @@
 // The two folds the app uses to keep forms and Settings calm. `More` holds a form's optional fields, folded, after the
-// essentials; its summary says "More" and, when something inside has a value, how many ("More · 2 set"), so nothing
+// essentials. Named groups show a preview of the fields. Other forms show a count ("More · 2 set"), so nothing
 // that is set is hidden without a hint. `Fold` is one Settings section, a heading that opens. Both are native
 // <details>: the keyboard and screen readers get them for free, and the open state lives in the DOM, so a re-render
 // of the form never closes what the person opened.
@@ -9,10 +9,10 @@ import { t } from '../i18n';
 /** How many of these values are set (anything but empty, false, null, 0 or an empty list). */
 export const countSet = (...vs: unknown[]): number => vs.filter(v => (Array.isArray(v) ? v.length > 0 : typeof v === 'string' ? v.trim() !== '' : !!v)).length;
 
-export function More({ n = 0, children, testid = 'more', open }: { n?: number; children: ComponentChildren; testid?: string; open?: boolean }) {
+export function More({ n = 0, children, testid = 'more', open, title, preview }: { title?: string; preview?: string; n?: number; children: ComponentChildren; testid?: string; open?: boolean }) {
   return (
-    <details class="more" data-testid={testid} open={open}>
-      <summary>{t('moreLabel')}{n > 0 && <span class="more-n" data-testid={testid + '-count'}> · {t('moreSet', { n })}</span>}</summary>
+    <details class={title ? 'more task-group' : 'more'} data-testid={testid} open={open}>
+      <summary>{title ?? t('moreLabel')}{preview && <span class="group-preview">{preview}</span>}{n > 0 && <span class="more-n" data-testid={testid + '-count'}> · {t('moreSet', { n })}</span>}</summary>
       {children}
     </details>
   );

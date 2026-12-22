@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { importSample, addCard, goTab, noSideways, expandSettings } from './helpers';
 
-// The matrix as four boxes in a 2x2 grid at every width: three compact cards each and "View all", the sheet with the whole quadrant, and every card folded at the bottom.
+// The matrix as four boxes in a 2x2 grid at every width: two compact cards each and "View all", the sheet with the whole quadrant, and every card folded at the bottom.
 const sheet = (page: Page) => page.getByTestId('sheet');
 const count = async (page: Page, k: number) => Number(await page.getByTestId('quad-count' + k).textContent());
 
@@ -15,24 +15,24 @@ async function crowded(page: Page): Promise<number> {
   throw new Error('no quadrant holds more than three cards');
 }
 
-test('each box shows its first three cards and a View all button only when there are more', async ({ page }) => {
+test('each box shows its first two cards and a View all button only when there are more', async ({ page }) => {
   const k = await crowded(page);
   const n = await count(page, k);
   const box = page.getByTestId('quad' + k);
-  await expect(box.locator('.item')).toHaveCount(3);
+  await expect(box.locator('.item')).toHaveCount(2);
   await expect(page.getByTestId('quad-all' + k)).toHaveText('View all ' + n);
-  // A box with three cards or fewer has no button, and nothing hides in it.
+  // A box with two cards or fewer has no button, and nothing hides in it.
   for (const j of [1, 2, 3, 4]) {
     const m = await count(page, j);
-    await expect(page.getByTestId('quad' + j).locator('.item')).toHaveCount(Math.min(m, 3));
-    await expect(page.getByTestId('quad-all' + j)).toHaveCount(m > 3 ? 1 : 0);
+    await expect(page.getByTestId('quad' + j).locator('.item')).toHaveCount(Math.min(m, 2));
+    await expect(page.getByTestId('quad-all' + j)).toHaveCount(m > 2 ? 1 : 0);
   }
   // Each box says what it is and how many it holds on one line; what it means is its tooltip. A card is compact: its suit, its title and ⇄ (15 Nov), no other button.
   await expect(box.locator('h3')).toBeVisible();
   await expect(box.locator('header')).toHaveAttribute('title', /.+/);
   await expect(box.locator('small')).toHaveCount(0);
   await expect(box.getByTestId('move-btn')).toHaveCount(0);
-  await expect(box.getByTestId('mini-move')).toHaveCount(3);
+  await expect(box.getByTestId('mini-move')).toHaveCount(2);
   const h = await box.locator('header').boundingBox(), c = await page.getByTestId('quad-count' + k).boundingBox();
   expect(Math.abs(c!.y + c!.height / 2 - (h!.y + h!.height / 2))).toBeLessThan(h!.height / 2);
 });
@@ -64,12 +64,12 @@ test('View all opens the quadrant in a sheet, whole, with the same move button',
   await expect(page.getByTestId('quad-count' + k)).toHaveText(String(n - 1));
 });
 
-test('an empty quadrant says what it is for in one line', async ({ page }) => {
+test('an empty quadrant has its count without a paragraph', async ({ page }) => {
   await page.goto('/#matrix');
   await expect(page.getByTestId('quad1')).toBeVisible();
   for (const k of [1, 2, 3, 4]) {
     await expect(page.getByTestId('quad-count' + k)).toHaveText('0');
-    await expect(page.getByTestId('quad' + k).locator('.quad-empty')).toHaveCount(1);
+    await expect(page.getByTestId('quad' + k).locator('.quad-empty')).toHaveCount(0);
     await expect(page.getByTestId('quad' + k).locator('.item')).toHaveCount(0);
   }
 });

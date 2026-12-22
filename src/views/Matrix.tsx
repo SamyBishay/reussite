@@ -25,7 +25,7 @@ import { areaOfStep, showsInArea } from '../app/areas';
 const META: Record<number, [Key, Key]> = { 1: ['qNowSub', 'qNowHint'], 2: ['qProtectSub', 'qProtectHint'], 3: ['qQuickSub', 'qQuickHint'], 4: ['qLaterSub', 'qLaterHint'] };
 const QUADS: Quadrant[] = [1, 2, 3, 4];
 /** How many cards a box shows before "View all". */
-const PEEK = 3;
+const PEEK = 2;
 /** The search (the field at the top of the Matrix: it narrows the four boxes, their View all sheets and the All cards list) and the project and suit filters of All cards. */
 const filters = signal({ q: '', project: '', suit: '' });
 
@@ -117,7 +117,7 @@ function QuadSheet({ k }: { k: Quadrant }) {
   );
 }
 
-/** One quadrant: its name and how many (what it means is its tooltip), the first three cards and a button for the rest. A card dropped on it moves there. */
+/** One quadrant: its name and how many (what it means is its tooltip), the first two cards and a button for the rest. A card dropped on it moves there. */
 function Box({ k, items, planSet, over, setOver }: { k: Quadrant; items: T[]; planSet: Set<string>; over: number | null; setOver: (k: number | null) => void }) {
   const searching = queryWords(filters.value.q).length > 0;
   return (
@@ -129,7 +129,7 @@ function Box({ k, items, planSet, over, setOver }: { k: Quadrant; items: T[]; pl
         <span class="count" data-testid={'quad-count' + k}>{items.length}</span>
       </header>
       {items.length === 0
-        ? <p class="hint quad-empty">{searching ? t('searchBoxNone') : t(META[k]![1])}</p>
+        ? searching && <p class="hint quad-empty">{t('searchBoxNone')}</p>
         : <ul class="items">{items.slice(0, PEEK).map(x => <li key={x.id}><Mini tk={x} planned={planSet.has(x.id)} /></li>)}</ul>}
       {items.length > PEEK && <button class="linklike quad-more" type="button" data-testid={'quad-all' + k} onClick={() => openSheet(<QuadSheet k={k} />)}>{t('viewAllN', { n: items.length })}</button>}
     </section>
@@ -197,7 +197,7 @@ export function Matrix() {
     <div>
       <SearchField />
       <CommandBox scope={{ kind: 'matrix' }} compact />
-      <ReviewBanner day={today.value} testid="matrix-review-card" chatTestid="matrix-review-chat" />
+      <ReviewBanner compact day={today.value} testid="matrix-review-card" chatTestid="matrix-review-chat" />
       {searching && all.length === 0 && <p class="hint matrix-none" role="status" data-testid="matrix-search-none">{t('matrixSearchNone', { q: filters.value.q.trim() })}</p>}
       <div class="matrix" data-testid="matrix">
         {QUADS.map(k => <Box key={k} k={k} items={qs[k]!} planSet={planSet} over={over} setOver={setOver} />)}

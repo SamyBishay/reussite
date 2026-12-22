@@ -30,6 +30,8 @@ async function load(page: Page, o: { timed?: boolean; language?: string } = {}) 
   await expect(page.getByTestId('sheet')).toBeHidden();
   await page.getByTestId('tab-today').click();
   await expect(page.getByTestId('first')).toContainText('Answer the landlord');
+  await expect(page.getByTestId('attention')).toHaveJSProperty('open', false);
+  await page.getByTestId('attention-toggle').evaluate(el => (el as HTMLElement).click());
   await expect(page.getByTestId('review-card')).toBeVisible();
 }
 

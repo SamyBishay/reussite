@@ -8,11 +8,10 @@ import { today, readOnly, viewingElsewhere, settings } from '../app/store';
 import { suitsLine, dismissSuitsLine } from '../app/onboarding';
 import { SUIT_ORDER } from '../data/settings';
 import { decisionsToCheck, carriedOn, greetingNow, appointmentsToAsk } from '../app/model';
-import { reviewDue } from '../app/ReviewBanner';
+import { reviewDue, ReviewBanner } from '../app/ReviewBanner';
 import { openCarried, MissedCard } from '../app/CarryUi';
 import { KeyCard } from '../app/SyncSettings';
 import { syncOn, keySaved } from '../app/sync';
-import { startReview } from '../flows/reviewai';
 import { openCheckin } from '../flows/checkin';
 import { openPlanDay } from '../flows/morning';
 import { openClose } from '../flows/close';
@@ -44,7 +43,7 @@ export function entries(): Entry[] {
   if (carriedOn(k).length) add('carry:' + k, <div class="banner" data-testid="carry-nudge"><p>{t('carryText')}</p><button class="btn small" type="button" onClick={openCarried}>{t('carryButton')}</button></div>);
   const missed = appointmentsToAsk()[0];
   if (missed) add('missed:' + missed.id, <MissedCard key={missed.id} id={missed.id} on={missed.day} onNext={() => {}} />);
-  if (reviewDue(k)) add('review:' + k, <div class="banner" data-testid="review-card"><p>{t('reviewToday')}</p><button class="btn small" type="button" onClick={startReview}>{t('startReview')}</button><ChatOffer what="review" small testid="review-chat" /></div>);
+  if (reviewDue(k)) add('review:' + k, <ReviewBanner day={k} />);
   const g = greetingNow.value;
   if (g?.kind === 'plan') {
     add('plan:' + k, (

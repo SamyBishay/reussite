@@ -65,9 +65,9 @@ Si vous utilisez le connecteur et n’avez pas de clé, Réussite ne fait aucun 
 
 ## Échéances, rendez-vous et créneaux
 
-Une carte peut porter trois choses différentes, chacune dans son propre champ de la fiche :
+Ouvrez **Dates et horaires** sur une carte pour régler ces trois horaires.
 
-- **Pour le** est une échéance, un jour et, si vous voulez, une heure : la carte doit être jouée d’ici là. Elle n’entre jamais dans le calendrier et ne quitte jamais votre paquet. Quand l’heure est passée aujourd’hui, la carte reste dans Aujourd’hui et dit « était pour 17:00 », dans la couleur ordinaire. Après le jour, elle dit « reportée », pas « en retard ». Une échéance dans les trois semaines demande un créneau avant elle : tant qu’elle n’en a pas, la carte dit **Créneau à fixer avant …**, et la fiche du créneau vous prévient si celui que vous choisissez finit après l’échéance.
+- **Pour le** est une échéance, un jour et, si vous voulez, une heure : la carte doit être jouée d’ici là. Elle n’entre jamais dans le calendrier et ne quitte jamais votre paquet. Quand l’heure est passée aujourd’hui, la carte reste dans Aujourd’hui et dit « était pour 17:00 », dans la couleur ordinaire. Après le jour, elle dit « reportée », pas « en retard ». Si une échéance dans les trois semaines demande un créneau, touchez **Fixer un créneau** à côté de la date. La fiche vous prévient si le créneau finit après l’échéance. Touchez la date pour la modifier.
 - **À** est un rendez-vous, quelque chose qui a lieu à cette heure : un appel, une visite, un déjeuner. Il va dans le calendrier et les rappels. Si son heure passe sans qu’il soit joué, il reste sur son propre jour marqué **manqué** et n’est jamais reporté. Une petite carte demande une fois : **C’est fait** (joué ce jour-là) ou **Manqué**, puis **Nouvel horaire** (un nouveau rendez-vous ; l’ancien est gardé comme manqué) ou **Retirer**. Elle le demande aussi les jours suivants, tant que vous n’avez pas répondu.
 - **Créneau** est du temps que vous mettez de côté pour travailler sur la carte : un jour, un début et une durée. Distribuer la journée donne un créneau à chaque carte de la main. Il peut bouger, il y en a un seul par carte, et ce n’est pas un rendez-vous. Une carte avec un créneau est dans la main de ce jour-là : fixez-en un pour vendredi et la carte passe dans la main de vendredi ; retirez-la de cette main et le créneau s’enlève aussi. Quand il est passé et que la carte est toujours ouverte, la carte dit **créneau passé** et rien d’autre ne change : elle reste dans la main du jour et on ne vous demande pas de la replanifier. Touchez la pastille si vous voulez lui donner un nouveau créneau. La fiche garde un petit journal des endroits où le créneau est passé.
 
@@ -79,7 +79,7 @@ Aujourd’hui montre la première carte de votre main sous **Commencez ici**. El
 
 - **Lancer le chrono** démarre le chrono. Il devient **Reprendre** quand la carte a déjà du temps enregistré, et **Lancer seulement le chrono** quand la carte a une appli ou un lien (le bouton du lien l’ouvre alors et lance aussi le chrono).
 - **Jouée** joue la carte. Si vous ne l’avez pas chronométrée, Réussite demande combien de temps ça a pris. C’est aussi la façon de jouer une carte que vous avez terminée plus tôt.
-- Dessous, plus petits : **Note** (ouvre la note de la carte seule), **Déplacer**, **Pas maintenant** et **Abandonner** (un second toucher confirme ; la carte attend au cimetière).
+- **Note** ouvre la note seule. **Déplacer** et **Pas maintenant** sont à côté. Touchez **⋯** pour voir les détails ou abandonner la carte. **Oui** confirme l’abandon et envoie la carte au cimetière.
 - **Je bloque** n’est sur la face que si vous avez mis la carte en pause ou si elle vient d’hier. Sinon, il est dans la fiche de la carte.
 
 **C’est vous qui choisissez la carte sous Commencez ici.**
@@ -94,7 +94,9 @@ Aujourd’hui montre la première carte de votre main sous **Commencez ici**. El
 
 Commencez ici est toujours là : quand plus rien n’est ouvert dans la main du jour, la carte montre celle que votre paquet choisirait ensuite, avec **Lancer le chrono**, **La mettre en premier** et **Choisir dans votre paquet**.
 
-Le haut d’Aujourd’hui reste court, pour que Commencez ici tienne en entier sur un petit téléphone, même un dimanche avec l’encadré de la revue au-dessus. La date est dans la barre du haut, avec le temps chronométré aujourd’hui à côté, en petit (omis quand il n’y a pas la place). Dessous, le sélecteur de jour tient sur une ligne : **‹ Aujourd’hui ›**. Les flèches ne bougent jamais, vous pouvez donc toucher le même endroit encore et encore pour avancer d’un jour à la fois. Loin d’aujourd’hui, l’étiquette est le jour (« mer. 4 nov. ») et une petite pastille **↩ Aujourd’hui** à côté vous y ramène ; touchez l’étiquette pour choisir une date.
+Sous votre main, **À voir** regroupe les décisions à vérifier, les rappels, la revue hebdomadaire, les rendez-vous passés et les cartes d’hier. Le nombre indique combien de questions vous attendent. Touchez la rubrique pour y répondre. L’heure de départ pour un rendez-vous reste visible sur la carte en cours.
+
+La date est dans la barre du haut, avec le temps chronométré aujourd’hui à côté, en petit (omis quand il n’y a pas la place). Dessous, le sélecteur de jour tient sur une ligne : **‹ Aujourd’hui ›**. Les flèches ne bougent jamais, vous pouvez donc toucher le même endroit encore et encore pour avancer d’un jour à la fois. Loin d’aujourd’hui, l’étiquette est le jour (« mer. 4 nov. ») et une petite pastille **↩ Aujourd’hui** à côté vous y ramène ; touchez l’étiquette pour choisir une date.
 
 La main du jour, ce sont les cartes du jour, y compris ce qui est à heure fixe : le dentiste à 15 h est une carte de la main, avec son heure, et c’est la même carte que sur le calendrier. Changer l’une, c’est changer l’autre.
 
@@ -114,7 +116,7 @@ Vous pouvez faire glisser une carte par sa poignée pour changer l’ordre de la
 
 Quand vous jouez une carte que d’autres attendaient, la suivante prend sa place juste après elle dans la main.
 
-Si vous avez donné à une chose que vous attendez un jour où vous la redemander, une ligne **Vérifier : …** apparaît dans Aujourd’hui à partir de ce jour, et y reste jusqu’à votre réponse. **C’est arrivé** demande quel jour et libère les cartes qui suivent. **Toujours en attente** redemande dans 3 jours, dans une semaine ou un jour de votre choix. **Abandonner** renonce à attendre. Ce n’est jamais une carte de la main, et sans jour elle ne se présente jamais toute seule.
+Si vous avez donné à une chose que vous attendez un jour où vous la redemander, une ligne **Vérifier : …** apparaît sous **À voir** dans Aujourd’hui à partir de ce jour, et y reste jusqu’à votre réponse. **C’est arrivé** demande quel jour et libère les cartes qui suivent. **Toujours en attente** redemande dans 3 jours, dans une semaine ou un jour de votre choix. **Abandonner** renonce à attendre. Ce n’est jamais une carte de la main, et sans jour elle ne se présente jamais toute seule.
 
 ## Pause et blocage
 
@@ -153,7 +155,7 @@ Réussite énonce des faits (« 4 cartes, 2 h 10 »). Il ne vante jamais vot
 
 ## La revue de la semaine
 
-Sur un Réussite tout neuf, la revue attend. Elle commence quand votre paquet a une semaine et compte dix cartes, ou quand vous en avez fait une (**Réglages → Méthode → Commencer la revue** l’ouvre n’importe quel jour). D’ici là, il n’y a pas d’encadré de revue dans Aujourd’hui ni dans la matrice, pas de ligne derrière la cloche, pas de notification. Si vous utilisiez déjà Réussite avant ce changement, rien ne change : une fois par semaine (le dimanche par défaut), Aujourd’hui et la [matrice](matrix.md) montrent en haut une boîte **Commencer la revue**, et la cloche la liste.
+Sur un Réussite tout neuf, la revue attend. Elle commence quand votre paquet a une semaine et compte dix cartes, ou quand vous en avez fait une (**Réglages → Méthode → Commencer la revue** l’ouvre n’importe quel jour). D’ici là, il n’y a pas d’encadré de revue dans Aujourd’hui ni dans la matrice, pas de ligne derrière la cloche, pas de notification. Le jour de la revue (le dimanche par défaut), ouvrez **À voir** dans Aujourd’hui, la [matrice](matrix.md) ou la cloche, puis touchez **Commencer la revue**.
 
 La revue prend environ 45 minutes, une question à la fois :
 

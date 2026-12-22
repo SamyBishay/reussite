@@ -70,6 +70,7 @@ test('the calendar names steps by their short name, with no launch points; a tim
   await importSample(page);
   await page.goto('/#task/t2');
   // Due today: the sample's step is due tomorrow, which on a Sunday is next week's Monday, outside the week the grid shows.
+  await sheet(page).getByTestId('task-schedule').locator('summary').click();
   await sheet(page).locator('input[name=due]').fill(appDay(0));
   await sheet(page).locator('input[name=at]').fill('14:30');
   await expandSheet(page);
@@ -136,6 +137,7 @@ test('the calendar shows a fixed-time item and no planned card, due step or mark
   await importSample(page);
   // Today's list in the sample has planned cards (and a due date or two); none is on the calendar.
   await page.goto('/#task/t2');
+  await sheet(page).getByTestId('task-schedule').locator('summary').click();
   await sheet(page).locator('input[name=due]').fill(appDay(0)); // not tomorrow's: see above
   await sheet(page).locator('input[name=at]').fill('14:30');
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
@@ -157,6 +159,7 @@ test('dragging a step with a time on the hour grid changes its time', async ({ p
   await stubNow(page, at8);
   await importSample(page);
   await page.goto('/#task/t3');
+  await sheet(page).getByTestId('task-schedule').locator('summary').click();
   await sheet(page).locator('input[name=at]').fill('10:00');
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByTestId('tab-calendar').click();

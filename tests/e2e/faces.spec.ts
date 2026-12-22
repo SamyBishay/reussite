@@ -1,6 +1,6 @@
 // Fewer buttons on the cards' faces (15 Nov), at 320×568 and 390×844, in English and French, with nothing scrolling sideways:
 // Start here shows Start and Played, then Note, Move, Not now (14 Dec) and Drop (I'm stuck only once a card was paused or carried over), and a tap on it opens
-// its sheet with Swap, I started earlier and I'm stuck; the form starts with the title, the first move, the note, the due date, the estimate
+// its sheet with Swap, I started earlier and I'm stuck; the form starts with the title, the first move, the note, the estimate
 // and the suit, and asks the place only when there is one; Today has no row of adders, the round plus offers the deck and Leisure & people;
 // a small Matrix card has ⇄, a 44px target, which opens the one move sheet (boxes, days, Off today).
 import { test, expect, type Page } from '@playwright/test';
@@ -43,10 +43,10 @@ const ids = (page: Page, row: string) => page.getByTestId('first').locator(row).
 for (const [w, h] of PHONES) for (const lang of LANGS) {
   const tag = `${w}×${h}, ${lang}`;
 
-  test(`Start here: Start and Played, then Note, Move, Not now and Drop; the rest is behind a tap on the card (${tag})`, async ({ page }) => {
+  test(`Start here: Start and Played, then Note, Move, Not now and More; the rest is behind a tap on the card (${tag})`, async ({ page }) => {
     await load(page, w, h, lang);
     expect(await ids(page, '.go:not(.quiet)')).toEqual(['go-timer', 'start-played']);
-    expect(await ids(page, '.go.quiet')).toEqual(['first-note', 'first-move', 'not-now', 'drop']);
+    expect(await ids(page, '.go.quiet')).toEqual(['first-note', 'first-move', 'not-now', 'first-more']);
     await expect(page.getByTestId('first').getByTestId('stuck')).toHaveCount(0);
     await expect(page.getByTestId('first').locator('.edits')).toHaveCount(0);
     // Each button can be brought whole into the room between the top bar and the tab bar, and a tap at its middle lands on it. (It was `toBeInViewport({ ratio: 1 })`
@@ -71,7 +71,7 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     for (const id of ['task-swap', 'task-started-earlier', 'stuck']) await expect(s.getByTestId(id)).toBeVisible();
     // The form's first fields, in order; no place field with no place but Anywhere.
     const order = await s.locator('form').evaluate(f => [...f.querySelectorAll('input[name=title], input[name=starter], textarea[name=note], input[name=due], input[name=est], select[name=suit], input[name=urgent]')].map(e => e.getAttribute('name')));
-    expect(order).toEqual(['title', 'starter', 'note', 'due', 'est', 'suit', 'urgent']);
+    expect(order).toEqual(['title', 'starter', 'note', 'est', 'suit', 'due', 'urgent']);
     await expect(s.getByTestId('where-field')).toHaveCount(0);
     await noSideways(page, `Start here's sheet (${tag})`);
     await s.getByTestId('task-swap').click();
@@ -81,7 +81,7 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
   test(`Start here: I'm stuck on the face once the card was paused or carried over (${tag})`, async ({ page }) => {
     await load(page, w, h, lang, { spent: 25, sessions: [{ d: '2026-11-09', m: 25, why: 'paused', at: '2026-11-09T10:00:00.000Z' }], carried: 1 });
     await expect(page.getByTestId('go-timer')).toHaveText(lang === 'fr' ? 'Reprendre' : 'Continue');
-    expect(await ids(page, '.go.quiet')).toEqual(['first-note', 'first-move', 'not-now', 'drop', 'stuck']);
+    expect(await ids(page, '.go.quiet')).toEqual(['first-note', 'first-move', 'not-now', 'first-more', 'stuck']);
     // Each button can be brought whole into the room between the top bar and the tab bar, and a tap at its middle lands on it. (It was `toBeInViewport({ ratio: 1 })`
     // after `scrollIntoViewIfNeeded`: Chrome scrolls only as far as the nearest edge, which left I'm stuck's bottom at 568.203 of 568 (0.2 CSS px, half a device pixel
     // at 2.625) and the whole button behind the fixed tab bar, which that check did not see; Firefox centres it. Measured 15 Nov.)
@@ -116,7 +116,7 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     await load(page, w, h, lang);
     await page.getByTestId('tab-matrix').click();
     const minis = page.getByTestId('quad4').locator('.item.mini');
-    await expect(minis).toHaveCount(3);
+    await expect(minis).toHaveCount(2);
     for (const m of await minis.all()) {
       const btn = m.getByTestId('mini-move');
       await expect(btn).toBeVisible();

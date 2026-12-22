@@ -66,6 +66,7 @@ test('the calendar tab opens its views; a fixed-time step there opens its sheet'
   await morningDate(page);
   await importSample(page);
   await page.goto('/#task/t2');
+  await sheet(page).getByTestId('task-schedule').locator('summary').click();
   await sheet(page).locator('input[name=due]').fill(appDay(0)); // the sample's step is due tomorrow, which on a Sunday is outside the week on show
   await sheet(page).locator('input[name=at]').fill('11:00');
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
@@ -118,7 +119,7 @@ test('a repeating step comes back once when done', async ({ page }) => {
   await importSample(page);
   await page.getByTestId('tab-matrix').click();
   await page.locator('.item', { hasText: 'scanned receipts' }).locator('.linklike').click();
-  await sheet(page).locator('details.more summary').click();
+  await sheet(page).getByTestId('task-more').locator('summary').click();
   await page.getByTestId('repeat').locator('select').selectOption('day');
   await sheet(page).getByRole('button', { name: 'Save' }).click();
   await page.locator('.item', { hasText: 'scanned receipts' }).locator('.linklike').click();
@@ -282,7 +283,7 @@ for (const width of [320, 375, 430]) {
     await page.keyboard.press('Escape');
     // Task sheet with everything open, and break it down.
     await page.locator('.row:not(.done)').getByTestId('details').first().click();
-    await sheet(page).locator('details.more summary').click();
+    await sheet(page).getByTestId('task-more').locator('summary').click();
     await page.getByTestId('repeat').locator('select').selectOption('week');
     await check('task sheet, all fields');
     await sheet(page).getByRole('button', { name: 'Break it down' }).click();
@@ -404,11 +405,12 @@ test('a card’s actions are in a bar at the top of its sheet, which stays in vi
   expect(b!.y - s!.y).toBeLessThan(4);
 });
 
-test('a fixed time and its end are picked on the clock, always in view; the length and lead follow once there is a time', async ({ page }) => {
+test('a fixed time and its end are picked on the clock in Scheduling; the length and lead follow once there is a time', async ({ page }) => {
   await importSample(page);
   await page.getByTestId('tab-today').click();
   await newCardSheet(page);
   const s = sheet(page);
+  await s.getByTestId('task-schedule').locator('summary').click();
   await expect(s.locator('input[name=at]')).toBeVisible();
   await expect(s.locator('input[name=end]')).toBeDisabled();
   await expect(s.getByTestId('lead')).toHaveCount(0);

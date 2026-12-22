@@ -65,9 +65,9 @@ If you use the connector and have no key, Réussite makes no AI call itself. Ins
 
 ## Deadlines, appointments and slots
 
-A card can carry three different things, each in its own field in the card's sheet:
+Open **Scheduling** on a card to set any of these three times.
 
-- **Due** is a deadline, a day and, if you like, a time: it must be played by then. It never goes in the calendar and never takes the card out of your deck. After the time has passed today the card stays on Today and says “was due 17:00”, in the ordinary colour. After the day it says “carried over”, not “late”. A deadline in the next three weeks wants a slot before it: until it has one, the card says **Slot it before …**, and the slot sheet warns you if the slot you pick ends after the deadline.
+- **Due** is a deadline, a day and, if you like, a time: it must be played by then. It never goes in the calendar and never takes the card out of your deck. After the time has passed today the card stays on Today and says “was due 17:00”, in the ordinary colour. After the day it says “carried over”, not “late”. If a deadline in the next three weeks needs a work slot, tap **Find a slot** beside the date. The sheet warns you if the slot ends after the deadline. Tap the date itself to edit it.
 - **At** is an appointment, something that happens at that time: a call, a visit, a lunch. It goes in the calendar and the reminders. If its time passes and it is not played, it stays on its own day marked **missed** and is never carried over. A small card asks once: **Happened** (played on that day) or **Missed**, then **New time** (a new appointment; the old one is kept as missed) or **Remove**. It asks on the following days too, until you answer.
 - **Slot** is time you set aside to work on the card: a day, a start and a length. Dealing your day gives each card in the hand a slot. It can move, there is only one per card, and it is not an appointment. A card with a slot is in that day's hand: set one for Friday and the card moves to Friday's hand; take it off that hand and the slot comes off too. When it passes and the card is still open, the card says **slot passed** and nothing else changes: it stays in today's hand, and you are not asked to re-slot it. Tap the chip if you want to give it a new slot. The sheet keeps a short log of where the slot has been.
 
@@ -79,7 +79,7 @@ Today shows the first card of your hand under **Start here**. It shows the card'
 
 - **Start the timer** begins the timer. It reads **Continue** once the card has time logged, and **Just start the timer** when the card has an app or a link (the link's own button opens it and starts the timer too).
 - **Played** plays the card. If you did not time it, it asks how long it took. This is also how you play a card you finished earlier.
-- Under them, smaller: **Note** (opens the card's note alone), **Move**, **Not now** and **Drop it** (a second tap confirms; the card waits in the Cemetery).
+- **Note** opens just the note. **Move** and **Not now** are beside it. Tap **⋯** for details or to drop the card. **Yes** confirms the drop and sends the card to the Cemetery.
 - **I'm stuck** is on the face only when you paused the card or it came over from yesterday. Otherwise it is in the card's sheet.
 
 **You choose what is under Start here.**
@@ -94,7 +94,9 @@ Today shows the first card of your hand under **Start here**. It shows the card'
 
 Start here is always there: with nothing open in today's hand, it shows the card your deck would pick next, with **Start the timer**, **Put it first** and **Choose from your deck**.
 
-Today's top is kept short, so that Start here shows whole on a small phone, even on a Sunday with the review box above it. The date is in the top bar, with the time you have timed so far today beside it, small (left out when there is no room). Under it the day changer is one row: **‹ Today ›**. The arrows never move, so you can tap the same spot again and again to go a day at a time. Away from today the label is the day (“Wed 4 Nov”) and a small **↩ Today** chip beside it brings you back; tap the label to pick any date.
+Below your hand, **Needs attention** groups decisions to check, reminders, the weekly review, past appointments and cards from yesterday. The number counts prompts. Open it to answer them. When you need to leave for an appointment, the time stays visible on your current card.
+
+The date is in the top bar, with the time you have timed so far today beside it, small (left out when there is no room). Under it the day changer is one row: **‹ Today ›**. The arrows never move, so you can tap the same spot again and again to go a day at a time. Away from today the label is the day (“Wed 4 Nov”) and a small **↩ Today** chip beside it brings you back; tap the label to pick any date.
 
 Today's hand is the day's cards, and that includes the things at a fixed time: the dentist at 15:00 is a card in the hand, with its time, and the same card is on the calendar. A change in one is a change in the other.
 
@@ -114,7 +116,7 @@ You can drag a card by its grip to put the hand in another order. The arrows sti
 
 When you play a card that others were waiting for, the next one takes its place right after it in the hand.
 
-If you gave something you are waiting for a day to be asked about, a **Check: …** row appears on Today from that day, and stays until you answer. **It happened** asks which day and frees the cards behind it. **Still waiting** asks again in 3 days, in a week or on a day you pick. **Drop it** gives up waiting. It is never a card in the hand, and with no day it never comes by itself.
+If you gave something you are waiting for a day to be asked about, a **Check: …** row appears under **Needs attention** on Today from that day, and stays until you answer. **It happened** asks which day and frees the cards behind it. **Still waiting** asks again in 3 days, in a week or on a day you pick. **Drop it** gives up waiting. It is never a card in the hand, and with no day it never comes by itself.
 
 ## Pause and stuck
 
@@ -153,7 +155,7 @@ Réussite states facts ("4 cards, 2 h 10"). It never praises your character, and
 
 ## The weekly review
 
-On a new Réussite the review waits. It starts once your deck is a week old and holds ten cards, or once you have done one (**Settings → Method → Start the review** opens it on any day). Until then there is no review box on Today or the Matrix, no line behind the bell and no notification. If you already used Réussite before this change, nothing is different: once a week (Sunday by default), Today and the [Matrix](matrix.md) show a **Start the review** box at the top, and the bell lists it.
+On a new Réussite the review waits. It starts once your deck is a week old and holds ten cards, or once you have done one (**Settings → Method → Start the review** opens it on any day). Until then there is no review box on Today or the Matrix, no line behind the bell and no notification. On review day (Sunday by default), open **Needs attention** on Today, the [Matrix](matrix.md) or the bell and tap **Start the review**.
 
 The review takes about 45 minutes, one question at a time:
 

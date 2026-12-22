@@ -77,6 +77,7 @@ test('an area is made under a place, offered in the place field, and View in the
   // Two fixed times for the Calendar's part of this, late in the day so that neither has passed (a missed one is asked about whatever the view).
   for (const [title, at] of [['Renew the visa', '22:00'], ['Buy a SIM card', '22:30']] as const) {
     await page.locator('.row', { hasText: title }).getByTestId('details').click();
+    await sheet(page).getByTestId('task-schedule').locator('summary').click();
     await sheet(page).locator('input[name=at]').fill(at);
     await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
     await expect(sheet(page)).toBeHidden();

@@ -118,19 +118,14 @@ async function openMoveSheet(t: Taps, page: Page, place: Place) {
 }
 
 type Path = (t: Taps, page: Page, place: Place) => Promise<void>;
-const tick = (name: 'urgent' | 'important'): Path => async (t, page, place) => {
-  await openForm(t, page, place);
-  await t.tap(sheet(page).locator(`input[name=${name}]`));
-  await t.tap(sheet(page).getByRole('button', { name: 'Save', exact: true }));
-};
 const moveBox = (q: number): Path => async (t, page, place) => {
   await openMoveSheet(t, page, place);
   await t.tap(sheet(page).getByTestId('to-q' + q));
 };
 const PATHS: Record<Change, Path> = {
-  // A row keeps the form's ticks (as cheap as its Move to…); everywhere else the box with the tick is one tap in the move sheet.
-  urgent: async (t, page, place) => (place === 'row' ? tick('urgent') : moveBox(3))(t, page, place),
-  important: async (t, page, place) => (place === 'row' ? tick('important') : moveBox(2))(t, page, place),
+  // A row opens its sheet first, then Move and the new box.
+  urgent: moveBox(3),
+  important: moveBox(2),
   // Start here one later; every other card one earlier.
   reorder: async (t, page, place) => {
     await openForm(t, page, place);
@@ -151,10 +146,12 @@ const PATHS: Record<Change, Path> = {
     await t.tap(sheet(page).getByTestId('move-days').locator(`[data-day="${TOMORROW}"]`));
   },
   drop: async (t, page, place) => {
-    if (place !== 'start') await openForm(t, page, place);
-    const drop = (place === 'start' ? card(page, place) : sheet(page)).getByTestId('drop');
-    await t.tap(drop);
-    await t.tap(drop);
+    if (place === 'start') await t.tap(card(page, place).getByTestId('first-more'));
+    else {
+      await openForm(t, page, place);
+      await t.tap(sheet(page).getByTestId('drop'));
+    }
+    await t.tap(sheet(page).getByTestId('drop'));
   },
   note: async (t, page, place) => {
     if (place === 'start') await t.tap(card(page, place).getByTestId('first-note'));

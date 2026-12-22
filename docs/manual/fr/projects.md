@@ -1,6 +1,6 @@
 # Les projets
 
-Un projet regroupe des cartes vers un objectif. Les projets sont listés sous les quatre couleurs, deux par couleur. Chacun s’affiche en petite carte : son nom, le nombre de cartes ouvertes, sa carte suivante sur une ligne et sa barre s’il en a une. Touchez une carte pour ouvrir le projet entier à cet endroit, avec son objectif, ses cartes et le formulaire pour en ajouter (**Replier** le referme). Quand une couleur a plus de deux projets, **Voir les 4** ouvre toute sa liste, projet par projet, dans une feuille. La boîte de réception, les décisions et les projets terminés restent en dessous.
+Un projet regroupe des cartes vers un objectif. Les projets sont listés sous les quatre couleurs, deux par couleur. Sur un téléphone, chaque projet occupe toute la largeur et indique son nom, le nombre de cartes ouvertes, la prochaine action et la barre d’objectif éventuelle. Touchez la ligne pour ouvrir le projet entier à cet endroit, avec son objectif, ses cartes et le formulaire pour en ajouter (**Replier** le referme). Quand une couleur a plus de deux projets, **Voir les 4** ouvre toute sa liste, projet par projet, dans une feuille. La boîte de réception et les projets terminés restent en dessous.
 
 Sur un Réussite tout neuf, Projets n’est pas un onglet au début : il arrive avec votre premier projet (pas la boîte de réception) ou à huit cartes (voir [Prise en main](getting-started.md)).
 

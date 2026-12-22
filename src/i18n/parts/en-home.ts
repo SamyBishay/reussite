@@ -6,7 +6,7 @@ export const enHome = {
   homeInputLabel: 'Tell Réussite',
   homeAsking: 'Asking…',
   homeAddAsStep: 'Add as a card',
-  homeInputPh: 'Try: “call the bank tomorrow”',
+  homeInputPh: 'Call the bank…',
   homeSend: 'Send',
   homeHelpBtn: 'What can I type?',
   homeHelpTitle: 'What you can type',

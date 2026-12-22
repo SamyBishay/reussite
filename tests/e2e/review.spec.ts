@@ -324,6 +324,7 @@ test('on the review day the banner opens the conversation with an AI, and the qu
   await stub(page, thesisReply);
   await start(page);
   await goTab(page, 'today');
+  await page.getByTestId('attention-toggle').click();
   await page.getByTestId('review-card').getByRole('button', { name: 'Start the review' }).click();
   await page.getByTestId('ai-send').click();
   await expect(page.getByTestId('goalai')).toBeVisible();
@@ -332,6 +333,7 @@ test('on the review day the banner opens the conversation with an AI, and the qu
 test('the banner without an AI opens the questions', async ({ page }) => {
   await start(page, { ai: false });
   await goTab(page, 'today');
+  await page.getByTestId('attention-toggle').click();
   await page.getByTestId('review-card').getByRole('button', { name: 'Start the review' }).click();
   await expect(page.getByTestId('rv-0')).toBeVisible();
   await expect(page.getByTestId('goalai')).toHaveCount(0);

@@ -2,10 +2,10 @@
 // which edits any day's plan and first step (brief §5, Days).
 import { signal } from '@preact/signals';
 import { today, settings, currentStay, places, hereZone, clockNow } from '../app/store';
-import { T, dayCards, dayDoc, whereOf, candidates, carriedOn, cardsOn, minutesOn, isOpen, decisionsToCheck, personal, planEst, isWaiting, dayOrderOf, hasLogged, nudges, type T as Tk } from '../app/model';
+import { T, dayCards, dayDoc, whereOf, candidates, carriedOn, cardsOn, minutesOn, isOpen, appointmentsToAsk, decisionsToCheck, personal, planEst, isWaiting, dayOrderOf, hasLogged, nudges, type T as Tk } from '../app/model';
 import { startTask, addToday, setPlanOrder, reopen, removeToday, movePlan, setFirst, makeStartHere, notNow } from '../app/actions';
 import { openTask, openDone, pauseTimer, openPick, openMove, openNote, flows, DropButton } from '../app/sheets';
-import { Title, Meta, GoLink, timerLabel } from '../app/ui';
+import { Title, Meta, GoLink, timerLabel, openSheet, closeSheet } from '../app/ui';
 import { ChainFold } from '../app/ChainFold';
 import { DoneFold } from '../app/DoneFold';
 import { Clock } from '../app/Clock';
@@ -17,7 +17,7 @@ import { openClose } from '../flows/close';
 import { PeriodNav } from '../app/PeriodNav';
 import { DeckFold } from './Matrix';
 import { tabOn } from '../app/simpleStart';
-import { ReviewBanner } from '../app/ReviewBanner';
+import { ReviewBanner, reviewDue } from '../app/ReviewBanner';
 import { openDecisionPage } from '../flows/decision';
 import { t, fmtMin, fmtDate } from '../i18n';
 import { groupPlan, inArea, type PlanGroup } from '../domain/areas';
@@ -71,9 +71,20 @@ const NotNow = ({ id, others }: { id: string; others: number }) =>
 /** The appointment it is time to leave for while Start here is a card, which stays. */
 type Leave = { time: string; title: string };
 
+function CardMore({ tk, first = false }: { tk: Tk; first?: boolean }) {
+  const show = () => openSheet(
+    <div data-testid="first-options">
+      <h3><Title s={tk.title} /></h3>
+      <button class="btn" type="button" onClick={() => openTask(tk.id, 'matrix', first)}>{t('details')}</button>
+      <DropButton tk={tk} question onDrop={closeSheet} />
+    </div>
+  );
+  return <button type="button" class="btn small ghost" data-testid="first-more" aria-label={t('moreLabel')} aria-haspopup="dialog" onClick={show}>⋯</button>;
+}
+
 /**
  * Start here (15 Nov: fewer buttons on the face). One main row: Start (Continue once time is logged; Pause while it runs) and Played; one quiet row:
- * Note, Move, Drop, and I'm stuck only for a card that was paused or carried over. A tap on the card opens its sheet, which holds the rest
+ * Note, Move, Not now, More, and I'm stuck only for a card that was paused or carried over. A tap on the card opens its sheet, which holds the rest
  * (Swap, I started earlier, I'm stuck, the whole form). `tests/e2e/taps.spec.ts` keeps every quick change within the taps it took before.
  */
 function FirstCard({ tk, others, leave }: { tk: Tk; others: number; leave?: Leave }) {
@@ -111,7 +122,7 @@ function FirstCard({ tk, others, leave }: { tk: Tk; others: number; leave?: Leav
         <button class="btn small ghost" type="button" data-testid="first-note" onClick={() => openNote(tk.id)}>{t('note')}</button>
         {!run && <button class="btn small ghost" type="button" data-testid="first-move" onClick={() => openMove(tk.id)}>{t('moveShort')}</button>}
         <NotNow id={tk.id} others={others} />
-        {!run && <DropButton key={tk.id} tk={tk} />}
+        {!run && <CardMore tk={tk} first />}
         {stuckOnFace && <button class="btn small ghost" type="button" onClick={() => flows.stuck(tk.id)} data-testid="stuck">{t('imStuck')}</button>}
       </div>
       {!run && hasGo && <p class="hint">{t('openingStartsTimer')}</p>}
@@ -159,7 +170,7 @@ function SuggestCard({ tk, played, others }: { tk: Tk; played: boolean; others: 
       <div class="go quiet">
         {!played && <button class="btn small ghost" type="button" onClick={openPlanDay} data-testid="checkin">{t('planTheDay')}</button>}
         <NotNow id={tk.id} others={others} />
-        <DropButton key={tk.id} tk={tk} />
+        <CardMore tk={tk} />
       </div>
     </section>
   );
@@ -306,6 +317,8 @@ export function Today() {
   const passed = d?.later ?? [];
   const s = pool.find(x => !passed.includes(x.id)) ?? passed.map(id => pool.find(x => x.id === id)).find(Boolean);
   const checks = decisionsToCheck(k);
+  // Count prompts, never the number of unfinished cards. Appointments are asked one at a time.
+  const prompts = checks.length + nudges.value.length + Number(reviewDue(k)) + Number(!!appointmentsToAsk().length) + Number(!!yOpen.length);
   return (
     <div class="todayview" data-testid="todayview">
       <Navigator k={k} />
@@ -324,15 +337,6 @@ export function Today() {
         <section class="first"><Rings /><p class="eyebrow">{t('listPlayed')}</p><p class="t">{t('allDone')}</p><p class="hint">{t('addOneOrClose')}</p></section>
       )}
       <SyncCards />
-      {checks.map(dc => (
-        <div class="banner" data-testid="decision-check"><p>{t('checkDecision', { title: dc.title })}</p><button class="btn small" type="button" onClick={() => openDecisionPage(dc.id, true)}>{t('checkNow')}</button></div>
-      ))}
-      {nudges.value.map(tk => <NudgeRow key={tk.id} tk={tk} />)}
-      <ReviewBanner day={k} />
-      <MissedNow />
-      {yOpen.length > 0 && (
-        <div class="carry" data-testid="carry-card"><p>{t('carryText')}</p><button class="btn small" type="button" onClick={openCarried} data-testid="carry-open">{t('carryButton')}</button></div>
-      )}
       <div class="after-first">
         {/* No row of adders (15 Nov): the round plus adds, and its sheet offers From your deck and Leisure & people. */}
         {rest.length > 0 && (
@@ -344,6 +348,17 @@ export function Today() {
             <PlanLists ids={rest} k={k} optional={optional} from={fid ? 1 : 0} testid="plan-list" proj={proj} seq={seq} />
           </>
         )}
+        <DoneFold testid="attention" n={prompts} label={t('needsAttention', { n: prompts })}>
+          {checks.map(dc => (
+            <div key={dc.id} class="banner" data-testid="decision-check"><p>{t('checkDecision', { title: dc.title })}</p><button class="btn small" type="button" onClick={() => openDecisionPage(dc.id, true)}>{t('checkNow')}</button></div>
+          ))}
+          {nudges.value.map(tk => <NudgeRow key={tk.id} tk={tk} />)}
+          <ReviewBanner compact day={k} />
+          <MissedNow />
+          {yOpen.length > 0 && (
+            <div class="carry" data-testid="carry-card"><p>{t('carryText')}</p><button class="btn small" type="button" onClick={openCarried} data-testid="carry-open">{t('carryButton')}</button></div>
+          )}
+        </DoneFold>
         <DoneFold n={sd.done.length}><ol class="tableau" data-testid="done-list">{sd.done.map(id => <Row key={id} tk={T(id)!} n={0} k={k} />)}</ol></DoneFold>
         {/* A new install: until the Matrix tab arrives, the deck is here, under today's hand. */}
         {!tabOn('matrix') && <DeckFold />}

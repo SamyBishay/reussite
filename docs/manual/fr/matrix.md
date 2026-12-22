@@ -1,6 +1,6 @@
 # La matrice
 
-La matrice range vos cartes en quatre cases. Chacune montre ses deux premières cartes et un bouton **Voir les 5** pour le reste ; toutes les cartes sont aussi dans une seule liste, repliée en bas. L’urgence et l’importance sont jugées **séparément**. Le jour de la revue, la boîte **Commencer la revue** est en haut, au-dessus des quatre cases.
+La matrice classe les cartes ouvertes en quatre cases. Chacune indique le nombre de cartes et montre les deux premières. Touchez **Voir les 5** pour voir la suite. Un point rouge signale une échéance proche ou passée. Sous la grille, **Toutes les cartes** ouvre la liste complète. Vous jugez **séparément** l’urgence et l’importance. Le jour de la revue, **Commencer la revue** apparaît au-dessus de la grille.
 
 Sur un Réussite tout neuf, la matrice n’est pas un onglet au début : elle arrive à douze cartes ouvertes, ou après votre première revue de la semaine (voir [Prise en main](getting-started.md)). D’ici là, le paquet est le pli sous la main du jour dans Aujourd’hui.
 
@@ -46,9 +46,15 @@ Déplacer une carte dans une autre case règle simplement ses deux cases à coch
 
 ## Les cartes
 
-Le formulaire d’une carte commence par ce dont vous avez le plus besoin : le **titre**, écrit comme la **première action** (l’appli ou le lieu, puis ce qu’il faut y faire : « Ouvrir Mail et répondre à… »), le **premier geste**, la **note**, l’**échéance**, l’**estimation** et la **couleur**. Le lieu ne vient qu’une fois que vous avez des lieux. Urgent et important sont des cases à cocher accessibles sans ouvrir Plus. Le reste est sous **Plus**. Une carte peut aussi avoir un **nom court** (cinq ou six mots, comme « Chorale · Hill House »). C’est ce que montrent les calendriers. Laissez-le vide et Réussite en fait un à partir du titre.
+Commencez par le **titre**. Nommez l’appli ou le lieu et l’action, par exemple « Ouvrir Mail et répondre à l’agence ». Ajoutez le **premier geste**, une **note**, l’**estimation** et la **couleur**. Touchez une rubrique pour la remplir. Une fois repliée, elle résume vos choix.
 
-Quand vous ouvrez une carte, ses boutons (Enregistrer, Marquer comme jouée, Déplacer vers…, La découper, Abandonner et les autres) sont sur une rangée sous le titre, toujours à portée. Sous le titre, **Heure** et **Jusqu’à** : choisissez une heure fixe et sa fin sur l’horloge de votre téléphone (la durée est calculée pour vous, « Dure 3 h 30 » ; déplacer le début la garde). Sous **Plus**, vous trouverez le nom court, le projet, le lieu, le type (une carte ou une décision), « Attend », l’appli et le lien, la répétition, et ce qu’il faut à un élément permanent (ses jours de la semaine et, s’il se termine, son dernier jour). Quand quelque chose sous Plus est réglé, il le dit (« Plus · 3 renseignés »). « Partir plus tôt » apparaît dès qu’il y a une heure.
+- **Dates et horaires** regroupe l’échéance, le rendez-vous et le créneau de travail. Pour un rendez-vous, choisissez **Heure** et **Jusqu’à**. Décaler le début conserve la durée. Vous pouvez aussi indiquer combien de temps à l’avance partir.
+- **Priorité** permet de cocher séparément l’urgence et l’importance.
+- **Projet et objectif** permet de choisir le projet et de préciser si la carte fait avancer son objectif.
+- **Lieu et liens** (ou **Liens**) regroupe l’appli, le lien, la consigne et le nom court du calendrier. Si vous laissez ce nom vide, Réussite le crée à partir du titre.
+- **Type, répétitions et dépendances** indique le type de carte, ce qu’elle attend et les jours de répétition d’une série.
+
+**Enregistrer** reste en haut. Pour une carte à jouer, **Marquer comme jouée** reste aussi à portée. Sous les rubriques, vous pouvez déplacer, découper ou abandonner la carte.
 
 **La recherche dit :** de simples plans « si… alors » aident à s’y mettre ; aucune étude n’a testé un titre qui nomme l’appli et l’action. [Voir les preuves](research-5.md).
 
@@ -56,6 +62,6 @@ Quand vous ouvrez une carte, ses boutons (Enregistrer, Marquer comme jouée, Dé
 
 ## Cartes répétées et rendez-vous fixes
 
-Une carte peut se répéter chaque jour, chaque semaine, chaque mois, ou tous les quelques jours, semaines ou mois. Un **rendez-vous fixe** est un loisir, des proches ou du soin : une obligation, pas une récompense. Avec une heure et des jours de la semaine (par exemple, la chorale le mercredi à 19 h 30), il apparaît tout seul dans votre main ces jours-là, et on vous dit quand partir. Créez-le le matin pour le soir et celui de ce soir est dans la main du jour dès l’enregistrement, une seule fois. Pour arrêter une série, réglez **Jusqu’au** sous Plus (« jusqu’au 31 décembre ») : c’est son dernier jour, et après lui plus rien n’est placé, affiché dans le calendrier ni notifié. Une carte qui se répète a la même date de fin dans son champ Répétition. Laissé vide, la série continue jusqu’à ce que vous l’abandonniez.
+Une carte peut se répéter chaque jour, chaque semaine, chaque mois, ou tous les quelques jours, semaines ou mois. Un **rendez-vous fixe** est un loisir, des proches ou du soin : une obligation, pas une récompense. Avec une heure et des jours de la semaine (par exemple, la chorale le mercredi à 19 h 30), il apparaît tout seul dans votre main ces jours-là, et on vous dit quand partir. Créez-le le matin pour le soir et celui de ce soir est dans la main du jour dès l’enregistrement, une seule fois. Pour arrêter une série, réglez **Jusqu’au** sous **Type, répétitions et dépendances** (« jusqu’au 31 décembre ») : c’est son dernier jour, et après lui plus rien n’est placé, affiché dans le calendrier ni notifié. Une carte qui se répète a la même date de fin dans son champ Répétition. Laissé vide, la série continue jusqu’à ce que vous l’abandonniez.
 
 Les rendez-vous fixes ne sont pas dans les quadrants, car c’est une heure qui les place et non l’urgence. La matrice les liste sous la grille, sur une ligne repliée appelée **Obligations**.

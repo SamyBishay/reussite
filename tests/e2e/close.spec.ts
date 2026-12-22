@@ -27,6 +27,7 @@ async function aBarMoves(page: Page) {
     await expect(c.locator('ol.steps li', { hasText: title }).first()).toBeVisible();
   }
   await c.locator('ol.steps li', { hasText: 'Draft chapter one' }).getByRole('button', { name: 'Draft chapter one' }).click();
+  await sheet(page).getByTestId('task-project').locator('summary').click();
   await sheet(page).getByTestId('moves-yes').click();
   await sheet(page).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(sheet(page)).toBeHidden();

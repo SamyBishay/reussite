@@ -6,7 +6,7 @@ Your data stays on your devices. This page says what leaves them, when you choos
 
 ## By default: nothing leaves
 
-With no sync, no AI and no connector, everything stays on your device. There are no accounts, no tracking, and no third-party requests when the app runs.
+With no sync, no AI and no connector, and as long as you do not tap **Split into cards**, everything stays on your device. There are no accounts, no tracking, and no third-party requests when the app runs.
 
 ## With sync
 
@@ -25,6 +25,10 @@ It never sees what is inside a scrambled blob.
 **What an AI provider sees:** exactly what each request sends. You can read it first with "Show me what's sent". Memory notes that match your request go with it, unless you marked them Private. People you saved are included only if you tick them.
 
 Your API key stays on this device. It is never synced and never in a backup.
+
+## With Split into cards
+
+When you tap **Split into cards** on Home, the text you typed, the date and the time go to the relay, which passes them to an AI model run by Cloudflare. They can be read on the way. Neither the relay nor Cloudflare keeps the text or trains a model on it. It may be handled outside Europe. To hold the daily limit, the relay keeps a scrambled mark of your IP address until the next day. Nothing is sent before you tap, and the first time you see exactly what goes. Avoid it for anything you would not want to leave your device.
 
 ## Things that are never sent
 

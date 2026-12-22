@@ -97,6 +97,8 @@ La barre du bas n’affiche que des mots, jamais de compteurs. Un Réussite tout
 
 **La pratique dit :** moins il y a de choix sur l’écran où vous commencez, plus il est facile de commencer.
 
-## Analyse assistée pour les longues notes
+## Séparer en cartes, pour les longues notes
 
-Dans Réglages → Comment Réussite vous comprend, ouvrez Saisie assistée et saisissez votre clé API Scaleway. L’accueil propose « Séparer en cartes ». Vous vérifiez le texte et le contexte de date et d’heure transmis à Scaleway, puis les cartes proposées avant de les enregistrer. Vous pouvez annuler et garder votre texte. Chaque demande accepte jusqu’à 24 000 caractères et 80 cartes. Le fournisseur facture les jetons sur votre compte. L’envoi habituel suit vos réglages habituels. Les entrées enregistrées suivent les règles d’historique et de synchronisation habituelles.
+Quand vous tapez sur l’accueil, **Séparer en cartes** apparaît au-dessus de la boîte. C’est pour les notes longues ou en vrac, ou ce que vous avez dicté d’une traite. Votre texte, la date et l’heure vont à un modèle d’IA exécuté par Cloudflare, par le relais de Réussite, et rien d’autre de votre paquet. La première fois, vous voyez ce qui va être envoyé. Vous vérifiez ensuite les cartes proposées, et rien n’est enregistré tant que vous ne les appliquez pas. Si vous annulez, votre texte reste.
+
+C’est gratuit et sans clé. Une demande contient jusqu’à 4 000 caractères, et il y a une limite par jour ; une fois atteinte, la fonction revient le lendemain. Le modèle peut se tromper de jour : regardez les dates. Le bouton d’envoi lit toujours votre ligne comme avant. Pour masquer le bouton, allez dans Réglages → Comment Réussite vous comprend → Séparer en cartes. Voir [Confidentialité](privacy.md).

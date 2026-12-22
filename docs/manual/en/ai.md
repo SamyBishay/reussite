@@ -4,12 +4,12 @@ Everything is set in one place: Settings → **How Réussite understands you**. 
 
 ## On this device, or a cloud AI
 
-1. **On this device** (the default). Réussite reads the lines you type on Home by itself: a card, a time, a length, several cards in one line. Nothing leaves this device, and it costs nothing. Everything in the app works this way.
+1. **On this device** (the default). Réussite reads the lines you type on Home by itself: a card, a time, a length, several cards in one line. Nothing leaves this device unless you tap **Split into cards** ([Home](home.md)), and it costs nothing. Everything in the app works this way.
 2. **A cloud AI.** An AI on a provider's servers also reads what the app can't, deals the day with you and helps with your cards. There are two ways, and you can use one or both:
    - **My own key.** Choose OpenRouter (or any OpenAI-compatible service), or Anthropic, and put your key in the box. The key stays on this device. It is never synced or put in backups. Tap **Test the connection**. **Get a key, step by step** walks you through it.
    - **My AI chat app, through the connector.** An AI chat app you already use (ChatGPT, Claude, Gemini, Le Chat, or another app that accepts connectors of the MCP kind) reads and edits your deck while you chat. It needs sync. See below.
 
-Choosing **On this device** turns the key off. It does not switch the connector off: your chat app stays signed in until you switch the connector off yourself, and the section says so, with the switch next to it.
+Choosing **On this device** turns the key off and hides **Split into cards**. It does not switch the connector off: your chat app stays signed in until you switch the connector off yourself, and the section says so, with the switch next to it.
 
 Under the choice, a short list answers **Is it all linked?**: sync on or off, the recovery key saved or not, the connector on or off, when your chat app last came in, and whether your key works. Tap a line that is not done to go to what does it.
 

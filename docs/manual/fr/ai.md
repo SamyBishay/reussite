@@ -4,12 +4,12 @@ Tout se règle à un seul endroit : Réglages → **Comment Réussite vous com
 
 ## Sur cet appareil, ou une IA dans le cloud
 
-1. **Sur cet appareil** (par défaut). Réussite lit lui-même les lignes que vous tapez sur l’accueil : une carte, une heure, une durée, plusieurs cartes dans une ligne. Rien ne quitte cet appareil, et c’est gratuit. Tout dans l’appli marche ainsi.
+1. **Sur cet appareil** (par défaut). Réussite lit lui-même les lignes que vous tapez sur l’accueil : une carte, une heure, une durée, plusieurs cartes dans une ligne. Rien ne quitte cet appareil, sauf si vous touchez **Séparer en cartes** ([Accueil](home.md)), et c’est gratuit. Tout dans l’appli marche ainsi.
 2. **Une IA dans le cloud.** Une IA sur les serveurs d’un fournisseur lit aussi ce que l’appli ne comprend pas, distribue la journée avec vous et aide pour vos cartes. Il y a deux façons, et vous pouvez utiliser l’une, l’autre ou les deux :
    - **Ma propre clé.** Choisissez OpenRouter (ou tout service compatible OpenAI), ou Anthropic, et mettez votre clé dans la case. La clé reste sur cet appareil. Elle n’est jamais synchronisée ni mise dans les sauvegardes. Touchez **Tester la connexion**. **Obtenir une clé, pas à pas** vous guide.
    - **Mon appli de chat IA, par le connecteur.** Une appli de chat IA que vous utilisez déjà (ChatGPT, Claude, Gemini, Le Chat, ou une autre appli qui accepte les connecteurs de type MCP) lit et modifie votre paquet pendant que vous discutez. Il demande la synchronisation. Voir plus bas.
 
-Choisir **Sur cet appareil** désactive la clé. Cela ne désactive pas le connecteur : votre appli de chat reste connectée jusqu’à ce que vous désactiviez vous-même le connecteur, et la section le dit, avec l’interrupteur à côté.
+Choisir **Sur cet appareil** désactive la clé et masque **Séparer en cartes**. Cela ne désactive pas le connecteur : votre appli de chat reste connectée jusqu’à ce que vous désactiviez vous-même le connecteur, et la section le dit, avec l’interrupteur à côté.
 
 Sous le choix, une courte liste répond à **Tout est-il relié ?** : la synchronisation activée ou non, la clé de récupération mise de côté ou non, le connecteur activé ou non, quand votre appli de chat est venue pour la dernière fois, et si votre clé fonctionne. Touchez une ligne qui n’est pas faite pour aller à ce qui la fait.
 

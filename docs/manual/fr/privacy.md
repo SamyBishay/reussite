@@ -6,7 +6,7 @@ Vos données restent sur vos appareils. Cette page dit ce qui les quitte, quand 
 
 ## Par défaut : rien ne sort
 
-Sans synchronisation, sans IA et sans connecteur, tout reste sur votre appareil. Il n’y a ni compte, ni suivi, ni requête vers des tiers quand l’appli tourne.
+Sans synchronisation, sans IA et sans connecteur, et tant que vous ne touchez pas **Séparer en cartes**, tout reste sur votre appareil. Il n’y a ni compte, ni suivi, ni requête vers des tiers quand l’appli tourne.
 
 ## Avec la synchronisation
 
@@ -25,6 +25,10 @@ Il ne voit jamais ce qu’il y a dans un bloc brouillé.
 **Ce que voit un fournisseur d’IA :** exactement ce que contient chaque demande. Vous pouvez le lire d’abord avec « Montrer ce qui est envoyé ». Les notes de mémoire qui correspondent à votre demande l’accompagnent, sauf si vous les avez marquées Privées. Les proches que vous avez enregistrés n’y sont que si vous les cochez.
 
 Votre clé d’API reste sur cet appareil. Elle n’est jamais synchronisée et jamais dans une sauvegarde.
+
+## Avec Séparer en cartes
+
+Quand vous touchez **Séparer en cartes** sur l’accueil, le texte tapé, la date et l’heure vont au relais, qui les passe à un modèle d’IA exécuté par Cloudflare. Ils sont lisibles en chemin. Ni le relais ni Cloudflare ne garde le texte ni ne s’en sert pour entraîner un modèle. Il peut être traité hors d’Europe. Pour tenir la limite par jour, le relais garde une marque brouillée de votre adresse IP jusqu’au lendemain. Rien n’est envoyé avant que vous touchiez le bouton, et la première fois vous voyez exactement ce qui part. Évitez-le pour ce que vous ne voudriez pas voir quitter votre appareil.
 
 ## Ce qui n’est jamais envoyé
 

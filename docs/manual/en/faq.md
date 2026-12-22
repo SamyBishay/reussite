@@ -10,7 +10,7 @@ No. There are no accounts. Your deck is on your device.
 
 ## Do I need an AI?
 
-No. By default Réussite understands you on this device: what you type on Home is read by the app itself, and nothing leaves the device. A cloud AI is optional: your own key, or your AI chat app through the connector, in Settings → How Réussite understands you. There is no copy and paste. See [AI](ai.md).
+No. By default Réussite understands you on this device: what you type on Home is read by the app itself, and nothing leaves the device, unless you tap **Split into cards** ([Privacy](privacy.md)). A cloud AI is optional: your own key, or your AI chat app through the connector, in Settings → How Réussite understands you. There is no copy and paste. See [AI](ai.md).
 
 ## Does it work offline?
 

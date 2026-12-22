@@ -23,6 +23,8 @@
       "id": "ef4eab1767b3429a8c8d5e4bf42f365b"
     }
   ],
+  // Workers AI, for Split into cards (src/capture.ts). It always runs remotely, even in local dev: the tests start with it off.
+  "ai": { "binding": "AI", "remote": true },
   // The method and the change-set contract are imported as text, so `get_method` ships them with the Worker.
   "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
   // One copy of zod in the bundle: the app's source under ../src would otherwise pull in its own.

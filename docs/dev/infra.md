@@ -10,6 +10,7 @@ Names, ids and URLs only; never secrets. Brief §3, Infrastructure. Free plan on
 | The relay | Worker `d1-reussite` | https://d1-reussite.rudolphem.workers.dev | Deployed by hand: `cd relay && npx wrangler deploy`. Config: `relay/wrangler.jsonc` |
 | D1 database | `prod-d1` | `eac5b14c-f7a1-4ea9-9c0f-3ae01cb73bf8` | Relay storage. Migrations: `cd relay && npx wrangler d1 migrations apply prod-d1 --remote` |
 | KV namespace | `OAUTH_KV` | `ef4eab1767b3429a8c8d5e4bf42f365b` | Connector sign-ins |
+| Workers AI | binding `AI` of the relay | | The model of Split into cards. Free plan: 10,000 neurons a day, then errors, never a bill ([assisted-parsing.md](assisted-parsing.md)) |
 | Custom domain | | | None yet |
 
 ## Secrets (names only)
@@ -32,6 +33,7 @@ Not secrets. Names only here; values in the file.
 
 - `observability`: `{ "enabled": true, "head_sampling_rate": 1 }` turns on Workers logs and invocation metrics (dashboard, the Worker, Observability), so that a request or cron run the free plan stops for CPU (error 1102) can be seen. The relay logs nothing personal: its only `console` call prints the name of a tool and of an error class (`relay/src/connector/tools.ts`), never a title, a key, a token or a list. Keep it so.
 - Migration `0008_connector_lease.sql` adds the lease and applied marks to `connector_pending` and `feed_dirty`, `compact_due`, `last_maintained` to `connector` ([connector.md](connector.md), "Applying a confirmation once"). Apply it **before** deploying the relay that uses it: `cd relay && npx wrangler d1 migrations apply prod-d1 --remote`.
+- Migration `0012_capture.sql` creates `capture_use` (Split into cards: the day's counts). Apply it **before** deploying the relay that uses it. Optional tuning vars `RATE_CAPTURE_IP_PER_MIN` (10), `CAPTURE_IP_PER_DAY` (60), `CAPTURE_NEURONS_PER_DAY` (9000: keep it under 10,000 if the account ever moves to Workers Paid, where more is billed).
 - Migration `0005_push.sql` creates `push_devices` and `push_items`.
 - Migration `0006_feed.sql` creates `feeds`. No new var or secret; `GET /cal/<fid>.ics` needs no route of its own on the same Worker. Optional tuning vars `RATE_FEED_NEW_IP_PER_MIN`, `RATE_FEED_PUT_PER_MIN`, `RATE_FEED_MISS_PER_MIN`. See [feed.md](feed.md).
 

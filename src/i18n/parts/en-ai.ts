@@ -10,7 +10,7 @@ export const enAi = {
   uTitle: 'How Réussite understands you',
   uIntro: 'What reads the lines you type on Home, and what plans with you. You can change it at any time.',
   uDevice: 'On this device',
-  uDeviceHint: 'Réussite reads the lines you type on Home by itself. Nothing leaves this device, and it costs nothing.',
+  uDeviceHint: 'Réussite reads the lines you type on Home by itself. Nothing leaves this device unless you tap Split into cards, and it costs nothing.',
   uCloud: 'A cloud AI',
   uCloudHint: 'An AI on a provider’s servers also reads what the app can’t, deals the day with you and helps with your cards. Choose how to use cloud AI below.',
   uConnectorStays: 'On this device doesn’t switch the connector off: your AI chat app stays signed in and can still read and edit your deck. Switching it off signs every chat app out.',
@@ -82,6 +82,7 @@ export const enAi = {
   aiErrInvalid: 'The AI’s answer couldn’t be read, so nothing was changed.',
   aiErrRefused: 'The AI declined this request. Nothing was changed.',
   aiErrServer: 'The AI service had a problem. Try again in a moment.',
+  aiErrUsedUp: 'Split into cards is used up for today. It comes back tomorrow, and Send still works.',
   aiErrCancelled: 'Cancelled. Nothing was sent.',
   aiErrCap: 'This month’s AI limit on this device is reached, so nothing was sent. You can raise it in Settings → How Réussite understands you.',
   aiErrUntrusted: 'The AI address was changed (a restored backup or another device may have done it), so the key was not sent. Check it in Settings → How Réussite understands you.',
@@ -240,7 +241,7 @@ export const enAi = {
   // About → Privacy (phase 3)
   privacyTitle: 'Privacy',
   privacyRelay: 'What the relay can see: your deck as scrambled blobs, their sizes and when they arrive, IP addresses, the push address of each device and the times its notifications are to be sent (their text is scrambled on your device, so the relay cannot read it), the calendar feed only if you switch it on (with generic titles unless you include card titles), and your whole deck while the connector is on. It never sees what is inside a scrambled blob.',
-  privacyAi: 'What an AI provider sees: exactly what each request sends, which you can read first with “Show me what’s sent”. People you saved are included only if you tick them.',
+  privacyAi: 'What an AI provider sees: exactly what each request sends, which you can read first with “Show me what’s sent”. People you saved are included only if you tick them. Split into cards sends the text you typed, the date and the time to the relay, which passes them to an AI model run by Cloudflare. Neither keeps the text.',
   privacyLoss: 'If you lose every device and the recovery key, the deck is gone for good. Nobody can recover it, including whoever runs the relay.',
   // One-tap link (phase 3): no screen offers it since 2026-11-15; the drop page still opens links already sent.
   dropUnsupported: 'This browser can’t make the keys this link needs, so nothing was sent.',

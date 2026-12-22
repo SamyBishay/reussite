@@ -10,7 +10,7 @@ Non. Il n’y a pas de compte. Votre paquet est sur votre appareil.
 
 ## Faut-il une IA ?
 
-Non. Par défaut, Réussite vous comprend sur cet appareil : ce que vous tapez sur l’accueil est lu par l’appli elle-même, et rien ne quitte l’appareil. Une IA dans le cloud est facultative : votre propre clé, ou votre appli de chat IA par le connecteur, dans Réglages → Comment Réussite vous comprend. Il n’y a pas de copier-coller. Voir [L’IA](ai.md).
+Non. Par défaut, Réussite vous comprend sur cet appareil : ce que vous tapez sur l’accueil est lu par l’appli elle-même, et rien ne quitte l’appareil, sauf si vous touchez **Séparer en cartes** ([Confidentialité](privacy.md)). Une IA dans le cloud est facultative : votre propre clé, ou votre appli de chat IA par le connecteur, dans Réglages → Comment Réussite vous comprend. Il n’y a pas de copier-coller. Voir [L’IA](ai.md).
 
 ## Est-ce que ça marche hors connexion ?
 

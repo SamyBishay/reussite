@@ -21,9 +21,9 @@ import { suggestFirstMove } from '../domain/firstMove';
 import { planChanges, applyPlanned, isLowRisk } from '../ai/apply';
 import { appWriter, snapshot, gen } from '../ai/writer';
 import { openChangeReview } from '../ai/Review';
-import { captureChanges, capturePrompt, captureSchema, CAPTURE_LIMIT } from '../ai/capture';
+import { captureChanges, CAPTURE_LIMIT } from '../ai/capture';
 import { wallOf } from '../domain/zone';
-import { ask, aiOn, askChanges } from '../ai/ask';
+import { aiOn, askCapture, askChanges } from '../ai/ask';
 import { homePrompt } from '../ai/context';
 import type { ChangeSet } from '../ai/changeset';
 import { t, fmtMin } from '../i18n';
@@ -383,10 +383,10 @@ export async function run(text: string, cs: ChangeSet, turn: TurnKind, title: st
 export async function captureHome(text: string, applied: () => void, signal: AbortSignal) {
   if (readOnly.value || !text.trim()) return;
   if (text.length > CAPTURE_LIMIT) { toast(t('captureLimit')); return; }
-  const system = capturePrompt(today.value, wallOf(Date.now(), hereZone.value), settings.value.dayStart);
-  const result = await ask('capture', 'quick', system, text, captureSchema, { signal, maxTokens: 8192 });
+  const result = await askCapture({ text: text.trim(), day: today.value, now: wallOf(Date.now(), hereZone.value) }, { signal });
   if (signal.aborted || readOnly.value) return;
   if (!result.ok) { if (result.error !== 'cancelled') toast(result.message); return; }
+  if (!result.data.cards.length) { toast(t('captureNone')); return; }
   await run(text, captureChanges(result.data), 'changes', '', false, applied);
 }
 

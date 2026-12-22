@@ -4,11 +4,13 @@
 // Push (/v1/push/*) and the feed's writes (/v1/feed/*) are routed the same way; the feed is read
 // at /cal/<fid>.ics by calendar apps, which send no Origin and get no CORS (src/feed.ts). The
 // cron (`scheduled`) sends the push notifications that are due (src/tick.ts) and, every five minutes,
-// does the connector's maintenance (src/connector/maintain.ts).
+// does the connector's maintenance (src/connector/maintain.ts). /v1/capture is Split into cards (src/capture.ts).
 import { handleAuthorize } from './connector/authorize';
 import { handleConnector } from './connector/admin';
 import { mcpHandler } from './connector/mcp';
 import { oauthProvider } from './connector/oauth';
+import { CAPTURE_PATH } from '../../src/ai/capture';
+import { handleCapture } from './capture';
 import { corsHeaders, originAllowed } from './cors';
 import type { Env } from './env';
 import { fail } from './http';
@@ -40,11 +42,13 @@ export async function handle(req: Request, env: Env, deps?: Deps): Promise<Respo
   const feed = FEED_ROUTE.exec(url.pathname);
   const cal = CAL_ROUTE.exec(url.pathname);
   if (cal) return serveFeed(req, env, cal[1]!); // for calendar apps: no Origin check, no CORS
-  if (sync || connector || push || feed) {
+  const capture = url.pathname === CAPTURE_PATH;
+  if (sync || connector || push || feed || capture) {
     // A browser sends Origin; only the app's origins may talk to the relay. Other clients send none.
     const origin = req.headers.get('Origin');
     if (origin && !originAllowed(origin, env)) return fail('origin_not_allowed', 403);
     if (req.method === 'OPTIONS') return withCors(new Response(null, { status: 204 }), origin);
+    if (capture) return withCors(await handleCapture(req, env), origin);
     if (feed) return withCors(await handleFeed(req, env, feed[1]!, feed[2]), origin);
     if (push) return withCors(await handlePush(req, env, push[1]!, push[2] ?? '', deps), origin);
     if (connector) return withCors(await handleConnector(req, env, connector[1]!, connector[2] ?? ''), origin);

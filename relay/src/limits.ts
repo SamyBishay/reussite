@@ -21,6 +21,11 @@ export const feedNewIpLimit = (env: Env) => Number(env.RATE_FEED_NEW_IP_PER_MIN)
 export const feedPutLimit = (env: Env) => Number(env.RATE_FEED_PUT_PER_MIN) || 20;
 export const feedMissLimit = (env: Env) => Number(env.RATE_FEED_MISS_PER_MIN) || 30;
 
+/** Split into cards: requests per address a minute and a day, and everyone's neurons a day (the free plan gives 10,000; docs/dev/assisted-parsing.md). */
+export const captureIpLimit = (env: Env) => Number(env.RATE_CAPTURE_IP_PER_MIN) || 10;
+export const captureIpDayLimit = (env: Env) => Number(env.CAPTURE_IP_PER_DAY) || 60;
+export const captureNeurons = (env: Env) => Number(env.CAPTURE_NEURONS_PER_DAY) || 9000;
+
 export const clientIp = (req: Request): string => req.headers.get('CF-Connecting-IP') ?? 'local';
 
 /** Count one event under `key` for this minute; false once it is over `limit`. */

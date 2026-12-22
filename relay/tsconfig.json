@@ -15,7 +15,7 @@
   "include": [
     "src", "test", "bench", "vitest.config.ts",
     "../src/sync", "../src/push", "../src/data", "../src/domain",
-    "../src/ai/changeset.ts", "../src/ai/apply.ts", "../src/ai/json.ts", "../src/ai/method.ts"
+    "../src/ai/changeset.ts", "../src/ai/apply.ts", "../src/ai/json.ts", "../src/ai/method.ts", "../src/ai/capture.ts"
   ],
   "exclude": ["../src/data/migrations", "../src/data/*.test.ts", "../src/data/db.ts", "../src/data/import-v1.ts", "../src/data/backup.ts", "../src/sync/backup.ts", "../src/domain/*.test.ts", "../src/sync/*.test.ts", "../src/push/*.test.ts"]
 }

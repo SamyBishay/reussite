@@ -3,6 +3,8 @@ import type { OAuthHelpers } from '@cloudflare/workers-oauth-provider';
 
 export interface Env {
   DB: D1Database;
+  /** Workers AI: the model of Split into cards (src/capture.ts). */
+  AI: Ai;
   /** Connector sign-ins: the OAuth library's clients, grants and tokens. */
   OAUTH_KV: KVNamespace;
   /** Set by the OAuth library on requests it hands to our handlers. */
@@ -39,4 +41,8 @@ export interface Env {
   /** Drop-page posts to an inbox per IP per minute (default 10) and per space per minute (default 20). */
   RATE_INBOX_IP_PER_MIN?: string;
   RATE_INBOX_SPACE_PER_MIN?: string;
+  /** Split into cards: requests per IP per minute (default 10) and per day (60), and neurons per UTC day for everyone (9000). */
+  RATE_CAPTURE_IP_PER_MIN?: string;
+  CAPTURE_IP_PER_DAY?: string;
+  CAPTURE_NEURONS_PER_DAY?: string;
 }

@@ -97,6 +97,8 @@ The bar at the bottom shows only words, never counts. A new Réussite has two pl
 
 **Practice says:** the fewer choices on the screen where you start, the easier it is to start.
 
-## Assisted parsing for long notes
+## Split into cards, for long notes
 
-In Settings → How Réussite understands you, open Assisted parsing and enter your own Scaleway API key. Home offers Split into cards when you type. You preview the text and date/time context sent to Scaleway, then review the proposed cards before saving. You can cancel and keep your text. Up to 24,000 characters and 80 cards per request. The provider charges your account for tokens. Ordinary Send still uses your usual settings. Saved entries follow the usual history and sync rules.
+When you type on Home, **Split into cards** appears above the box. It is for long or messy notes, or what you dictated in one breath. Your text, the date and the time go to an AI model run by Cloudflare, through Réussite’s relay, and nothing else of your deck. The first time, you see what will be sent. You then review the proposed cards, and nothing is saved until you apply them. If you cancel, your text stays.
+
+It is free and needs no key. A request holds up to 4,000 characters, and there is a limit for each day; when it is reached, it comes back the next day. The model can get a day wrong, so look at the dates. **Send** still reads your line as before. To hide the button, use Settings → How Réussite understands you → Split into cards. See [Privacy](privacy.md).

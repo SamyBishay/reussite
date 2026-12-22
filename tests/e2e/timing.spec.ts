@@ -94,29 +94,32 @@ test('editor offers the correct role and uses live deadlines for warnings', asyn
 
 test.describe('assisted capture', () => {
   test.use(NO_SERVICE_WORKER);
-  test('only sends on request, reviews even one, preserves the source and keeps the full AI off', async ({ page }) => {
+  test('needs no key, only sends on request, shows the first request, reviews even one, preserves the source and keeps the full AI off', async ({ page }) => {
     const requests: any[] = [];
-    await page.route('https://api.scaleway.ai/v1/chat/completions', async route => {
-      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Authorization,Content-Type', 'access-control-allow-methods': 'POST, OPTIONS' };
+    await page.route('http://localhost:8787/v1/capture', async route => {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS' };
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       requests.push(route.request().postDataJSON());
-      const content = JSON.stringify({ cards: [{ title: 'Draft the letter', slot: { day: '2026-11-19', at: '10:00' }, due: '2026-11-20', dueAt: '17:00' }] });
-      await route.fulfill({ headers, json: { choices: [{ message: { content } }] } });
+      const json = { cards: [{ title: 'Draft the letter', slot: { day: '2026-11-19', at: '10:00' }, due: '2026-11-20', dueAt: '17:00' }] };
+      await route.fulfill(requests.length === 3 ? { status: 429, headers, json: { error: 'used_up' } } : { headers, json });
     });
     await page.setViewportSize({ width: 320, height: 568 });
     await start(page);
     await say(page, 'Private reminder');
     await expect(page.getByTestId('home-line')).toContainText('Private reminder');
+    // It is on for everyone, and the choice above it still says On this device.
     await goTab(page, 'settings');
-    await expect(page.getByTestId('way-capture')).toHaveAttribute('open', '');
-    await page.getByTestId('capture-key').fill('test-only');
-    await page.getByTestId('capture-key-save').click();
     await expect(page.getByTestId('way-capture').getByRole('checkbox')).toBeChecked();
+    await expect(page.getByTestId('ai-none')).toHaveAttribute('aria-pressed', 'true');
     await goTab(page, 'home');
-    await page.reload();
     await expect(page.getByTestId('home-help')).toBeVisible();
     const text = 'I need to draft the letter Thursday at 10, due Friday at 5';
     const input = page.getByTestId('home-input');
+    // The button that appears with the first letter leaves the typing alone.
+    await input.pressSequentially('I n');
+    await expect(page.getByTestId('capture')).toBeVisible();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('I n');
     await input.fill(text);
     await page.getByTestId('capture').click();
     await expect(page.getByTestId('ai-user')).toHaveText(text);
@@ -126,15 +129,20 @@ test.describe('assisted capture', () => {
     await expect(page.getByTestId('review')).toContainText('Work slot');
     expect(requests).toHaveLength(1);
     expect(JSON.stringify(requests)).not.toContain('Private reminder');
-    expect(requests[0].response_format.type).toBe('json_schema');
+    expect(requests[0]).toEqual({ text, day: '2026-11-14', now: '10:00' });
     expect(await rows(page)).toHaveLength(1);
     await page.keyboard.press('Escape');
     await expect(input).toHaveValue(text);
+    // The request was shown once; the second goes at once.
     await page.getByTestId('capture').click();
-    await page.getByTestId('ai-send').click();
     await page.getByTestId('apply-changes').click();
     await expect(input).toHaveValue('');
     await expect(page.getByTestId('time-deadline')).toContainText('17:00');
+    // Used up for the day: it says so, and the text stays.
+    await input.fill(text);
+    await page.getByTestId('capture').click();
+    await expect(page.getByText('used up for today')).toBeVisible();
+    await expect(input).toHaveValue(text);
     await goTab(page, 'settings');
     await page.getByTestId('ai-none').click();
     await goTab(page, 'home');

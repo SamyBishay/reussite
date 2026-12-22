@@ -153,12 +153,13 @@ function HomeInput() {
   };
   return (
     <form class="homein" ref={bar} onSubmit={send} data-testid="home-input-bar">
-      {captureOn.value && (request || text.trim()) && <div class="homein-in">
+      {/* Keys: without them the row that appears takes the place of the text's, which is made anew and loses the focus and the keyboard. */}
+      {captureOn.value && (request || text.trim()) && <div class="homein-in" key="capture">
         <button class="btn small ghost" type="button" disabled={busy} data-testid="capture" onClick={() => void assist()}>
           {request ? t('captureCancel') : t('captureAction')}
         </button>
       </div>}
-      <div class="homein-in">
+      <div class="homein-in" key="line">
         {!aiOn.value && <button type="button" class="icon-btn" onClick={() => openSheet(<HomeHelp fill={s => { setText(s); ta.current?.focus(); }} />)} aria-label={t('homeHelpBtn')} data-testid="home-help">?</button>}
         <textarea ref={ta} rows={1} value={text} placeholder={t('homeInputPh')} aria-label={t('homeInputLabel')} enterkeyhint="send" autocomplete="off" autocapitalize="sentences"
           onInput={e => setText((e.target as HTMLTextAreaElement).value)}

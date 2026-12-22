@@ -107,5 +107,6 @@ export async function prune(env: Env, now: number): Promise<void> {
     env.DB.prepare('DELETE FROM push_items WHERE pid NOT IN (SELECT pid FROM push_devices)'),
     // An alias lives as long as the feed it points at.
     env.DB.prepare('DELETE FROM feeds WHERE updated < ?1 AND (alias IS NULL OR alias NOT IN (SELECT fid FROM feeds WHERE updated >= ?1))').bind(now - FEED_KEEP_MS),
+    env.DB.prepare('DELETE FROM capture_use WHERE day < ?1').bind(Math.floor(now / 86_400_000)),
   ]);
 }

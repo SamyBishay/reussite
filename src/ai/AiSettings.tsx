@@ -45,7 +45,6 @@ function Spend() {
 
 /** The key for a provider: device-local only. Used here and in onboarding. */
 export function KeyField({ p, onHas }: { p: KeyProvider; onHas?: (has: boolean) => void }) {
-  const testId = p === 'scaleway' ? 'capture-key' : 'ai-key';
   const [hasKey, setHasKey] = useState(false);
   const [draft, setDraft] = useState('');
   const has = (b: boolean) => { setHasKey(b); onHas?.(b); };
@@ -63,8 +62,8 @@ export function KeyField({ p, onHas }: { p: KeyProvider; onHas?: (has: boolean) 
     <>
       <form class="field" onSubmit={save}><span>{t('aiKey')}</span>
         <div class="addplace">
-          <input type="password" value={draft} placeholder={hasKey ? t('aiKeyReplace') : t('aiKeyPh')} aria-label={t('aiKey')} autocomplete="off" onInput={e => setDraft((e.target as HTMLInputElement).value)} data-testid={testId} />
-          <button class="btn" type="submit" disabled={!draft.trim()} data-testid={testId + '-save'}>{t('aiKeySave')}</button>
+          <input type="password" value={draft} placeholder={hasKey ? t('aiKeyReplace') : t('aiKeyPh')} aria-label={t('aiKey')} autocomplete="off" onInput={e => setDraft((e.target as HTMLInputElement).value)} data-testid="ai-key" />
+          <button class="btn" type="submit" disabled={!draft.trim()} data-testid="ai-key-save">{t('aiKeySave')}</button>
         </div>
         <small class="hint">{hasKey ? t('aiKeyStored') : t('aiKeyNone')} {t('aiKeyLocal')}</small>
       </form>

@@ -10,6 +10,7 @@ export default defineConfig(async () => {
     plugins: [
       markdownAsText,
       cloudflareTest({
+        remoteBindings: false, // Workers AI is a stub in the tests
         wrangler: { configPath: './wrangler.jsonc' },
         miniflare: {
           bindings: {

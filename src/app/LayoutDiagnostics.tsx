@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { overlay } from './sheet';
 import { topReadings } from './ios';
+import { lastKeyboard } from './keyboard';
 import { t } from '../i18n';
 
 export const openLayoutDiagnostics = () => { window.scrollTo(0, 0); overlay.value = <LayoutDiagnostics />; };
@@ -82,6 +83,7 @@ export function LayoutDiagnostics() {
     ['applied', t('diagLApplied'), px(r.applied) + ' · ' + t('diagLAppPad', { n: px(r.appPad) }) + (r.iosClass ? ' · ios-app' : '')],
     ['gap', t('diagLGap'), px(r.screenHeight - r.innerHeight)],
     ['history', t('diagLHistory'), topReadings.map(x => x.ms + ' ms: ' + Math.round(x.gap) + ' / ' + Math.round(x.inset) + (x.floor ? ' +86' : '')).join(' · ') || '—'],
+    ['keyboard', t('diagLKeyboard'), lastKeyboard ? [lastKeyboard.rest, lastKeyboard.layout, lastKeyboard.visible, lastKeyboard.top].map(Math.round).join(' / ') + ' · +' + lastKeyboard.lift + (lastKeyboard.seen ? '' : ' ?') : '—'],
     ['topbar', t('diagLTopbar'), r.topbar.found ? r.topbar.position + ' · top ' + r.topbar.top + ' · ' + r.topbar.rect : t('diagLTopbarNone')],
     ['topbar-width', t('diagLTopbarWidth'), r.topbar.width],
     ['topbar-bg', t('diagLTopbarBg'), r.topbar.background + ' · ' + t('diagLTopbarOpacity', { n: r.topbar.opacity })],

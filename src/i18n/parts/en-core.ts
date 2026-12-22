@@ -428,6 +428,7 @@ export const enCore = {
   diagLCallout: 'WebKit on iOS (touch-callout)',
   diagLGap: 'Screen minus page height (a status bar above the page)',
   diagLHistory: 'Since the app opened: gap / inset, +86 when the app adds room',
+  diagLKeyboard: 'Last keyboard: full height / page / visible / moved, + how far the box rose (? when nothing was reported)',
   diagLUa: 'Browser',
   diagCopied: 'Diagnostics copied.',
   crashed: 'Something went wrong and Réussite stopped. Your deck is safe on this device.',

@@ -1,37 +1,125 @@
-// Home with the on-screen keyboard open (2026-11-11). On the owner's iPhone the keyboard and its accessory bar hid the input, the mark was dropped and the greeting ran into the date.
-// An emulated engine has no keyboard, so this puts the page in the state the app sets while one is open (`body.kb`) and measures what the page controls: the input, the mark and
-// the greeting are all in the upper part of the screen that a keyboard (and its accessory bar, together about half of a phone) never covers, in order, and the page does not scroll.
-// Where the real keyboard puts things can only be seen on the phone (invariant 11: unverified on device).
-import { test, expect } from '@playwright/test';
+// Home with the on-screen keyboard open. The box sits right on the keyboard (the owner, 22 Dec 2026), and is never behind it, as it was on 11 Nov.
+// An emulated engine has no keyboard. The app's own handler runs here on every engine (a touch screen is claimed), and the test plays the keyboard in each way a phone reports it:
+//   tab     only `visualViewport` gets shorter (a Safari tab, Chrome on Android);
+//   app     `innerHeight` gets shorter as well, and the page goes on behind the keyboard (what left the box hidden on 11 Nov);
+//   shrink  the page itself gets shorter (a home-screen app on iOS 26);
+//   silent  nothing is reported.
+// Where the real keyboard is can only be seen on the phone (invariant 11: unverified on device).
+import { test, expect, type Page } from '@playwright/test';
 import { goTab, importSample, morningClock, noSideways, setLanguage, PHONES, LANGS } from './helpers';
 
-for (const [w, h] of PHONES) for (const lang of LANGS) for (const withList of [false, true]) {
-  test(`Home with the keyboard open shows the logo, the greeting and the input above it (${w}×${h}, ${lang}${withList ? ', with a list and its cards' : ''})`, async ({ page, isMobile }) => {
-    await page.setViewportSize({ width: w, height: h });
-    if (withList) { await morningClock(page); await importSample(page); } else await page.goto('/');
+type Way = 'tab' | 'app' | 'shrink' | 'silent';
+/** The keyboard with its suggestions and the bar with the ✓: 396 of 844 on the owner's iPhone; the smallest iPhone's. */
+const KEYBOARD = (height: number) => (height > 600 ? 396 : 304);
+
+async function claimTouch(page: Page) {
+  await page.addInitScript(() => {
+    const mm = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) => (q === '(hover: none), (pointer: coarse)' ? ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList) : mm(q));
+    const w = window as unknown as { __kb: { vv: number; inner: number } };
+    w.__kb = { vv: 0, inner: 0 };
+    const real = Object.getOwnPropertyDescriptor(window, 'innerHeight')!.get!;
+    const vv = new EventTarget();
+    Object.defineProperties(vv, { height: { get: () => real.call(window) - w.__kb.vv }, width: { get: () => document.documentElement.clientWidth }, offsetTop: { value: 0 }, offsetLeft: { value: 0 }, scale: { value: 1 } });
+    Object.defineProperty(window, 'visualViewport', { value: vv });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, get: () => real.call(window) - w.__kb.inner });
+  });
+}
+async function keyboard(page: Page, way: Way, size: { width: number; height: number }, up: boolean) {
+  const k = up ? KEYBOARD(size.height) : 0;
+  if (way === 'shrink') await page.setViewportSize({ width: size.width, height: size.height - k });
+  await page.evaluate(([way, k]) => {
+    (window as unknown as { __kb: object }).__kb = { vv: way === 'tab' || way === 'app' ? k : 0, inner: way === 'app' ? k : 0 };
+    window.visualViewport!.dispatchEvent(new Event('resize'));
+  }, [way, k] as const);
+}
+const boxes = (page: Page) => page.evaluate(() => {
+  const q = (s: string) => { const b = document.querySelector(s)!.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height }; };
+  return { bar: q('.homebar'), mark: q('.hello .mark'), img: q(getComputedStyle(document.querySelector('.hello .mark-l')!).display === 'none' ? '.hello .mark-d' : '.hello .mark-l'), line: q('.hello .greetline'), form: q('[data-testid=home-input-bar]'), field: q('[data-testid=home-input]'), sy: scrollY, tab: getComputedStyle(document.querySelector('.tabbar')!).display };
+});
+/** Everything Home shows is above `edge`, in order, with nothing over anything else. */
+function inOrder(r: Awaited<ReturnType<typeof boxes>>, where: string) {
+  expect(r.mark.h, where + ': the logo has a size').toBeGreaterThan(24);
+  expect(Math.abs(r.img.h - r.mark.h), where + ': the picture is as tall as its place').toBeLessThanOrEqual(1);
+  expect(r.mark.top, where + ': the logo is below the bar').toBeGreaterThanOrEqual(r.bar.bottom - 1);
+  expect(r.line.top, where + ': the greeting is below the logo').toBeGreaterThanOrEqual(r.mark.bottom - 1);
+  expect(r.form.top, where + ': the input is below the greeting').toBeGreaterThanOrEqual(r.line.bottom - 1);
+  expect(r.sy, where + ': the page does not scroll').toBe(0);
+  expect(r.tab, where + ': no tab bar').toBe('none');
+}
+
+for (const [width, height] of PHONES) for (const way of ['tab', 'app', 'shrink'] as const) {
+  test(`Home's box sits right on the keyboard, and goes straight there the next time (${width}×${height}, ${way})`, async ({ page }) => {
+    const size = { width, height }, edge = height - KEYBOARD(height);
+    await claimTouch(page);
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await expect(page.getByTestId('greeting-hello')).toBeVisible();
+    const field = page.getByTestId('home-input');
+    await field.focus();
+    await expect(page.locator('body.kb')).toHaveCount(1);
+    // Before the keyboard is reported the box is already in view, above where it comes.
+    expect((await boxes(page)).form.bottom).toBeLessThanOrEqual(edge + 1);
+    await keyboard(page, way, size, true);
+    await expect.poll(async () => Math.abs((await boxes(page)).form.bottom - edge), { message: 'the box is on the keyboard' }).toBeLessThanOrEqual(1);
+    let r = await boxes(page);
+    expect(edge - r.field.bottom, 'nothing but a small gap between the field and the keyboard').toBeLessThanOrEqual(12);
+    inOrder(r, way);
+    await noSideways(page, 'home with the keyboard open');
+    // Two lines typed: the box grows upwards, its bottom stays on the keyboard.
+    await field.fill('one\ntwo\nthree');
+    await expect.poll(async () => (await boxes(page)).field.h).toBeGreaterThan(r.field.h + 20);
+    expect(Math.abs((await boxes(page)).form.bottom - edge)).toBeLessThanOrEqual(1);
+    await field.fill('');
+    // Closed: the box is back above the tab bar.
+    await field.blur();
+    await keyboard(page, way, size, false);
+    await expect(page.locator('body.kb')).toHaveCount(0);
+    await expect.poll(async () => { const b = await page.evaluate(() => [document.querySelector('[data-testid=home-input-bar]')!.getBoundingClientRect().bottom, document.querySelector('.tabbar')!.getBoundingClientRect().top]); return Math.abs(b[0]! - b[1]!); }).toBeLessThanOrEqual(1);
+    // The next time, after a reload too, it goes to its place at once: the keyboard has not been reported yet.
+    await page.reload();
+    await expect(page.getByTestId('greeting-hello')).toBeVisible();
+    await field.focus();
+    await expect(page.locator('body.kb')).toHaveCount(1);
+    r = await boxes(page);
+    expect(Math.abs(r.form.bottom - edge), 'the box goes straight to its place').toBeLessThanOrEqual(1);
+  });
+}
+
+for (const [width, height] of PHONES) for (const lang of LANGS) {
+  test(`with the keyboard open every greeting fits above the box (${width}×${height}, ${lang})`, async ({ page }) => {
+    const size = { width, height };
+    await claimTouch(page);
+    await page.setViewportSize(size);
+    await morningClock(page);
+    await importSample(page);
     await setLanguage(page, lang);
     await goTab(page, 'home');
-    await expect(page.getByTestId('greeting')).toBeVisible();
-    // On a phone engine the app's own handler sets the state when the field takes the focus; elsewhere the state is set by hand.
-    if (isMobile) { await page.getByTestId('home-input').focus(); await expect(page.locator('body.kb')).toHaveCount(1); } else await page.evaluate(() => document.body.classList.add('kb'));
-    const r = await page.evaluate(() => {
-      const q = (s: string) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height, w: b.width }; };
-      return { bar: q('.homebar'), mark: q('.hello .mark'), line: q('.hello .greetline') ?? q('.hello > :last-child'), input: q('[data-testid=home-input]'), ih: innerHeight, sy: scrollY, tab: getComputedStyle(document.querySelector('.tabbar')!).display };
-    });
-    expect(r.mark, 'the logo is shown').not.toBeNull();
-    expect(r.mark!.h, 'the logo has a size').toBeGreaterThan(30);
-    expect(r.line!.top, 'the greeting is below the bar (no overlap with the date)').toBeGreaterThanOrEqual(r.bar!.bottom - 1);
-    expect(r.line!.top, 'the greeting is below the logo').toBeGreaterThanOrEqual(r.mark!.bottom - 1);
-    expect(r.input!.top, 'the input is below the greeting').toBeGreaterThanOrEqual(r.line!.bottom - 1);
-    expect(r.input!.bottom, 'the input is in the half of the screen the keyboard never covers').toBeLessThanOrEqual(r.ih * 0.5);
-    expect(r.sy).toBe(0);
-    expect(r.tab).toBe('none');
-    await noSideways(page, 'home with the keyboard open');
-    // And back: the input returns to the bottom.
-    if (isMobile) { await page.getByTestId('home-input').blur(); await expect(page.locator('body.kb')).toHaveCount(0); } else await page.evaluate(() => document.body.classList.remove('kb'));
-    const back = await page.evaluate(() => { const b = document.querySelector('[data-testid=home-input-bar]')!.getBoundingClientRect(); return { bottom: b.bottom, ih: innerHeight, pos: getComputedStyle(document.querySelector('[data-testid=home-input-bar]')!).position }; });
-    expect(back.pos).toBe('fixed');
-    expect(back.bottom).toBeLessThanOrEqual(back.ih);
+    await expect(page.getByTestId('greeting-hello')).toBeVisible();
+    await page.getByTestId('home-input').focus();
+    await keyboard(page, 'tab', size, true);
+    await expect.poll(async () => Math.abs((await boxes(page)).form.bottom - (height - KEYBOARD(height)))).toBeLessThanOrEqual(1);
+    inOrder(await boxes(page), lang);
+    // The longest line of each size the greeting has (`GreetingLine`), in place of the one that was drawn.
+    for (const [cls, n] of [['', 28], [' long', 60], [' xlong', 90]] as const) {
+      await page.getByTestId('greeting-hello').evaluate((el, [cls, n]) => { el.setAttribute('class', 'greetline' + cls); el.textContent = 'Slow is smooth and smooth is fast, said the tortoise to the hare, who was already asleep under a tree by the side of the long road.'.slice(0, n); }, [cls, n] as const);
+      inOrder(await boxes(page), lang + cls);
+    }
+  });
+}
+
+for (const [width, height] of PHONES) {
+  test(`a phone that reports no keyboard keeps the box in the upper half (${width}×${height})`, async ({ page }) => {
+    await claimTouch(page);
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(page.getByTestId('greeting-hello')).toBeVisible();
+    await page.getByTestId('home-input').focus();
+    await keyboard(page, 'silent', { width, height }, true);
+    await expect(page.locator('body.kb')).toHaveCount(1);
+    const r = await boxes(page);
+    expect(r.form.bottom).toBeLessThanOrEqual(height * 0.5);
+    inOrder(r, 'silent');
   });
 }
 

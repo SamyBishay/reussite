@@ -287,6 +287,7 @@ export const frAi: Partial<Strings> = {
   diagLCallout: 'WebKit sur iOS (touch-callout)',
   diagLGap: 'Écran moins hauteur de page (barre d’état au-dessus)',
   diagLHistory: 'Depuis l’ouverture : écart / marge, +86 quand l’appli ajoute de la place',
+  diagLKeyboard: 'Dernier clavier : hauteur totale / page / visible / décalage, + la montée du champ (? si rien n’est indiqué)',
   diagLUa: 'Navigateur',
   diagCopied: 'Diagnostic copié.',
   crashed: 'Un problème est survenu et Réussite s’est arrêtée. Votre paquet est en sécurité sur cet appareil.',

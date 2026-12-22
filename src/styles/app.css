@@ -11,7 +11,7 @@ p{margin:0}
 /* ---------- frame ---------- */
 /* The tab bar is fixed at the bottom: --tabbar-h is its height with --dockpad, the part of the home indicator's safe area kept under it.
    --dock is how much of the bottom edge the bar takes (nothing while the keyboard is open, body.kb) and
-   --kb how far the keyboard covers the bottom of the layout viewport (src/app/keyboard.ts). Anything else
+   --kb how far something at the bottom has to rise to sit on the keyboard (src/app/keyboard.ts). Anything else
    fixed at the bottom of a screen, like Home's input, sits at calc(var(--dock) + var(--kb)). */
 /* --dockpad: the room kept under the tab bar's buttons. Not the whole home-indicator inset (34px on an iPhone): only what keeps the
    labels clear of the indicator's line, so the buttons sit low, as in the system's own apps, and the pages get the rest. */
@@ -167,13 +167,14 @@ body.kb .fab{display:none}
 .help-ex{display:flex;flex-wrap:wrap;gap:var(--s1);margin:var(--s1) 0 var(--s2)}
 .help-ex .chip{padding:4px 12px;max-width:100%;white-space:normal;text-align:left}
 .homein .send{flex:0 0 auto;width:44px;padding:0;justify-content:center}
-/* The keyboard is open on Home (body.kb). iOS covers the bottom of the screen with the keyboard and its accessory bar and does not say how much of the page that is, so the input leaves the bottom
-   and sits in the flow right under the greeting, in the upper part of the screen that is always in view. The mark and the greeting stay (smaller); the cards under them scroll inside a short box. */
-body.kb .app[data-view="home"]{padding-block-end:var(--s3)}
-body.kb .app[data-view="home"] .home{justify-content:flex-start;padding-top:var(--s3);--markh:clamp(40px,8dvh,72px)}
-body.kb .app[data-view="home"] .homestage{flex:0 0 auto}
+/* The keyboard is open on Home (body.kb): the input stays fixed and sits right on it (--kb), and the screen ends where the keyboard begins (--kbtop, both from src/app/keyboard.ts).
+   The mark and the greeting are centred in the room between the top bar and the input; the mark gives way first. */
+body.kb:has(.app[data-view="home"]){height:var(--kbtop,100dvh)}
+body.kb .app[data-view="home"]{padding-block-end:calc(var(--inputh,0px) + var(--rcpt,0px) + var(--s2))}
+body.kb .app[data-view="home"] .home{--markh:clamp(40px,calc(var(--kbtop,100dvh)*.16),72px)}
+body.kb .app[data-view="home"] :is(.greeting,.hello){display:flex;flex-direction:column;flex:0 1 auto;min-height:0}
+body.kb .app[data-view="home"] .hello .mark{flex:0 1 auto;min-height:0}
 body.kb .app[data-view="home"] .homecards{max-height:20dvh}
-body.kb .app[data-view="home"] .homein,body.kb .app[data-view="home"] .receipt{position:static;margin-inline:-16px}
 .history .h-text{font-weight:600;overflow-wrap:anywhere}
 .picklist.menu li{padding:0}
 .picklist.menu .linklike{width:100%;min-height:48px;padding:10px 12px;display:flex;align-items:center}

@@ -44,6 +44,6 @@ Réussite applique une méthode de thérapie cognitive et comportementale (TCC) 
 
 ## Commencer
 
-Ouvrez Réussite et suivez les quelques écrans : installez-la, dites si vous utilisez une IA, et vous voilà à l’accueil. Écrivez la chose que vous repoussez, et jouez votre première carte. Quelques minutes suffisent.
+Jouez deux cartes pour commencer. Installez Réussite, puis ouvrez votre paquet. Sur l’accueil, écrivez une chose que vous voulez faire.
 
 La suite dans [le manuel](getting-started.md).

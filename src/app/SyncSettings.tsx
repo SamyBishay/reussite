@@ -22,18 +22,19 @@ function Groups({ text }: { text: string }) {
 }
 
 /** The key on screen: groups, QR code, copy, and what to do with it. */
-export function KeyView({ text }: { text: string }) {
+export function KeyView({ text, compact }: { text: string; compact?: boolean }) {
   const copy = () => navigator.clipboard?.writeText(text).then(() => toast(t('syncKeyCopied')), () => undefined);
   const file = async () => { await saveFile('reussite-recovery-key.txt', text + '\n', 'text/plain'); toast(t('syncKeyFileSaved')); };
+  const qr = <div class="qrbox"><QrCode text={text} label={t('syncKeyQr')} /></div>;
   return (
     <>
       <Groups text={text} />
-      <div class="qrbox"><QrCode text={text} label={t('syncKeyQr')} /></div>
+      {!compact && qr}
       <div class="actions">
         <button class="btn" type="button" onClick={copy} data-testid="key-copy">{t('syncCopyKey')}</button>
         <button class="btn" type="button" onClick={() => void file()} data-testid="key-save-file">{t('syncSaveKeyFile')}</button>
       </div>
-      <p class="hint">{t('syncKeySaveHint')}</p>
+      {compact ? <details class="more"><summary>{t('syncKeyQr')}</summary>{qr}</details> : <p class="hint">{t('syncKeySaveHint')}</p>}
       <p class="warnline">{t('syncWarning')}</p>
     </>
   );
@@ -88,7 +89,7 @@ function ShowKeySheet() {
 const KEY_ERR: Record<string, Key> = { length: 'keyErrLength', char: 'keyErrChar', checksum: 'keyErrChecksum' };
 
 /** Enter or scan the key from the other device. Used in the Join sheet and in onboarding; `onJoined` runs once sync has started. */
-export function JoinPanel({ onJoined }: { onJoined: () => void }) {
+export function JoinPanel({ onJoined, compact }: { onJoined: () => void; compact?: boolean }) {
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -119,8 +120,7 @@ export function JoinPanel({ onJoined }: { onJoined: () => void }) {
   );
   return (
     <div class="flow" data-testid="sync-join-sheet">
-      <h3>{t('syncJoinTitle')}</h3>
-      <p>{t('syncJoinBody')}</p>
+      {!compact && <><h3>{t('syncJoinTitle')}</h3><p>{t('syncJoinBody')}</p></>}
       {scan ? <QrScanner onCancel={() => setScan(false)} onText={v => { setScan(false); setText(v); void check(v); }} /> : (
         <>
           <label class="field"><span>{t('syncKeyField')}</span>

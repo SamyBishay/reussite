@@ -11,21 +11,13 @@
 
 `local` is device-only: never synced, never in a backup. Playwright's `storageState` puts the mirror in every test; the set-up specs ask for none.
 
-## The flow (14 Dec 2026)
+## The flow (22 Dec 2026)
 
-`src/flows/onboarding.tsx`, one idea a screen, every screen but the first with Back:
+A short native dialog introduces two setup cards. The first, **install**, registers the worker and uses the browser-specific prompt or illustrated instructions in `src/flows/install.tsx`. The second, **open your deck**, offers Get started (Home with local defaults) and I already use Réussite (`JoinPanel` → Home without writing defaults). An installed app skips the dialog and first card. Setup cards are UI only.
 
-| Step | Screen | Test id |
-| --- | --- | --- |
-| (not saved) | **Install** (`src/flows/install.tsx`): skipped when already installed. The browser is detected (`src/domain/install.ts`, tested): `installed`, `inapp`, `ios-safari`, `ios-chrome`, `ios-edge`, `ios-other`, `android`, `chromium`, `desktop`. One Install button when `beforeinstallprompt` came (`src/app/install.ts`, watched from `main.tsx`), else pictured steps; in-app browsers and `ios-other` get "Open this link in Safari/Chrome" and Copy link; a desktop that can't install says to bookmark. "Skip, continue in the browser", with the iOS warning. Nothing of the person's is stored while it shows: an iPhone's installed app has its own storage. It registers the service worker. | `ob-install` |
-| `who` | I'm new here / I already use Réussite | `ob-who` |
-| `restore` | `JoinPanel` (the recovery key) → Home. Nothing is written: the space has the settings. | `ob-pair` |
-| `ai` | ChatGPT, Claude, Another AI app, an API key, no AI | `ob-ai` |
-| `connect` | `ConnectScreen` (`src/flows/connect.tsx`) for the chosen app | `ob-link` |
-| `key` | `KeyScreen` (`src/flows/keySetup.tsx`): OpenRouter steps, the key, **Test key** (saves it and makes one call); Continue once it worked, or "add a key later" | `ob-key` |
-| `recovery` | The recovery key of a space made for the connector: "I've saved it" → Home | `ob-recovery` |
+`src/flows/onboarding.tsx` still understands saved AI paths from older installs. New installs can connect in Settings or while dealing real cards in the quick deal. Maybe later dismisses the offer on the device. The same `ConnectFlow` serves both. `src/data/aiApps.ts` holds each app’s instructions.
 
-**The connect screen.** Words per app are in `src/data/aiApps.ts` (both languages, a `checked` date, sources, and `TODO-VERIFY` lines that are not shown): fix a vendor's change there, not in the component. Before anything is switched on it shows the privacy cost and **Show my code and address** (sync is set up if it was off, then the connector). After: the address and the pairing code (`PairingCode`, fifteen minutes, New code), each with Copy, the steps, the test sentence, "It's not working" (checks and Copy diagnostics) and "Skip, I'll connect later". It asks the relay every four seconds while visible, and on coming back; **Connected** is a `lastUsed` later than the one found when the screen opened (0 for a space made in set-up), and it moves on by itself. Codes are never stored: coming back to the screen fetches a new one. Settings → How Réussite understands you → **Connect my AI chat app** opens the same screens in a sheet (`src/flows/guided.tsx`).
+Consent starts sync if needed, then activates the connector. Activation already issues a code. The guide requests a fresh one only at the pairing card, after the address. The final card copies a test question. The guide checks the relay every four seconds while visible and on return. A new call advances to the unsaved recovery key or ends the guide. `src/app/connectorGuide.ts` remembers the app, card and baseline timestamp locally, with a session flag to reopen interrupted sheets on reload. Finish later leaves the guide available in Settings and Next steps. A code never enters storage.
 
 **Progress** (`Progress` in `app/onboarding.ts`): the step, the language, when set-up started (the simple start's `simpleSince`, so a card the chat app adds during set-up counts as this deck's), the app chosen, and whether set-up made the sync space. Going another way after a space was made deletes it (`deleteEverywhere`); if the relay can't be reached it stays.
 
@@ -33,7 +25,13 @@
 
 **My own key from Settings** (`openGuidedAi('key')`): the same key screen with a choice of OpenRouter or Anthropic, then the setup conversation (`src/flows/setupChat.tsx`) ending on the review screen.
 
-Specs: `tests/e2e/onboarding.spec.ts` (the flow, each browser's install screen by user agent, layout at 320 and 390), `setuplayout.spec.ts` (scrolling and the top edge), `understand.spec.ts`; `src/domain/install.test.ts`. Real installs, real in-app browsers and the vendors' own screens can't be emulated.
+Specs: `tests/e2e/onboarding.spec.ts` (the flow, each browser's install screen by user agent, layout at 320, 375, 390 and 430 px), `setuplayout.spec.ts` (scrolling and the top edge), `understand.spec.ts`; `src/domain/install.test.ts`. Real installs, real in-app browsers and the vendors' own screens can't be emulated.
+
+### Phone checklist
+
+- [ ] On an iPhone, follow the Share menu from Safari. Check the words and the icon against the phone, then open the installed app. The second card and its buttons should clear the status bar, even at the smallest text width.
+- [ ] On Android, try a link from a message as well as Chrome. Check the native install prompt and reopen from the app icon.
+- [ ] With a test deck and a supported account, open the connector settings, switch away, and return for the code. Check the question, confirmation and recovery key. Repeat after closing the app mid-setup.
 
 ### The setup change-set
 
@@ -55,7 +53,7 @@ A new install starts small and grows (`src/domain/start.ts`, pure, tested in `st
 
 ### The Next steps card
 
-`finishedOnboarding` records `{on: true, connector}` in `local` (`nextSteps`; device-only). An install from before has no record and never sees the card. `NextStepsCard` (`src/app/NextSteps.tsx`, on the bell's page) lists `nextSteps(facts)` (`src/domain/nextSteps.ts`, pure): the recovery key to save (instead of the offer of sync), sync, reminders, Addresses & people, and the connector (if that path was chosen and no app has called yet). Each line opens its Settings section; a line goes when it is done; "Hide this" removes the card for good.
+`finishedOnboarding` records `{on: true, connector}` in `local` (`nextSteps`; device-only). An install from before has no record and never sees the card. `NextStepsCard` (`src/app/NextSteps.tsx`, on the bell's page) lists `nextSteps(facts)` (`src/domain/nextSteps.ts`, pure): the recovery key to save (instead of the offer of sync), sync, reminders, Addresses & people, and the connector (if that path was chosen and no app has called yet). The connector line resumes a saved guide directly. Other lines open their Settings section. A line goes when it is done. "Hide this" removes the card for good.
 
 ## AI preferences
 

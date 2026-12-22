@@ -2,7 +2,7 @@
 // right under the top padding (and the status-bar inset), scrolls when it is taller than the screen (by wheel and touch-scroll, as a person does, not by
 // script), and its last button can be brought into view.
 import { test, expect, type Page } from '@playwright/test';
-import { noSideways, pastInstall, PHONES, LANGS } from './helpers';
+import { playSetup, resumeAiChoice, noSideways, pastInstall, PHONES, LANGS } from './helpers';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -77,6 +77,7 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     await page.goto('/');
     await expect(page.getByTestId('ob-install')).toBeVisible();
     await page.getByTestId('ob-lang-' + lang).click();
+    await playSetup(page);
     await checkPage(page, 'install page');
     await pastInstall(page);
     await checkPage(page, 'new or returning');
@@ -84,7 +85,7 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     await expect(page.getByTestId('ob-pair')).toBeVisible();
     await checkPage(page, 'restore page');
     await page.getByTestId('ob-back').click();
-    await page.getByTestId('ob-new').click();
+    await resumeAiChoice(page);
     await checkPage(page, 'AI page');
     await page.getByTestId('ob-app-key').click();
     await checkPage(page, 'key page');
@@ -101,11 +102,13 @@ for (const [w, h] of PHONES) {
     await expect(page.getByTestId('ob-install')).toBeVisible();
     // The classes `ios-app ios-noinset` (src/app/ios.ts: an iPhone home-screen app whose inset reads 0) make the top edge 86px of status-bar room; only a phone can show the real one (invariant 11: unverified on device).
     await page.evaluate(() => document.documentElement.classList.add('ios-app', 'ios-noinset'));
+    await playSetup(page);
     await checkPage(page, 'first page, ios-app');
     const top = await page.locator('.ob').first().evaluate(e => e.getBoundingClientRect().top);
     expect(top).toBeGreaterThanOrEqual(86);
     await pastInstall(page);
-    await page.getByTestId('ob-new').click();
+    await resumeAiChoice(page);
+    await page.evaluate(() => document.documentElement.classList.add('ios-app', 'ios-noinset'));
     await checkPage(page, 'AI page, ios-app');
     expect(await page.locator('.ob').first().evaluate(e => e.getBoundingClientRect().top)).toBeGreaterThanOrEqual(86);
   });

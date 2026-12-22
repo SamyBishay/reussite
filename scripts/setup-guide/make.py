@@ -1,5 +1,8 @@
+from reportlab import rl_config
+rl_config.useA85 = False  # Keep image data binary.
+
 from reportlab.lib.pagesizes import A4
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, KeepTogether
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, Image, Table, TableStyle
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.colors import HexColor
 from reportlab.pdfbase import pdfmetrics
@@ -8,78 +11,79 @@ d='/usr/share/fonts/liberation-sans-fonts/LiberationSans-'
 for n,f in [('R','Regular'),('B','Bold'),('I','Italic'),('BI','BoldItalic')]:
     pdfmetrics.registerFont(TTFont('L'+n,d+f+'.ttf'))
 pdfmetrics.registerFontFamily('L',normal='LR',bold='LB',italic='LI',boldItalic='LBI')
-ink=HexColor('#222'); acc=HexColor('#3b4a7a')
-B=ParagraphStyle('b',fontName='LR',fontSize=10.5,leading=15,textColor=ink,spaceAfter=6)
-H1=ParagraphStyle('h1',parent=B,fontName='LB',fontSize=22,leading=27,textColor=acc,spaceAfter=10)
+ink=HexColor('#1F2E2E'); acc=HexColor('#2D6A67')
+B=ParagraphStyle('b',fontName='LR',fontSize=11.5,leading=16,textColor=ink,spaceAfter=6)
+H1=ParagraphStyle('h1',parent=B,fontName='LB',fontSize=25,leading=30,textColor=acc,spaceAfter=10)
 H2=ParagraphStyle('h2',parent=B,fontName='LB',fontSize=15,leading=19,textColor=acc,spaceBefore=14,spaceAfter=6)
 H3=ParagraphStyle('h3',parent=B,fontName='LB',fontSize=11.5,spaceBefore=8,spaceAfter=3)
 LI=ParagraphStyle('li',parent=B,leftIndent=16,bulletIndent=2,spaceAfter=3)
-Q=ParagraphStyle('q',parent=B,fontName='LI',leftIndent=14,rightIndent=8,backColor=HexColor('#eef0f6'),borderPadding=6,spaceBefore=4,spaceAfter=10)
-N=ParagraphStyle('n',parent=B,fontSize=9.5,textColor=HexColor('#555'))
+Q=ParagraphStyle('q',parent=B,fontName='LI',leftIndent=14,rightIndent=8,backColor=HexColor('#E8F2F0'),borderPadding=6,spaceBefore=4,spaceAfter=10)
+N=ParagraphStyle('n',parent=B,fontSize=10,textColor=HexColor('#4E5D5C'))
 s=[]
 def p(t,st=B): s.append(Paragraph(t,st))
 def ol(items):
     for i,t in enumerate(items,1): s.append(Paragraph(t,LI,bulletText=f'{i}.'))
-def ul(items):
-    for t in items: s.append(Paragraph(t,LI,bulletText='•'))
 URL='https://reussite.rudolphem.workers.dev'
-p('Réussite: set-up guide',H1)
-p('Réussite is a planning app built on a CBT method for adult ADHD. It is a web app: nothing to download from a store, and your list lives on your own device. This guide covers four things: installing it on your phone, installing it on your laptop, connecting it to your Claude account, and the “stream of consciousness” way of using it.')
-p(f'The app is at <b>{URL}</b>',B)
+def link(path, label):
+    return f'<a href="{URL}{path}" color="#2D6A67"><u>{label}</u></a>'
 
-p('1. On your phone',H2)
-p('Open the app’s address in your phone’s browser, then add it to the home screen. It then opens like any other app and works offline.')
-p('iPhone or iPad',H3)
-ol(['Open the address in <b>Safari</b> (not another browser).','Tap <b>Share</b>, then <b>Add to Home Screen</b>.','Open Réussite from the new home-screen icon, not from Safari.'])
-p('Notifications only work when the app is opened from the Home Screen.',N)
-p('Android',H3)
-ol(['Open the address in <b>Chrome</b>.','Tap the three-dot menu, then <b>Install app</b> (or <i>Add to Home screen</i>).','Open Réussite from the new icon.'])
-p('The first time you open it',H3)
-p('Réussite asks a few questions, one per screen: language, where you spend your time (add at least one place, such as Home or Work), the four kinds of cards, light or dark, and a few optional ones (addresses and people, an AI, sync, reminders). Every screen has Back and Next, and <b>Skip, use defaults</b> skips the rest. Everything can be changed later in Settings.')
-p('If you already use Réussite on another device, choose <b>I already use Réussite on another device</b> on the first screen and enter your recovery key.')
+p('Réussite on your phone', H1)
+p(f'{link("/", "Open Réussite")} and tap <b>Play the first card</b>. Your to-dos are cards. Two setup cards get you ready to play your own.')
+p('Card 1 of 2   /   Install Réussite', H2)
 
-p('2. On your laptop',H2)
-ol(['Open the address in <b>Chrome, Edge or Firefox</b>.','In Chrome or Edge, click the <b>install icon</b> at the right end of the address bar. Réussite then opens in its own window, like an app.','In Firefox there is no install icon: just keep it as a pinned tab or a bookmark. It works the same.'])
-p('Using it on both phone and laptop',H3)
-p('Each device keeps its own copy of your list. To have the same list on both, switch on sync: <b>Settings → Sync &amp; devices</b>. Your list is scrambled (encrypted) on your device before it is sent. Réussite gives you a <b>recovery key</b>: save it somewhere safe (a password manager is ideal). Without it, a lost device cannot be recovered. On the second device, choose <i>I already use Réussite on another device</i> and enter the key.')
+def line(text, style=B):
+    return Paragraph(text, style)
 
-p('3. Adding the connector to your Claude account',H2)
-p('The connector lets Claude read and edit your list while you chat with it. <b>It needs sync switched on first</b> (section 2).')
-p('Please read this before you switch it on',H3)
-p('While the connector is on, whoever runs the sync relay can read your whole list. With it off, they see only scrambled data. Notes in Memory that you mark <b>Private</b> are never readable by Claude or any AI. Switching the connector off signs every AI app out at once.')
-ol(['In Réussite, open <b>Settings → Connector</b> and tap <b>Switch on</b>. Read what it says. The app shows you an <b>address</b> (a URL).',
- 'In Claude (claude.ai or the Claude app), open <b>Settings → Connectors → Add custom connector</b>. Give it a name such as “Réussite”, paste the address, and sign in.',
- 'Réussite shows a <b>pairing code</b>. Type it where Claude asks. It works once and lasts ten minutes; if it expires, switch the connector off and on for a new one.',
- 'Check it worked: start a new chat in Claude and ask “What’s on my list today?”. Claude should answer from your steps.'])
-p('How Claude edits your list',H3)
-ul(['<b>One small change</b> that you asked for (add a step, tick one done, move a date) goes in at once. Claude tells you, and you get an undo.',
- '<b>Anything else</b> (dropping steps, several changes, decisions) comes back as a list of changes and waits for your yes in the chat.',
- '<b>Anything touching your Memory notes</b> always waits for your yes.',
- 'Every change can be undone, from the app’s History or by asking Claude.'])
+steps = [
+    line('iPhone or iPad', H3),
+    line('In Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>. Keep <b>Open as Web App</b> on and tap <b>Add</b>.'),
+    line('Open the new Réussite icon. Cards added in Safari stay in Safari.', N),
+    line('Android', H3),
+    line('In Chrome, tap <b>Install</b>. If you don’t see it, open the three-dot menu and choose <b>Install app</b> or <b>Add to Home screen</b>.'),
+    line('Open the new Réussite icon.', N),
+    line('Opened a link inside another app?', H3),
+    line('Tap <b>Copy link</b>. Open Safari or Chrome and put the link in the address bar.'),
+]
+picture = Image('public/manual/shots/en-light/onboarding.png', width=145, height=145*800/375)
+table = Table([[steps, picture]], colWidths=[308, 155], hAlign='LEFT')
+table.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'), ('LEFTPADDING',(0,0),(0,0),0)]))
+s.append(table)
+p('Card 2 of 2   /   Open your deck', H2)
+p('<b>New here?</b> Tap <b>Get started</b>. On Home, type one thing you want to do. Try “call the bank tomorrow”. You can stop here. Réussite works offline, without an account.')
+p('<b>Already have a deck?</b> Tap <b>I already use Réussite</b>. Scan or type your recovery key from the other device.')
+p('Using a laptop too?', H2)
+p(f'{link("/", "Open Réussite on your laptop")}. In Chrome or Edge, use the install icon in the address bar. In Firefox, bookmark the page.')
+p('To share one deck, open <b>Settings → Sync &amp; devices</b> on the device with your cards. Start sync and keep the recovery key somewhere safe. Use it on your second device to open the same deck.')
+p(link('/manual/sync-and-recovery', 'Help with sync and recovery'), N)
 
-p('4. The stream-of-consciousness workflow',H2)
-p('The idea: you do not organise anything yourself. You talk, in whatever order it comes, and Claude sorts it into your list. This suits ADHD well: the hard part is starting, and “write it down in the right place, with a date and a size” is a lot of small decisions that stop you before you begin.')
-p('Step by step',H3)
-ol(['<b>Open a Claude chat</b> (phone or laptop) with the Réussite connector on. Voice dictation works well here.',
- '<b>Say everything that is on your mind</b>, unsorted: things to do, worries, dates, people, half-ideas.',
- '<b>Claude files it.</b> It reads your current list first (so it doesn’t duplicate), then turns the ramble into steps with a concrete first action, a project, a due date where you gave one, and an estimate. Small adds go straight in; bigger sets come back as a list for your yes.',
- '<b>Answer its questions, one at a time.</b> It asks only when it can’t tell what you mean (which step? what date?). Say “skip” for anything you don’t want to deal with now.',
- '<b>Say yes to what looks right</b>, change what doesn’t, and say no to the rest. Nothing big is written without your yes.',
- '<b>End with one thing to start.</b> Ask “what’s my first step?”. Claude gives you a single small starter, such as “Open Mail and ask the agency for the date”. Then stop talking and do it.'])
-p('Example',H3)
-p('“Ok so I need to call the bank, tomorrow ideally, and the photos for the visa are due Friday, I keep forgetting, and I should probably think about whether to move flats but I can’t face it, oh and choir is Wednesday 19:30.”',Q)
-p('Claude adds “Call the bank” (tomorrow) and “Photos for the visa” (Friday), puts choir in on Wednesday at 19:30, and offers to turn “move flats” into a decision to work through later rather than a task. You confirm, and ask for your first step.')
-p('Good habits',H3)
-ul(['Do it at the same moments each day: before you start, and when you notice you are stuck.',
- 'Say new facts about people or places out loud (“Ibrahim starts his job in March”). Claude can offer to save them as a Memory note, always with your yes.',
- 'Ask Claude to “follow the method” when planning your day: it can fetch Réussite’s method and use it.',
- 'No need to tidy your wording. A short line with no verb just goes to your Inbox, and you can sort it in the weekly review.',
- 'Made a mistake? Say “undo that”.'])
-p('Without the connector',H3)
-p('You can do the same without a connection. On Home, type or dictate a line in the one box at the bottom (“call the bank tomorrow”, “dentist Friday 14h”). Or use <b>Ask any AI</b> to copy your list into any chatbot, and <b>Paste the reply</b> to bring the changes back. You see every change before it is written.')
+s.append(PageBreak())
+p('Optional   /   Plan with a chat app', H1)
+p('When you deal your day, <b>Connect my AI app</b> opens the guide. Choose <b>Maybe later</b> to hide the offer. The guide is always in <b>Settings → How Réussite understands you</b>.')
+p('Four cards to connect your app', H2)
+ol([
+    '<b>Check access.</b> Pick your app and check that your account supports a custom connector. Turning it on starts sync and gives the relay your deck’s key. Whoever runs the relay can read your whole deck. Switching it off signs out all connected apps. It cannot undo past access.',
+    '<b>Copy the address.</b> Open the link for your chat app. Add Réussite as a custom connector. Come back to Réussite when the sign-in page asks for a code.',
+    '<b>Tap I need the code.</b> Enter it on the sign-in page. It works once for 15 minutes. If it expires, tap <b>New code</b>. Return to Réussite and tap <b>I entered the code</b>.',
+    '<b>Copy the question</b> into your chat. Look for <b>Connected</b> in Réussite, then save your recovery key if asked.',
+])
+p('<b>Interrupted?</b> Tap <b>Finish later</b>. Pick up the same card in Settings or under the bell’s <b>Next steps</b>. Your phone remembers the card. It never saves the pairing code.')
+p('An example with Claude', H2)
+p('Open a chat with Réussite enabled. Type or dictate what’s on your mind, in any order.')
+s.append(Spacer(1, 6))
+p('“Call the bank tomorrow. The visa photos are due Friday. Choir is Wednesday at 19:30. I’m also trying to decide whether to move. Check my deck first, then help me sort this out.”', Q)
+p('Check the suggested cards and dates. You can ask for one question at a time. The move could become a decision to work through separately.')
+p('<b>What changes?</b> A single small edit can go straight into your deck. Larger changes and edits to Memory wait for your agreement. Private notes stay out of the chat. You can ask to undo a change.')
+p('When you’re ready to start, ask for one first move. For the bank call, that might be opening your contacts and finding the bank’s number.')
+p('Prefer to stay in Réussite?', H2)
+p('Use the box on Home to type or dictate one line at a time. Open Today to see what comes first.')
+p(link('/manual/', 'Read the manual')+'     /     '+link('/manual/fr/', 'Lire le manuel en français'), N)
 
-p('Where to look next',H2)
-ul([f'The manual: {URL}/manual/ (also in the app under Settings → About; French at /manual/fr/).','Help for a lost device: the manual page “Sync and recovering a lost device”.'])
 def foot(c,doc):
-    c.saveState(); c.setFont('LR',8.5); c.setFillColor(HexColor('#777')); c.drawString(54,30,'Réussite: set-up guide'); c.drawRightString(A4[0]-54,30,str(doc.page)); c.restoreState()
-SimpleDocTemplate('docs/setup-guide.en.pdf',pagesize=A4,leftMargin=54,rightMargin=54,topMargin=54,bottomMargin=54,title='Réussite: set-up guide',author='').build(s,onFirstPage=foot,onLaterPages=foot)
+    c.saveState()
+    c.setFont('LR',9)
+    c.setFillColor(acc)
+    c.drawString(54,30,'Réussite   /   '+URL)
+    c.drawRightString(A4[0]-54,30,str(doc.page))
+    c.restoreState()
+
+SimpleDocTemplate('docs/setup-guide.en.pdf',pagesize=A4,leftMargin=54,rightMargin=54,topMargin=44,bottomMargin=48,title='Réussite setup guide',author='').build(s,onFirstPage=foot,onLaterPages=foot)

@@ -12,23 +12,21 @@ It works offline. Your deck lives on your device.
 
 ## Setting it up
 
-Each screen asks one thing, every screen has a Back, and if you leave half-way you come back to the same place.
+Choose your language in the welcome window and tap **Play the first card**.
 
-![The first screen: install Réussite](shot:onboarding)
+![Two cards to get started](shot:welcome)
 
-1. **Install it first.** Réussite shows the steps for your browser (or one **Install** button). This comes before everything because on an iPhone the Home Screen app keeps its own data: what you add in Safari doesn't follow. Inside another app's browser (a link opened from a message), it says to open the link in Safari or Chrome and copies it for you. **Skip, continue in the browser** goes on without installing. An installed app starts at the next screen.
-2. **I'm new here**, or **I already use Réussite**. If you already do, enter your recovery key: your cards, suits and places come from your other device, and nothing from this one overwrites them. See [Sync and recovering a lost device](sync-and-recovery.md).
-3. **Do you use an AI app?** Choose ChatGPT, Claude, another AI app, **I'd rather use an API key**, or **I don't use an AI**. With no AI you go straight to Home: Réussite reads what you type on this device and everything works.
-4. **Connect your app.** You first read what connecting means for your privacy, then tap **Show my code and address**. One screen has the address and the pairing code, each with its own Copy button, and the steps for your app. The code lasts fifteen minutes; **New code** replaces only the code. The screen waits for your app's first call, says **Connected ✓** and moves on. **It's not working** lists things to check and copies diagnostics; **Skip, I'll connect later** goes on. Connecting switches on sync, so you are shown your recovery key to keep.
+1. **Install Réussite.** Follow the pictures for your browser, then open the Réussite icon. If you opened a link inside another app, copy it into Safari or Chrome first. **Use the browser** lets you stay here. On iPhone, cards you add in the browser stay there when you install the app.
+2. **Open your deck.** Tap **Get started** to go straight to Home. If your deck is on another device, tap **I already use Réussite** and scan or enter your [recovery key](sync-and-recovery.md).
 
-**With an API key** instead, the screen says how to get an OpenRouter key, step by step. Put it in the box and tap **Test key**. The key stays on this device.
+![The install card on iPhone](shot:onboarding)
 
 You land on Home. Your four suits are already there: ♠ **Work**, ♦ **Leisure**, ♣ **Personal projects** and ♥ **Interpersonal obligations**. The bell on Home says so once; rename them in Settings if others fit you better. Sync, reminders, the calendar link and your places are for later, listed behind the bell as **Next steps**: each line opens its section in Settings, goes by itself once done, and **Hide this** removes the list.
 
 **An AI, later.** Open Settings → **How Réussite understands you**. It has two ways, and you can use one or both:
 
 - **My own key.** Deal the day and the weekly review are a conversation inside the app. It costs a few cents a month, on your own key. **Get a key, step by step** shows how, with OpenRouter (one key reaches many models) or Anthropic (a key for its own models). You can then tell the AI about your days and it suggests the four suits, your places and how you want an AI to work with you, on the review screen, with a tick for each line.
-- **My AI chat app, through the connector.** **Connect my AI chat app, step by step** is the same screen as at set-up: you deal your day by talking to your AI chat app, which reads and edits your deck, with your yes.
+- **My AI chat app, through the connector.** **Connect my AI chat app, step by step** guides you through connecting your app. You can also start from **Connect my AI app** when dealing your day. **Maybe later** hides that offer on this device.
 
 There is no copy and paste of your deck into a chat. See [AI](ai.md).
 

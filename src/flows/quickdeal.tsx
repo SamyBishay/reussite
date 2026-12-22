@@ -2,6 +2,9 @@
 // swapped with a tap, then Deal. The cards are the planner's (src/domain/planner.ts, through the ritual's `planInput`), topped up from the deck in
 // its usual order when the planner leaves room; the leisure card is the standing item done least recently (Leisure & people), else a card of the
 // second or fourth suit. It deals through the ritual's own `dealHand`, and the whole ritual (src/flows/checkin.tsx) is one tap away.
+import { ConnectFlow } from './connect';
+import { connector, relayBase } from '../app/sync';
+import { guide } from '../app/connectorGuide';
 import { SlotBefore } from '../app/SlotUi';
 import { useState } from 'preact/hooks';
 import { today, settings } from '../app/store';
@@ -45,11 +48,21 @@ function seed(k: string): Seed {
   return { fixed, rows, work, leisure };
 }
 
+const OFFER = 'reussite.dealAiLater';
 function QuickDeal() {
   const k = today.value;
   const [s] = useState(() => seed(k));
   const [rows, setRows] = useState<Row[]>(s.rows);
   const [busy, setBusy] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [later, setLater] = useState(() => {
+    try { return localStorage.getItem(OFFER) === '1'; } catch { return false; }
+  });
+  const dismiss = () => {
+    setLater(true);
+    try { localStorage.setItem(OFFER, '1'); } catch { /* only this deal */ }
+  };
+  if (connecting) return <ConnectFlow done={() => setConnecting(false)} />;
   const shown = new Set(rows.map(r => r.item.id));
   /** The next card for this row: after the one it shows, not one already in the hand; round again at the end. */
   const nextFor = (r: Row): PlanItem | null => {
@@ -93,6 +106,15 @@ function QuickDeal() {
         <button class="btn primary" type="button" disabled={busy || (!kept.length && !s.fixed.length)} onClick={() => void deal()} data-testid="qd-deal">{t('qdDeal')}</button>
       </div>
       <button class="linklike qd-ritual" type="button" onClick={() => { closeSheet(); openCheckin(); }} data-testid="qd-ritual">{t('qdRitual')}</button>
+      {!later && s.work.length > 0 && relayBase() && (!connector.value?.on || guide.value) && (
+        <aside class="nextsteps" data-testid="qd-ai">
+          <p>{t('conPlan')}</p>
+          <div class="actions">
+            <button class="btn" type="button" onClick={() => setConnecting(true)} data-testid="qd-connect">{t(guide.value ? 'conResume' : 'conOffer')}</button>
+            <button class="btn ghost" type="button" onClick={dismiss} data-testid="qd-later">{t('conIgnore')}</button>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

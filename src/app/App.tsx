@@ -6,7 +6,9 @@ import { ready, settings, today, toastMsg, start } from './store';
 import { cardsOn, T } from './model';
 import { applyTheme } from './theme';
 import { SheetHost, suitName } from './ui';
-import { OverlayHost } from './sheet';
+import { interrupted } from './connectorGuide';
+import { openGuidedAi } from '../flows/guidedAi';
+import { OverlayHost, sheet } from './sheet';
 import { openPile, openTask, rankOf, flows, moment } from './sheets';
 
 import { view, go, fromHash, taskFromHash, planFromHash, clearTaskHash, calMode, type View } from './nav';
@@ -149,7 +151,14 @@ async function openLinkedPlan() {
 }
 
 export function App() {
-  useEffect(() => { void start().then(async () => { await decideOnboarding(); watchStart(); openLinkedTask(); void openLinkedPlan(); void pruneExchanges(); void startFeed(); watchStanding(); watchBigMoments(); return Promise.all([loadBaseOk(), startSync(), startPush()]); }); }, []);
+  useEffect(() => {
+    void start().then(async () => {
+      await decideOnboarding();
+      watchStart(); openLinkedTask(); void openLinkedPlan(); void pruneExchanges(); void startFeed(); watchStanding(); watchBigMoments();
+      await Promise.all([loadBaseOk(), startSync(), startPush()]);
+      if (onboarding.value === 'off' && interrupted() && !sheet.value) void openGuidedAi('connector');
+    });
+  }, []);
   useEffect(() => { startKeyboard(); }, []);
   // Home and the Calendar never scroll (the page is one screen tall, what is inside scrolls), and the phone's rubber band is off while they are shown (html.home-lock, src/styles/app.css).
   // First-run set-up is none of them: it is a stack of pages that scroll, though the view behind it is Home (so the lock was on and the pages could not move).

@@ -155,11 +155,14 @@ for (const lang of LANGS) for (const theme of THEMES) {
     test.describe('first run', () => {
       test.use({ storageState: NEW_DEVICE });
       test('onboarding', async ({ page }) => {
-        // The first screen: what Réussite is and how to install it, in one view (the Android build's picture is the illustrated steps).
+        // Show the illustrated iPhone steps in the phone-sized manual, even on desktop Firefox.
+        await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1' }));
         await page.setViewportSize({ width: 375, height: 800 });
         await page.goto('/');
         await expect(page.getByTestId('ob-install')).toBeVisible();
         if (lang === 'fr') await page.getByTestId('ob-lang-fr').click();
+        await shot(page, 'welcome');
+        await page.getByTestId('ob-play').click();
         await shot(page, 'onboarding');
       });
       test('the small start of a new install', async ({ page }) => {
@@ -169,7 +172,6 @@ for (const lang of LANGS) for (const theme of THEMES) {
         if (lang === 'fr') await page.getByTestId('ob-lang-fr').click();
         await pastInstall(page);
         await page.getByTestId('ob-new').click();
-        await page.getByTestId('ob-app-none').click();
         await expect(page.getByTestId('home')).toBeVisible();
         for (const line of lang === 'fr'
           ? ['appeler la banque demain', 'acheter du pain vendredi', 'répondre à l’électricien']

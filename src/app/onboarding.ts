@@ -85,8 +85,10 @@ export async function loadNextSteps(d: ReussiteDb = db): Promise<void> {
   nextSteps.value = v?.on ? { on: true, connector: !!v.connector } : { on: false, connector: false };
 }
 export async function dismissNextSteps(): Promise<void> {
-  nextSteps.value = { ...nextSteps.value, on: false };
-  await setLocal(db, NEXT, nextSteps.value);
+  // The person can close or reload as soon as the card goes away.
+  const dismissed = { ...nextSteps.value, on: false };
+  await setLocal(db, NEXT, dismissed);
+  nextSteps.value = dismissed;
 }
 
 /**

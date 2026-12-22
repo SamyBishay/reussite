@@ -215,6 +215,24 @@ test.describe('a new install', () => {
     await expect(page.getByTestId('plan-list')).not.toContainText(left.trim().replace(/^\S+\s/, ''));
   });
 
+  test('AI is optional while dealing, keeps the hand in progress, and can be dismissed', async ({ page }) => {
+    await morningClock(page);
+    await newInstall(page);
+    await restore(page, { tasks: cards(3) });
+    await page.goto('/#today');
+    await dealTheDay(page);
+    await page.getByTestId('qd-keep').first().click();
+    await page.getByTestId('qd-connect').click();
+    await expect(page.getByTestId('ob-app-claude')).toBeVisible();
+    await page.getByTestId('ob-back').click();
+    await expect(page.getByTestId('qd-keep').first()).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('qd-later').click();
+    await page.reload();
+    await dealTheDay(page);
+    await expect(page.getByTestId('qd-deal')).toBeEnabled();
+    await expect(page.getByTestId('qd-ai')).toHaveCount(0);
+  });
+
   test('the ritual is one tap from the quick deal', async ({ page }) => {
     await morningClock(page);
     await newInstall(page);

@@ -1,8 +1,7 @@
 import { test, expect, type Browser, type BrowserContextOptions, type Page, type Route, type TestInfo } from '@playwright/test';
-import { everythingOn, importSample, newInstall, noSideways, pastInstall, goTab, goNotifications, expandSettings, setLanguage, PHONES, LANGS, NO_SERVICE_WORKER } from './helpers';
+import { playSetup, resumeAiChoice, everythingOn, importSample, newInstall, noSideways, pastInstall, goTab, goNotifications, expandSettings, setLanguage, PHONES, LANGS, NO_SERVICE_WORKER } from './helpers';
 
-// First-run set-up, one idea a screen (DECISIONS.md 2026-12-14): install (before anything is stored) → new or returning → which AI → that AI's screen
-// (an app through the connector, a key, or nothing) → Home, the four suits applied without being asked about and named once behind Home's bell.
+// First-run setup has two cards. Older saved AI screens still resume (resumeAiChoice).
 // The same connect screen and the key screen open from Settings → How Réussite understands you, in a sheet.
 // A new device is one that has no data and no record of having finished. Every other test runs as a device that has (playwright.config.ts puts the record in
 // localStorage); these ask for a new one.
@@ -61,11 +60,11 @@ const storedLocally = (page: Page) => page.evaluate(() => new Promise<string[]>(
   r.onsuccess = () => { const q = r.result.transaction('local').objectStore('local').getAllKeys(); q.onsuccess = () => res(q.result.map(String)); };
 }));
 
-/** On a new device, past the install screen and "I'm new": the choice of AI. */
+/** Reopen a setup paused on the old choice of AI. */
 async function toAiChoice(page: Page) {
   await page.goto('/');
   await pastInstall(page);
-  await page.getByTestId('ob-new').click();
+  await resumeAiChoice(page);
   await expect(page.getByTestId('ob-ai')).toBeVisible();
 }
 
@@ -88,7 +87,7 @@ test.describe('on a new device', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
     await page.getByTestId('ob-lang-en').click();
     await pastInstall(page);
-    await expect(page.getByTestId('ob-who').locator('.ob-big button')).toHaveText(['I’m new here', 'I already use Réussite']);
+    await expect(page.getByTestId('ob-who').locator('.ob-big button')).toHaveText(['Get started', 'I already use Réussite']);
     await page.getByTestId('ob-back').click();
     await expect(page.getByTestId('ob-install')).toBeVisible();
   });
@@ -176,21 +175,26 @@ test.describe('on a new device', () => {
       await page.getByTestId('ob-link-on').click();
       await expect(page.getByTestId('ob-link-url')).toHaveText('http://localhost:8787/mcp');
       await expect(page.getByTestId('ob-link-copy-url')).toBeVisible();
-      await expect(page.getByTestId('ob-link-copy-code')).toBeVisible();
+      await page.getByTestId('ob-link').locator('summary').first().click();
+      await expect(page.getByTestId('ob-link-steps')).toBeVisible();
       await expect(page.getByTestId('ob-link-steps')).toContainText('Add custom connector');
-      await expect(page.getByTestId('ob-link-test')).toContainText('What’s on my Réussite today?');
-      await expect(page.getByTestId('ob-link-state')).toContainText('Waiting for your AI app');
+      await expect(page.getByTestId('ob-link-open')).toHaveAttribute('href', 'https://claude.ai/customize/connectors');
+      await expect(page.getByTestId('connector-code')).toHaveCount(0);
+      await page.getByTestId('ob-link-need-code').click();
+      await expect(page.getByTestId('ob-link-copy-code')).toBeVisible();
       const code = await page.getByTestId('connector-code').innerText();
       await page.getByTestId('connector-new-code').click();
       await expect(page.getByTestId('connector-code')).not.toHaveText(code);
+      await page.getByTestId('ob-back').click();
       await expect(page.getByTestId('ob-link-url')).toHaveText('http://localhost:8787/mcp');
       await page.getByTestId('ob-link-trouble-open').click();
       await expect(page.getByTestId('ob-link-trouble').getByTestId('diagnostics-open')).toBeVisible();
-
-      // Closed and opened again: the same screen, with a code to type.
+      await page.getByTestId('ob-link-need-code').click();
       await page.reload();
-      await expect(page.getByTestId('ob-link-url')).toBeVisible();
       await expect(page.getByTestId('connector-code')).toBeVisible();
+      await page.getByTestId('ob-link-entered').click();
+      await expect(page.getByTestId('ob-link-test')).toContainText('What’s on my Réussite today?');
+      await expect(page.getByTestId('ob-link-state')).toContainText('Waiting for your AI app');
 
       await appCalls(page);
       await expect(page.getByTestId('ob-connected')).toContainText('Connected', { timeout: 15_000 });
@@ -269,27 +273,89 @@ test.describe('on a new device', () => {
       await page.setViewportSize({ width: w, height: h });
       await page.goto('/');
       await page.getByTestId('ob-lang-' + lang).click();
+      await checkFits(page, 'ob-welcome');
+      await playSetup(page);
       await checkFits(page, 'ob-install');
       await pastInstall(page);
       await checkFits(page, 'ob-who');
       await page.getByTestId('ob-returning').click();
       await checkFits(page, 'ob-pair');
       await page.getByTestId('ob-back').click();
-      await page.getByTestId('ob-new').click();
+      await resumeAiChoice(page);
       await checkFits(page, 'ob-ai');
       await page.getByTestId('ob-app-key').click();
       await checkFits(page, 'ob-key');
       await page.getByTestId('ob-back').click();
       await page.getByTestId('ob-app-chatgpt').click(); // the longest words
       await checkFits(page, 'ob-link');
+      await expect(page.getByTestId('ob-link-on')).toBeInViewport({ ratio: 1 });
       await page.getByTestId('ob-link-on').click();
       await expect(page.getByTestId('ob-link-url')).toBeVisible();
       await page.getByTestId('ob-link-trouble-open').click();
+      await checkFits(page, 'ob-link');
+      await page.getByTestId('ob-link-need-code').click();
+      await expect(page.getByTestId('connector-code')).toBeVisible();
+      await checkFits(page, 'ob-link');
+      await page.getByTestId('ob-link-entered').click();
       await checkFits(page, 'ob-link');
       await page.getByTestId('ob-link-later').click();
       await checkFits(page, 'ob-recovery');
     });
   }
+});
+
+test.describe('the setup hand', () => {
+  test.use({ storageState: NEW_DEVICE, ...NO_SERVICE_WORKER });
+
+  for (const [width, height] of [...PHONES, [375, 667], [430, 932]] as const) for (const lang of LANGS) {
+    test(`iPhone instructions and both choices are in reach without scrolling (${width}, ${lang})`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.addInitScript(ua => Object.defineProperty(navigator, 'userAgent', { value: ua }), UA.iosSafari);
+      await page.goto('/');
+      await page.getByTestId('ob-lang-' + lang).click();
+      await expect(page.getByTestId('ob-welcome')).toContainText(lang === 'fr' ? 'Deux cartes' : 'Two cards');
+      await expect(page.getByTestId('ob-play')).toBeInViewport({ ratio: 1 });
+      await playSetup(page);
+      await expect(page.getByTestId('ob-install-steps')).toBeVisible();
+      await expect(page.getByTestId('ob-install-done')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('ob-install-ioswarn')).toBeInViewport({ ratio: 1 });
+      await noSideways(page, 'iPhone install');
+      await pastInstall(page);
+      await expect(page.getByTestId('ob-returning')).toBeInViewport({ ratio: 1 });
+      await page.getByTestId('ob-new').click();
+      await expect(page.getByTestId('home-input')).toBeVisible();
+      await expect(page.getByTestId('ob-ai')).toHaveCount(0);
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      expect(await storedLocally(page)).not.toContain('sync.key');
+    });
+  }
+
+  test('Settings resumes the pairing card after a reload and the test question after Finish later', async ({ page }) => {
+    test.slow();
+    await newInstall(page);
+    await goTab(page, 'settings');
+    await expandSettings(page);
+    await page.getByTestId('connector-guided').click();
+    await page.getByTestId('ob-app-chatgpt').click();
+    await page.getByTestId('ob-link-on').click();
+    await expect(page.getByTestId('ob-link-open')).toHaveAttribute('href', 'https://chatgpt.com/plugins');
+    await page.getByTestId('ob-link-need-code').click();
+    const code = await page.getByTestId('connector-code').innerText();
+    expect(await page.evaluate(() => localStorage.getItem('reussite.connectorGuide'))).toBe('chatgpt/code/0');
+    await page.reload();
+    await expect(page.getByTestId('connector-code')).toBeVisible();
+    await expect(page.getByTestId('connector-code')).not.toHaveText(code);
+    await page.getByTestId('ob-link-entered').click();
+    await page.getByTestId('ob-link-later').click();
+    await expect(page.getByTestId('recovery-key')).toBeVisible();
+    expect(await page.evaluate(() => sessionStorage.getItem('reussite.connecting'))).toBeNull();
+    await page.getByTestId('ob-link-key-saved').click();
+    await page.reload();
+    await goNotifications(page);
+    await page.getByTestId('next-connector').click();
+    await expect(page.getByTestId('ob-link-copy-test')).toBeVisible();
+    await expect(page.getByTestId('connector-code')).toHaveCount(0);
+  });
 });
 
 // ---- The install screen, per browser
@@ -308,6 +374,8 @@ async function as(browser: Browser, info: TestInfo, ua: string, script?: () => v
   const page = await ctx.newPage();
   if (script) await page.addInitScript(script);
   await page.goto('/');
+  await page.locator('.ob').waitFor();
+  if (await page.getByTestId('ob-install').count()) await playSetup(page);
   return { ctx, page };
 }
 

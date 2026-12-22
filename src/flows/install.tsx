@@ -5,7 +5,7 @@ import { useEffect } from 'preact/hooks';
 import { toast } from '../app/store';
 import { canPrompt, justInstalled, promptInstall } from '../app/install';
 import { registerOnce } from '../app/UpdateBanner';
-import { Mark } from '../app/Mark';
+import { SetupCard, SetupLanguage } from './SetupCard';
 import type { InstallKind } from '../domain/install';
 import { isIos } from '../domain/install';
 import { lang, t, type Key } from '../i18n';
@@ -39,10 +39,9 @@ const STEPS: Partial<Record<InstallKind, Step[]>> = {
   chromium: [['install', 'insDesktopIcon'], ['add', 'insDesktopConfirm']],
 };
 
-export function InstallScreen({ kind, next }: { kind: InstallKind; next: () => void }) {
+export function InstallScreen({ kind, next, intro }: { kind: InstallKind; intro: boolean; next: () => void }) {
   // The worker serves the installed app offline; it stores the app's own files, nothing of the person's.
   useEffect(registerOnce, []);
-  const ios = kind.startsWith('ios');
   const link = location.origin + location.pathname;
   const copy = () => navigator.clipboard?.writeText(link).then(() => toast(t('insLinkCopied')), () => toast(t('copyBlocked')));
   const elsewhere = kind === 'inapp' || kind === 'ios-other';
@@ -50,50 +49,43 @@ export function InstallScreen({ kind, next }: { kind: InstallKind; next: () => v
   const desktop = kind === 'desktop';
   const onIosDevice = isIos({ ua: navigator.userAgent, touchPoints: navigator.maxTouchPoints ?? 0, standalone: false });
 
+  const title = justInstalled.value ? 'insDone' : elsewhere ? (onIosDevice ? 'insUseSafari' : 'insUseChrome')
+    : desktop ? 'insBookmark' : kind === 'chromium' ? 'insTitleComputer' : 'insTitle';
+  const openIcon = <p class="setup-icon" data-testid="ob-install-done">
+    <img src="/icons/apple-touch-icon.png" alt="" width="42" height="42" />{t('insOpenFrom')}
+  </p>;
   return (
     <div class="flow ob ob-install" data-testid="ob-install" data-kind={kind}>
-      <div class="seg small ob-lang" role="group" aria-label={t('language')}>
-        {([['en', 'English'], ['fr', 'Français']] as const).map(([l, name]) => (
-          <button type="button" lang={l} key={l} aria-pressed={lang.value === l} data-testid={'ob-lang-' + l} onClick={() => { lang.value = l; }}>{name}</button>
-        ))}
-      </div>
-      <Mark size={72} class="ob-mark" />
-      <p class="ob-pitch">{t('insWhat')}</p>
-      <div class="ob-links"><a class="linklike" href={lang.value === 'fr' ? '/hello/fr/' : '/hello/'} target="_blank" rel="noopener noreferrer" data-testid="ob-more">{t('obMore')}</a></div>
-      {justInstalled.value ? (
-        <>
-          <h3>{t('insDone')}</h3>
-          <p data-testid="ob-install-done">{t('insOpenFrom')}</p>
-        </>
-      ) : elsewhere ? (
-        <>
-          <h3 data-testid="ob-install-open">{t(onIosDevice ? 'insUseSafari' : 'insUseChrome')}</h3>
-          <p>{t(kind === 'inapp' ? 'insInApp' : 'insNotHere')}</p>
-          <p class="urlbox mono" data-testid="ob-install-link">{link}</p>
-          <div class="actions ob-actions"><button class="btn primary" type="button" onClick={() => void copy()} data-testid="ob-install-copy">{t('insCopyLink')}</button></div>
-        </>
-      ) : desktop ? (
-        <>
-          <h3>{t('insBookmark')}</h3>
-          <p>{t('insBookmarkHow')}</p>
-          <div class="actions ob-actions"><button class="btn primary" type="button" onClick={next} data-testid="ob-next">{t('obContinue')}</button></div>
-        </>
-      ) : (
-        <>
-          <h3>{t(kind === 'chromium' ? 'insTitleComputer' : 'insTitle')}</h3>
-          {prompt
-            ? <div class="actions ob-actions"><button class="btn primary" type="button" onClick={() => void promptInstall()} data-testid="ob-install-button">{t('insButton')}</button></div>
-            : <Steps steps={STEPS[kind] ?? []} />}
-          {kind === 'ios-edge' && <p class="hint" data-testid="ob-install-unsure">{t('insEdgeUnsure')}</p>}
-          <p class="hint">{t('insOpenFrom')}</p>
-        </>
-      )}
+      {!intro && <SetupLanguage />}
+      <SetupCard headingId={elsewhere ? 'ob-install-open' : undefined} at={1} total={2} title={t(title)}>
+        {justInstalled.value ? openIcon : elsewhere ? (
+          <>
+            <p>{t(kind === 'inapp' ? 'insInApp' : 'insNotHere')}</p>
+            <p class="urlbox mono" data-testid="ob-install-link">{link}</p>
+            <div class="actions ob-actions"><button class="btn primary" type="button" onClick={() => void copy()} data-testid="ob-install-copy">{t('insCopyLink')}</button></div>
+          </>
+        ) : desktop ? (
+          <>
+            <p>{t('insBookmarkHow')}</p>
+            <div class="actions ob-actions"><button class="btn primary" type="button" onClick={next} data-testid="ob-next">{t('obContinue')}</button></div>
+          </>
+        ) : (
+          <>
+            {prompt
+              ? <div class="actions ob-actions"><button class="btn primary" type="button" onClick={() => void promptInstall()} data-testid="ob-install-button">{t('insButton')}</button></div>
+              : <Steps steps={STEPS[kind] ?? []} />}
+            {kind === 'ios-edge' && <p class="hint" data-testid="ob-install-unsure">{t('insEdgeUnsure')}</p>}
+            {openIcon}
+          </>
+        )}
+      </SetupCard>
       {!desktop && (
         <div class="ob-links">
           <button class="linklike" type="button" onClick={next} data-testid="ob-install-skip">{t('insSkip')}</button>
           {onIosDevice && <p class="hint" data-testid="ob-install-ioswarn">{t('insSkipIos')}</p>}
         </div>
       )}
+      <div class="ob-links"><a class="linklike" href={lang.value === 'fr' ? '/hello/fr/' : '/hello/'} target="_blank" rel="noopener noreferrer" data-testid="ob-more">{t('obMore')}</a></div>
       <p class="hint ob-notherapy" data-testid="ob-not-therapy">{t('notTherapy')}</p>
     </div>
   );

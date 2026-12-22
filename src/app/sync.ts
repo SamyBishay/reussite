@@ -21,6 +21,7 @@ import { decodeRecoveryKey, deriveKeys, encodeRecoveryKey, generateKey, type Spa
 import { INITIAL_STATE, syncOnce, type SyncState } from '../sync/run';
 import { isEncryptedBackup, openBackup, sealBackup } from '../sync/backup';
 import { browser, os, registerDiagnostics } from './diagnostics';
+import { rememberGuide } from './connectorGuide';
 import { logError } from './errorlog';
 
 const K = {
@@ -226,6 +227,7 @@ export async function connectorNewCode(): Promise<{ code: string; expires: numbe
 export async function connectorOff(): Promise<void> {
   if (!session) throw new Error('sync is off');
   await client().connectorOff();
+  rememberGuide(null);
   connector.value = { on: false, lastUsed: null, url: connector.value?.url ?? '' };
   await setLocal(db, K.conOn, false); await setLocal(db, K.conUsed, null);
   void refreshDevices().catch(() => undefined);
@@ -343,6 +345,7 @@ export async function turnOffSync() {
   session = null;
   for (const k of [K.key, K.saved, K.last, K.err, K.full, K.touched, K.devices, K.conOn, K.conUsed, STATE_KEY]) await db.local.delete(k);
   syncOn.value = false; keySaved.value = true; lastSyncAt.value = null; syncError.value = null; spaceGone.value = false; devices.value = null;
+  rememberGuide(null);
   connector.value = null; inboxQueue.value = []; dropBase.value = null; queued.clear(); toDelete.clear(); inboxAt = 0;
 }
 

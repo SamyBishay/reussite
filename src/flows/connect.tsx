@@ -1,10 +1,9 @@
-// Connect an AI app (set-up's third and fourth screens, and the same screens from Settings → How Réussite understands you):
-// which app, then one screen with the address, the pairing code and that app's steps (src/data/aiApps.ts), which waits for the
-// app's first real call to the relay. Sync is made first when it is off (the connector reads the synced deck), after the privacy
-// cost has been said and on a tap; a space made here shows its recovery key before the person goes on (DECISIONS.md 2026-11-11).
-import { useEffect, useRef, useState } from 'preact/hooks';
+// The connector hand is shared by Settings, the quick deal and interrupted first runs.
+import { guide, guiding, rememberGuide, type Move } from '../app/connectorGuide';
+import { SetupCard } from './SetupCard';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { toast } from '../app/store';
-import { syncOn, syncLoaded, connector, relayBase, setupSync, connectorOn, connectorNewCode, refreshConnector, recoveryKeyText, confirmKeySaved } from '../app/sync';
+import { syncOn, syncLoaded, keySaved, connector, relayBase, setupSync, connectorOn, connectorNewCode, refreshConnector, recoveryKeyText, confirmKeySaved } from '../app/sync';
 import { Privacy, PairingCode, failure, type Code } from '../app/ConnectorSettings';
 import { KeyView } from '../app/SyncSettings';
 import { DiagnosticsButton } from '../app/Diagnostics';
@@ -29,7 +28,10 @@ export function AiPicker({ title, hint, onPick, back, extra }: { title: string; 
   );
 }
 
-const copy = (text: string, said: string) => navigator.clipboard?.writeText(text).then(() => toast(said), () => toast(t('copyBlocked')));
+async function copy(text: string, said: string) {
+  try { await navigator.clipboard.writeText(text); toast(said); return true; }
+  catch { toast(t('copyBlocked')); return false; }
+}
 
 /**
  * One app's screen. `baseline`: the connector's last call before this screen (0 for a space made in set-up), so that only a new
@@ -44,20 +46,33 @@ export function ConnectScreen({ app, baseline, back, onSpaceMade, onConnected, o
   const [code, setCode] = useState<Code | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [copied, setCopied] = useState<Move | null>(null);
   const [trouble, setTrouble] = useState(false);
-  const base = useRef<number | null>(baseline ?? null);
+  const saved = guide.value?.app === app ? guide.value : null;
+  const [move, setMove] = useState<Move>(saved?.move ?? 'address');
+  const base = useRef<number | null>(baseline ?? saved?.baseline ?? null);
+  const copyHere = async (text: string, said: string) => {
+    if (await copy(text, said)) setCopied(move);
+  };
+  const go = (next: Move) => {
+    setMove(next); setCopied(null); setTrouble(false); setErr('');
+    rememberGuide({ app, move: next, baseline: base.current ?? 0 });
+  };
+  const leave = () => { rememberGuide(null); onConnected(); };
 
   const newCode = async () => {
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setCopied(null);
     try { setCode(await connectorNewCode()); } catch (e) { setErr(failure(e)); }
     setBusy(false);
   };
   const switchOn = async () => {
-    setBusy(true); setErr('');
+    setBusy(true); setErr(''); setCopied(null);
     try {
       // Read the key has been looked for first: making a second one over a saved one would lose the first.
       if (!syncOn.value) { await setupSync(); await onSpaceMade?.(); }
-      setCode(await connectorOn());
+      base.current = 0;
+      await connectorOn();
+      go('address');
     } catch (e) { setErr(failure(e)); }
     setBusy(false);
   };
@@ -65,22 +80,35 @@ export function ConnectScreen({ app, baseline, back, onSpaceMade, onConnected, o
   // With sync on the state is asked even before the connector is: after a reload it is not known until the relay says.
   useEffect(() => {
     if (!syncOn.value || !syncLoaded.value) return;
-    const ask = () => { if (document.visibilityState === 'visible') void refreshConnector().then(s => { if (s && base.current === null) base.current = s.lastUsed ?? 0; }, () => undefined); };
+    let active = true;
+    const ask = () => {
+      if (document.visibilityState !== 'visible') return;
+      void refreshConnector().then(s => {
+        if (!active || !s || base.current !== null) return;
+        base.current = s.lastUsed ?? 0;
+        if (s.on) rememberGuide({ app, move, baseline: base.current });
+      }, () => undefined);
+    };
     ask();
     const id = setInterval(ask, 4000);
     document.addEventListener('visibilitychange', ask);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', ask); };
-  }, [syncOn.value, syncLoaded.value]);
-  // Already on when the screen opens (it was left and come back to): a fresh code, since a code is shown once and never kept.
-  useEffect(() => { if (on && !code && !busy) void newCode(); }, [on]);
-
-  const connected = base.current !== null && !!st?.lastUsed && st.lastUsed > base.current;
+    return () => { active = false; clearInterval(id); document.removeEventListener('visibilitychange', ask); };
+  }, [syncOn.value, syncLoaded.value, move]);
+  const connected = on && base.current !== null && !!st?.lastUsed && st.lastUsed > base.current;
+  // Activation also returns a short-lived code. Request a fresh one only when the person needs it.
+  useEffect(() => {
+    if (!on || connected) return;
+    if (move === 'code' && (!code || code.expires <= Date.now()) && !busy) void newCode();
+  }, [on, move, connected]);
   useEffect(() => {
     if (!connected) return;
-    const id = setTimeout(onConnected, 2500);
+    const id = setTimeout(leave, 2500);
     return () => clearTimeout(id);
   }, [connected]);
 
+  const instructions = <ol class="obsteps" data-testid="ob-link-steps">
+    {g.address.map(w => <li key={w.en}>{w[l]}</li>)}
+  </ol>;
   if (!relayBase()) return (
     <div class="flow ob" data-testid="ob-link">
       <h3>{t('conTitle', { app: name })}</h3>
@@ -92,53 +120,64 @@ export function ConnectScreen({ app, baseline, back, onSpaceMade, onConnected, o
   if (connected) return (
     <div class="flow ob ob-done" data-testid="ob-link">
       <p class="ob-connected" role="status" data-testid="ob-connected">{t('conConnected')}</p>
-      <p>{t('conAsk', { say: t('conSay') })}</p>
-      <div class="actions ob-actions"><Back go={back} /><button class="btn primary" type="button" onClick={onConnected} data-testid="ob-link-continue">{t('obContinue')}</button></div>
+      <div class="actions ob-actions"><Back go={back} /><button class="btn primary" type="button" onClick={leave} data-testid="ob-link-continue">{t('obContinue')}</button></div>
     </div>
   );
 
   return (
     <div class="flow ob ob-connect" data-testid="ob-link">
-      <h3>{t('conTitle', { app: name })}</h3>
-      <p class="hint">{t('conWhat')}</p>
-      <ul class="ob-first" data-testid="ob-link-first">{g.first.map(w => <li key={w.en}>{w[l]}</li>)}</ul>
       {!syncLoaded.value ? <p class="hint" role="status">{t('loading')}</p> : !on ? (
-        <>
-          <Privacy />
-          <div class="actions ob-actions"><button class="btn primary" type="button" disabled={busy} onClick={() => void switchOn()} data-testid="ob-link-on">{t('conShow')}</button></div>
-        </>
-      ) : (
-        <>
+        <SetupCard at={1} total={4} title={t('conTitle', { app: name })}>
+          <ul class="ob-first" data-testid="ob-link-first">{g.first.map(w => <li key={w.en}>{w[l]}</li>)}</ul>
+          <p class="hint">{t('conWhat')}</p>
+          <Privacy compact />
+          <button class="btn primary" type="button" disabled={busy} onClick={() => void switchOn()} data-testid="ob-link-on">{t('conShow')}</button>
+        </SetupCard>
+      ) : move === 'address' ? (
+        <SetupCard at={2} total={4} title={app === 'other' ? t('conOtherTitle') : t('conAddress', { app: name })}>
           <div class="ob-copy">
-            <span class="ob-copy-label">{t('connectorUrlLabel')}</span>
-            <p class="urlbox mono" data-testid="ob-link-url">{st!.url}</p>
-            <button class="btn" type="button" disabled={!st!.url} onClick={() => void copy(st!.url, t('connectorUrlCopied'))} data-testid="ob-link-copy-url">{t('conCopyUrl')}</button>
+            <p class="urlbox mono" data-testid="ob-link-url">{st!.url || t('loading')}</p>
+            <button class="btn primary" type="button" disabled={!st!.url} onClick={() => void copyHere(st!.url, t('connectorUrlCopied'))} data-testid="ob-link-copy-url">{t('conCopyUrl')}</button>
           </div>
+          {g.open ? <details><summary>{t('conAddressHelp')}</summary>{instructions}</details> : instructions}
+          {g.also && <details><summary>{t('conOtherSteps')}</summary><ul class="obapps" data-testid="ob-link-also">{g.also.map(a => <li key={a.id} data-testid={'conn-app-' + a.id}>{a.line[l]}</li>)}</ul></details>}
+          <p class="hint">{t('conReturn')}</p>
+          {g.open && <a class={copied === 'address' ? 'btn primary' : 'btn'} href={g.open} target="_blank" rel="noopener noreferrer" data-testid="ob-link-open">{t('conOpen', { app: name })}</a>}
+          <button type="button" class="btn" onClick={() => go('code')} data-testid="ob-link-need-code">{t('conNeedCode')}</button>
+        </SetupCard>
+      ) : move === 'code' ? (
+        <SetupCard at={3} total={4} title={t('conPair')}>
+          <p role="status">{copied === 'code' ? t('conNext') : g.pair[l]}</p>
           <div class="ob-copy">
             <PairingCode code={code} onNew={() => void newCode()} busy={busy}
-              extra={code && <button class="btn" type="button" onClick={() => void copy(code.code, t('conCodeCopied'))} data-testid="ob-link-copy-code">{t('conCopyCode')}</button>} />
+              extra={code && <button class="btn primary" type="button" onClick={() => void copyHere(code.code, t('conCodeCopied'))} data-testid="ob-link-copy-code">{t('conCopyCode')}</button>} />
           </div>
-          <ol class="obsteps" data-testid="ob-link-steps">
-            {g.steps.map(w => <li key={w.en}>{w[l]}</li>)}
-          </ol>
-          {g.also && <ul class="obapps" data-testid="ob-link-also">{g.also.map(a => <li key={a.id} data-testid={'conn-app-' + a.id}>{a.line[l]}</li>)}</ul>}
+          <button type="button" class="btn" onClick={() => go('test')} data-testid="ob-link-entered">{t('conEntered')}</button>
+        </SetupCard>
+      ) : (
+        <SetupCard at={4} total={4} title={app === 'other' ? t('conOtherTest') : t('conCheck', { app: name })}>
+          {g.test && <p>{g.test[l]}</p>}
           <p class="ob-test" data-testid="ob-link-test">{t('conAsk', { say: t('conSay') })}</p>
-          <p role="status" class="hint" data-testid="ob-link-state">{t('conWaiting')}</p>
-        </>
+          <button type="button" class="btn primary" onClick={() => void copyHere(t('conSay'), t('conCopiedAsk'))} data-testid="ob-link-copy-test">{t('conCopyAsk')}</button>
+          <p role="status" class="hint" data-testid="ob-link-state">{t(copied === 'test' ? 'conSent' : 'conWaiting')}</p>
+        </SetupCard>
       )}
       {err && <p class="err" role="alert" data-testid="ob-link-error">{err}</p>}
       {trouble && (
         <div class="ob-trouble" data-testid="ob-link-trouble">
-          <ul class="obapps">{TROUBLE.map(w => <li key={w.en}>{w[l]}</li>)}</ul>
+          <p>{TROUBLE[on ? move : 'consent'][l]}</p>
           <p class="hint">{t('conDiag')}</p>
           <DiagnosticsButton ghost={false} />
         </div>
       )}
       <div class="ob-links">
         <button class="linklike" type="button" aria-expanded={trouble} onClick={() => setTrouble(!trouble)} data-testid="ob-link-trouble-open">{t('conTrouble')}</button>
-        <button class="linklike" type="button" onClick={onSkip} data-testid="ob-link-later">{t('conLater')}</button>
+        <button class="linklike" type="button" disabled={busy} onClick={onSkip} data-testid="ob-link-later">{t('conLater')}</button>
       </div>
-      <div class="actions ob-actions"><Back go={back} label={t('conBack')} /></div>
+      <div class="actions ob-actions"><Back go={() => {
+        if (on && move !== 'address') go(move === 'test' ? 'code' : 'address');
+        else { rememberGuide(null); back(); }
+      }} label={on && move !== 'address' ? t('back') : t('conBack')} /></div>
     </div>
   );
 }
@@ -146,11 +185,16 @@ export function ConnectScreen({ app, baseline, back, onSpaceMade, onConnected, o
 /** The recovery key of a space made on the way to the connector: one tap, "I've saved it", before going on. */
 export function RecoveryScreen({ onSaved, back }: { onSaved: () => void; back?: () => void }) {
   const [busy, setBusy] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.closest('.sheet')?.scrollTo(0, 0);
+    title.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <div class="flow ob" data-testid="ob-recovery">
-      <h3>{t('recTitle')}</h3>
+      <h3 tabIndex={-1} ref={title}>{t('recTitle')}</h3>
       <p class="hint">{t('recHint')}</p>
-      {!syncLoaded.value ? <p class="hint" role="status">{t('loading')}</p> : <KeyView text={recoveryKeyText()} />}
+      {!syncLoaded.value ? <p class="hint" role="status">{t('loading')}</p> : <KeyView compact text={recoveryKeyText()} />}
       <div class="actions ob-actions">
         {back && <Back go={back} />}
         <button class="btn primary" type="button" disabled={busy || !syncLoaded.value} onClick={async () => { setBusy(true); await confirmKeySaved(); onSaved(); }} data-testid="ob-link-key-saved">{t('syncKeySavedBtn')}</button>
@@ -161,11 +205,15 @@ export function RecoveryScreen({ onSaved, back }: { onSaved: () => void; back?: 
 
 /** From Settings: the app, its screen, and the key of a space made on the way. */
 export function ConnectFlow({ done }: { done: () => void }) {
-  const [app, setApp] = useState<AiApp | null>(null);
+  const [app, setApp] = useState<AiApp | null>(() => guide.value?.app ?? null);
   const [key, setKey] = useState(false);
-  const made = useRef(false);
-  const leave = () => { if (made.current) setKey(true); else done(); };
+  useLayoutEffect(() => {
+    // Stop auto-resume as soon as Finish later opens recovery, before the key is saved.
+    guiding(!!app && !key);
+    return () => guiding(false);
+  }, [app, key]);
+  const leave = () => { if (syncOn.value && !keySaved.value) setKey(true); else done(); };
   if (key) return <RecoveryScreen onSaved={done} />;
-  if (!app) return <AiPicker title={t('conPickTitle')} hint={t('conWhat')} onPick={setApp} back={done} />;
-  return <ConnectScreen app={app} back={() => setApp(null)} onSpaceMade={() => { made.current = true; }} onConnected={leave} onSkip={leave} />;
+  if (!app) return <AiPicker title={t('conPickTitle')} hint={t('conPick')} onPick={setApp} back={done} />;
+  return <ConnectScreen app={app} back={() => setApp(null)} onConnected={leave} onSkip={leave} />;
 }

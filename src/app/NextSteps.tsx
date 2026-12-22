@@ -1,6 +1,8 @@
 // Home's "Next steps" card (S9): what first-run setup no longer asks, one line each, each opening its Settings section. Shown only on
 // the device that ran setup, until the person dismisses it; a line that is done goes by itself, and with none left the card is gone.
 import { useEffect } from 'preact/hooks';
+import { guide } from './connectorGuide';
+import { openGuidedAi } from '../flows/guidedAi';
 import { go } from './nav';
 import { nextSteps, dismissNextSteps } from './onboarding';
 import { syncOn, keySaved, relayBase, connector } from './sync';
@@ -41,7 +43,7 @@ export function nextLinesNow(): NextStep[] {
     keyUnsaved: syncOn.value && !keySaved.value,
     canNotify: (st === 'default' || st === 'install' || st === 'granted') && !pushOn.value,
     addressesOn: addressesOn(),
-    wantsConnector: n.connector,
+    wantsConnector: n.connector || !!guide.value,
     // Switched on is not connected: set-up's "Skip, I'll connect later" leaves it on with no app in yet, and the line stays until one has come.
     connectorOn: !!connector.value?.on && !!connector.value.lastUsed,
     aiOff: settings.value.aiProvider === 'none' && !connector.value?.on,
@@ -61,7 +63,7 @@ export function NextStepsCard() {
       <p class="hint">{t('nextHint')}</p>
       <ul class="picklist menu">
         {lines.map(l => (
-          <li><button type="button" class="linklike" onClick={() => openSettingsSection(SECTION[l])} data-testid={'next-' + l}><b>{t(TEXT[l][0])}</b><small>{t(TEXT[l][1])}</small></button></li>
+          <li><button type="button" class="linklike" onClick={() => l === 'connector' && guide.value ? void openGuidedAi('connector') : openSettingsSection(SECTION[l])} data-testid={'next-' + l}><b>{t(TEXT[l][0])}</b><small>{t(TEXT[l][1])}</small></button></li>
         ))}
       </ul>
       <div class="actions"><button class="btn small ghost" type="button" onClick={() => void dismissNextSteps()} data-testid="next-dismiss">{t('nextDismiss')}</button></div>

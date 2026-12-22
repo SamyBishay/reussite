@@ -281,17 +281,40 @@ export async function setLanguage(page: Page, lang: 'en' | 'fr') {
 export const PHONES: [number, number][] = [[320, 568], [390, 844]];
 export const LANGS = ['en', 'fr'] as const;
 
+export async function playSetup(page: Page) {
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByTestId('ob-play').click();
+  await expect(page.getByTestId('ob-welcome')).toHaveCount(0);
+}
+
+/** Saved progress from a version that asked about an AI on first run. */
+export async function resumeAiChoice(page: Page) {
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const req = indexedDB.open('reussite');
+    req.onsuccess = () => {
+      const tx = req.result.transaction('local', 'readwrite');
+      const store = tx.objectStore('local');
+      const q = store.get('onboarding.at');
+      q.onsuccess = () => store.put({ key: 'onboarding.at', value: { ...q.result.value, step: 'ai' } });
+      tx.oncomplete = () => { req.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  }));
+  await page.reload();
+  await expect(page.getByTestId('ob-ai')).toBeVisible();
+}
+
 /** Past set-up's first screen on a new device: "Continue" where the browser can't install (a desktop), else "Skip, continue in the browser". */
 export async function pastInstall(page: Page) {
   await expect(page.getByTestId('ob-install')).toBeVisible();
+  if (await page.getByTestId('ob-welcome').count()) await playSetup(page);
   await page.locator('[data-testid=ob-next], [data-testid=ob-install-skip]').click();
 }
 
-/** A new device through set-up the shortest way, with no AI: past the install screen, "I'm new here", "I don't use an AI", Home. */
+/** A new device through set-up the shortest way, with no AI: past the install screen, "Get started", Home. */
 export async function newInstall(page: Page) {
   await page.goto('/');
   await pastInstall(page);
   await page.getByTestId('ob-new').click();
-  await page.getByTestId('ob-app-none').click();
   await expect(page.getByTestId('home')).toBeVisible();
 }

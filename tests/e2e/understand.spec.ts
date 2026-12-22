@@ -60,9 +60,8 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     await page.getByTestId('ob-lang-' + lang).click();
     expect(await wordsOf(page, '.ob'), 'install').not.toMatch(PASTE);
     await pastInstall(page);
+    expect(await wordsOf(page, '.ob'), 'start or recover').not.toMatch(PASTE);
     await page.getByTestId('ob-new').click();
-    expect(await wordsOf(page, '.ob'), 'which AI').not.toMatch(PASTE);
-    await page.getByTestId('ob-app-none').click();
     await expect(page.getByTestId('home')).toBeVisible();
 
     // The section, and its three options: On this device (chosen on a new install), and A cloud AI with its two ways.

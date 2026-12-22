@@ -44,7 +44,14 @@ Under **My own key**, **More** shows this month's calls and tokens on this devic
 
 ## The connector
 
-The connector lets an AI chat app read your deck and edit it while you chat. It needs sync. In Settings → How Réussite understands you, under **My AI chat app, through the connector**, **Connect my AI chat app, step by step** opens the same screens as set-up: pick your app (ChatGPT, Claude or another), then one screen with the address and the pairing code, each with a Copy button, **New code**, your app's steps in order, and the question to test it with (“What’s on my Réussite today?”). The screen waits for your app's first call and shows **Connected ✓**. **It’s not working** lists what to check and has Copy diagnostics; **Skip, I’ll connect later** leaves it for now.
+In Settings → How Réussite understands you, choose **Connect my AI chat app, step by step** and pick your app.
+
+1. Read what the connector shares. Switching it on starts sync and lets the relay read your deck.
+2. Copy the address. Follow the steps for your app. Come back to Réussite when it asks for a code.
+3. Tap **I need the code**. Enter it on the Réussite sign-in page, then tap **I entered the code** here.
+4. Copy the question into your chat. Réussite shows **Connected ✓** once the app calls.
+
+**Finish later** keeps your place. Resume from Settings or the bell’s **Next steps**. A pairing code is never saved. Save your recovery key somewhere safe if prompted.
 
 **Who can use it**, from each app's own help pages (December 2026; they change often):
 

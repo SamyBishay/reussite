@@ -64,8 +64,6 @@ body > .row,body > li{list-style:none}
 /* First-run set-up, one idea a screen: big tap targets, short lines (src/flows/onboarding.tsx, install.tsx, connect.tsx). */
 .ob-lang{display:flex;width:max-content;max-width:100%;margin-left:auto}
 .seg.ob-lang button{min-height:44px;min-width:44px;padding:8px 14px}
-.ob-install .ob-mark{display:block;margin:var(--s2) 0 var(--s3)}
-.ob-pitch{margin:0 0 var(--s3);font-size:17px;line-height:1.45}
 .ob-pictures{list-style:none;margin:var(--s3) 0;padding:0;display:grid;gap:var(--s2)}
 .ob-pictures li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:var(--s3);align-items:center;padding:10px 12px;background:var(--card);border-radius:14px;font-size:16px;line-height:1.4}
 .ob-pictures svg{justify-self:center;color:var(--accent)}
@@ -73,10 +71,8 @@ body > .row,body > li{list-style:none}
 .ob-big .btn{min-height:56px;width:100%;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere}
 .ob-links{display:grid;margin-top:var(--s3)}
 .ob-links .linklike{display:flex;align-items:center;justify-self:start;min-height:44px;min-width:44px;padding:8px 0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;text-align:left}
-.ob-first{margin:var(--s2) 0;padding:10px 12px 10px 28px;border-radius:12px;background:var(--accent-soft);font-size:14.5px;line-height:1.4;display:grid;gap:var(--s1)}
 .ob-connect .obsteps{margin:var(--s2) 0;gap:var(--s1);font-size:15px;line-height:1.4}
 .ob-copy{margin-top:var(--s2)}
-.ob-copy-label{font-size:13.5px;color:var(--ink-2)}
 .ob-connect .ob-copy .urlbox{margin:var(--s1) 0;font-size:13.5px}
 .ob-connect .field{margin:0;gap:var(--s1)}
 .ob-connect .paircode{margin:var(--s1) 0}
@@ -86,3 +82,42 @@ body > .row,body > li{list-style:none}
 .ob-trouble{margin-top:var(--s2)}
 .ob-under{margin:-6px 0 0;text-align:center}
 .ob .field input{min-height:44px}
+
+/* The small hand dealt at setup. The other cards peek out below the current one. */
+.setup-intro,.setup-card{background:var(--pc);color:var(--pc-text);border:1px solid var(--pc-edge);border-radius:20px;padding:clamp(14px,4vw,24px);overflow-wrap:anywhere;line-height:1.35}
+.setup-intro{width:min(380px,calc(100% - 32px));margin:auto;text-align:center;box-shadow:0 14px 48px #0003;max-height:calc(100dvh - 32px)}
+.setup-intro::backdrop{background:var(--scrim);backdrop-filter:blur(5px)}
+.setup-intro .mark{display:inline-block;margin:20px auto 12px}
+.setup-intro h2{font:700 25px/1.15 var(--serif);margin:0 0 10px}
+.setup-intro p{max-width:28ch;margin:auto;text-wrap:balance}
+.setup-intro .primary{margin-top:22px;width:100%;justify-content:center;min-height:50px}
+.setup-card{margin:16px 0 20px;box-shadow:0 5px 0 -1px var(--pc),0 6px 0 -1px var(--pc-edge),0 11px 0 -3px var(--pc),0 12px 0 -3px var(--pc-edge),0 14px 20px -12px #0003}
+.setup-card h3{font:700 24px/1.15 var(--serif);margin:12px 0;outline:none;text-wrap:balance}
+.setup-rank{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--pc-ink);font-size:14px;font-weight:600}
+.setup-rank span+span{display:flex;gap:4px}
+.setup-rank i{display:grid;place-content:center;width:18px;height:24px;border-radius:4px;background:var(--card-2);font:600 13px/1 var(--sans);color:var(--ink-3)}
+.setup-rank i.dealt{background:var(--pc-red);color:var(--pc)}
+.ob-install .ob-pictures li{background:transparent;padding:4px 0;gap:8px;grid-template-columns:36px minmax(0,1fr)}
+.setup-icon{display:flex;align-items:center;gap:12px;border-top:1px solid var(--pc-edge);padding-top:12px;margin-top:12px;font-weight:600}
+.setup-icon img{border-radius:10px}
+.setup-card .actions{margin-top:12px}
+.setup-card .btn{justify-content:center;white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.ob-install .ob-links{margin-top:0}
+.ob-install .ob-notherapy{margin-top:4px}
+.sheet:has(.setup-card){padding-top:36px}
+.ob-connect .setup-card{margin-top:10px}
+.ob-connect .setup-card>.btn,.ob-connect .ob-copy>.btn{width:100%;margin:6px 0}
+.ob-connect .ob-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}
+.ob-connect .ob-actions{margin-top:4px}
+.ob-connect .ob-first{margin:0 0 8px;padding:0;list-style:none;font-size:15px;font-weight:600}
+.ob-connect .setup-card p+p{margin-top:8px}
+.ob-connect .setup-card .hint{color:var(--pc-text);font-size:15px}
+.ob-connect .setup-card .ob-copy{margin:12px 0}
+.ob-connect .setup-card details summary{min-height:44px;padding-block:10px;text-decoration:underline;cursor:pointer}
+.ob-connect .setup-card .paircode{font-size:clamp(20px,6vw,28px)}
+.ob-connect .setup-card .actions .btn{flex:auto}
+@media(max-height:700px){
+  .app.onboard{padding-block:10px 16px}
+  .setup-card{margin-top:10px}
+  .ob-install .ob-pictures{gap:4px}
+}

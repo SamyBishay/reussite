@@ -57,6 +57,7 @@ test.describe('on a new device', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
   test('the first screen\'s "What is Réussite?" opens the hello page', async ({ page, context }) => {
     await page.goto('/');
+    await page.getByTestId('ob-play').click();
     const [hello] = await Promise.all([context.waitForEvent('page'), page.getByTestId('ob-more').click()]);
     await expect(hello).toHaveURL(/\/hello\/$/);
     await expect(hello.locator('h1')).toHaveText('Réussite');

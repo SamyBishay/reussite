@@ -44,7 +44,14 @@ Sous **Ma propre clé**, **Plus** montre les appels et les jetons de ce mois sur
 
 ## Le connecteur
 
-Le connecteur permet à une appli de chat IA de lire votre paquet et de le modifier pendant que vous discutez. Il demande la synchronisation. Dans Réglages → Comment Réussite vous comprend, sous **Mon appli de chat IA, par le connecteur**, **Connecter mon appli de chat IA, pas à pas** ouvre les mêmes écrans qu’à la mise en route : choisissez votre appli (ChatGPT, Claude ou une autre), puis un seul écran avec l’adresse et le code d’appairage, chacun avec un bouton Copier, **Nouveau code**, les étapes de votre appli dans l’ordre, et la question pour essayer (« Qu’est-ce qu’il y a dans mon Réussite aujourd’hui ? »). L’écran attend le premier appel de votre appli et affiche **Connectée ✓**. **Ça ne marche pas** dit quoi vérifier et permet de copier le diagnostic ; **Passer, je connecterai plus tard** remet ça à plus tard.
+Dans Réglages → Comment Réussite vous comprend, touchez **Connecter mon appli de chat IA, pas à pas** et choisissez votre appli.
+
+1. Lisez ce que le connecteur partage. Son activation démarre la synchronisation et permet au relais de lire votre paquet.
+2. Copiez l’adresse. Suivez les étapes pour votre appli. Revenez dans Réussite quand elle demande un code.
+3. Touchez **J’ai besoin du code**. Saisissez-le sur la page de connexion de Réussite, puis touchez **J’ai saisi le code** ici.
+4. Copiez la question dans votre discussion. Réussite affiche **Connectée ✓** au premier appel de votre appli.
+
+**Terminer plus tard** garde votre place. Reprenez depuis les Réglages ou **Pour la suite** derrière la cloche. Le code d’appairage n’est jamais conservé. Si Réussite vous montre votre clé de récupération, gardez-la en lieu sûr.
 
 **Qui peut l’utiliser**, d’après les pages d’aide de chaque appli (décembre 2026 ; elles changent souvent) :
 

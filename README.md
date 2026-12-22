@@ -8,7 +8,7 @@ Réussite helps you apply a method. It doesn't replace therapy or care from a pr
 
 ## For friends: start here
 
-**https://reussite.rudolphem.workers.dev/hello/** says what Réussite is, with pictures (in French: [/hello/fr/](https://reussite.rudolphem.workers.dev/hello/fr/)). Then open the app: it helps you install it and says how to connect an AI app, if you use one. No account.
+**https://reussite.rudolphem.workers.dev/hello/** says what Réussite is, with pictures (in French: [/hello/fr/](https://reussite.rudolphem.workers.dev/hello/fr/)). Open the app and play two setup cards. Install Réussite, then start a deck or recover yours. [See the illustrated setup guide](docs/setup-guide.en.pdf).
 
 The [manual](https://reussite.rudolphem.workers.dev/manual/) has one short page per topic, for later.
 
@@ -22,7 +22,7 @@ The app is at **https://reussite.rudolphem.workers.dev**. There is nothing to do
 
 ## Your data
 
-Your data stays on your devices. If you turn sync on, it is encrypted on your device first, so the host can't read it. Keep your recovery key: without it, nobody, including us, can get your data back.
+Your data stays on your devices. Sync encrypts your deck on your device. If you also enable the optional AI connector, you share your deck’s key with the relay, so its operator can read the deck. Keep your recovery key: without it, nobody, including us, can get your data back.
 
 ## Learn more
 
@@ -30,7 +30,7 @@ The manual is on the web at [/manual/](https://reussite.rudolphem.workers.dev/ma
 
 ## With the AI chat app you already use
 
-Réussite has a connector: once it is added to your chat app, the app reads and edits your deck from inside the chat, and waits for your yes before anything bigger than one small change. Switch it on in Réussite, under Settings → How Réussite understands you → My AI chat app, through the connector; it gives the address to add and a pairing code. Add it on a computer:
+Réussite has a connector: once it is added to your chat app, the app reads and edits your deck from inside the chat, and waits for your yes before anything bigger than one small change. Open Settings → How Réussite understands you → My AI chat app, through the connector. Follow the cards for access, address, pairing code and test. **Finish later** saves your place. The following instructions cover setup on a computer.
 
 - **ChatGPT**, on chatgpt.com in a browser: Plugins (chatgpt.com/plugins), then +, then Add custom MCP server. OpenAI's pages don't say which plans can add one; ChatGPT's own settings show whether the option is there for you.
 - **Claude**, on claude.ai or the desktop app: Customize, then Connectors, then + Add, then Add custom connector. Every plan, Free included (Free allows one custom connector); on Team and Enterprise, an owner adds it first.

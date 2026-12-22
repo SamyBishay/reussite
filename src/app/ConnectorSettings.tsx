@@ -1,6 +1,7 @@
 // The connector (brief §10): let an AI chat app read and edit the list through the relay. A piece of Settings → How Réussite understands you.
 // Off by default. Switching on hands the relay the list's key, so the privacy cost is said first,
 // plainly, and again in the confirmation.
+import { guide } from './connectorGuide';
 import { openGuidedAi } from '../flows/guidedAi';
 import { useEffect, useState } from 'preact/hooks';
 import { toast, readOnly } from './store';
@@ -19,7 +20,11 @@ export const failure = (e: unknown) => {
 };
 
 /** The privacy cost, in plain words. Shown in the section and again in the confirmation. */
-export function Privacy() {
+export function Privacy({ compact = false }: { compact?: boolean }) {
+  if (compact) return <>
+    <p class="hint">{t('conPrivacy')}</p>
+    <details><summary>{t('conPrivacyMore')}</summary><Privacy /></details>
+  </>;
   return (
     <>
       <p>{t('connectorPrivacy1')}</p>
@@ -91,7 +96,7 @@ export function PairingCode({ code, onNew, busy, extra }: { code: Code | null; o
           <p class="hint" role="timer" data-testid="connector-expiry">{t('connectorCodeLeft', { time: clock })}</p>
         </>
       ) : <p class="hint" data-testid="connector-no-code">{code ? t('connectorCodeExpired') : t('connectorCodeNone')}</p>}
-      <div class="actions">{extra}<button class="btn" type="button" disabled={busy || readOnly.value} onClick={onNew} data-testid="connector-new-code">{t('connectorNewCode')}</button></div>
+      <div class="actions">{live && extra}<button class="btn" type="button" disabled={busy || readOnly.value} onClick={onNew} data-testid="connector-new-code">{t('connectorNewCode')}</button></div>
     </div>
   );
 }
@@ -112,7 +117,7 @@ export function ConnectorPanel() {
     <div class="uway-body" data-testid="connector">
       <p class="hint">{t('connectorSyncFirst')}</p>
       <div class="actions">
-        <button class="btn primary" type="button" data-testid="connector-guided" onClick={() => void openGuidedAi('connector')}>{t('connectorGuided')}</button>
+        <button class="btn primary" type="button" data-testid="connector-guided" onClick={() => void openGuidedAi('connector')}>{t(guide.value ? 'conResume' : 'connectorGuided')}</button>
         <button class="btn" type="button" data-testid="connector-to-sync" onClick={() => {
           const el = document.querySelector<HTMLElement>('[data-testid="sync"]');
           openFold(el);
@@ -141,7 +146,7 @@ export function ConnectorPanel() {
           <div class="actions">
             <button class="btn primary" type="button" disabled={readOnly.value || spaceGone.value} data-testid="connector-on"
               onClick={() => openSheet(<SwitchOnSheet key={'co' + Date.now()} done={setCode} />)}>{t('connectorOn')}</button>
-            <button class="btn" type="button" disabled={readOnly.value || spaceGone.value} data-testid="connector-guided" onClick={() => void openGuidedAi('connector')}>{t('connectorGuided')}</button>
+            <button class="btn" type="button" disabled={readOnly.value || spaceGone.value} data-testid="connector-guided" onClick={() => void openGuidedAi('connector')}>{t(guide.value ? 'conResume' : 'connectorGuided')}</button>
           </div>
         </>
       ) : (
@@ -153,7 +158,7 @@ export function ConnectorPanel() {
             <div class="actions"><button class="btn" type="button" onClick={copyUrl} data-testid="connector-copy-url">{t('connectorCopyUrl')}</button></div>
           </div>
           {err && <p class="err" role="alert" data-testid="connector-error">{err}</p>}
-          <div class="actions"><button class="btn primary" type="button" data-testid="connector-guided" onClick={() => void openGuidedAi('connector')}>{t('connectorGuided')}</button></div>
+          <div class="actions"><button class="btn primary" type="button" data-testid="connector-guided" onClick={() => void openGuidedAi('connector')}>{t(guide.value ? 'conResume' : 'connectorGuided')}</button></div>
           <More open={!!code} testid="connector-more">
             <p class="hint">{t('connectorStep3')}</p>
             <PairingCode code={code} onNew={newCode} busy={busy} />

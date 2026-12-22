@@ -168,8 +168,8 @@ test('a passed appointment is one small card on the bell page and on Today: Happ
   await page.getByTestId('missed-at').fill('17:00');
   await page.getByTestId('missed-move-go').click();
   await expect(page.getByTestId('missed-card')).toHaveCount(0);
-  expect(await doc(page, 'tasks', 'bank')).toMatchObject({ at: '10:00', status: 'dropped', missed: true });
-  expect((await store(page, 'tasks')).find(d => d.prev === 'bank')).toMatchObject({ at: '17:00', due: TODAY, status: 'open' });
+  await expect.poll(() => doc(page, 'tasks', 'bank')).toMatchObject({ at: '10:00', status: 'dropped', missed: true });
+  await expect.poll(async () => (await store(page, 'tasks')).find(d => d.prev === 'bank')).toMatchObject({ at: '17:00', due: TODAY, status: 'open' });
   await page.getByTestId('tab-home').click();
   await expect(page.getByTestId('missed-card')).toHaveCount(0); // Home never carries it
   await page.getByTestId('home-bell').click();

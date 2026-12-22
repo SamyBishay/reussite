@@ -32,12 +32,12 @@ export async function loadTabNews(): Promise<void> {
 }
 async function announce(arrived: GrowTab[]): Promise<void> {
   const next = [...tabNews.value, ...arrived.filter(x => !tabNews.value.includes(x))];
-  tabNews.value = next;
   await setLocal(db, NEWS, next);
+  tabNews.value = next;
 }
 export async function dismissTabNews(): Promise<void> {
-  tabNews.value = [];
   await setLocal(db, NEWS, []);
+  tabNews.value = [];
 }
 
 let busy = false;
@@ -58,8 +58,9 @@ export function watchStart(): () => void {
     if (!due.length) return;
     busy = true;
     void (async () => {
-      await saveSettings({ tabs: { ...s.tabs, ...Object.fromEntries(due.map(x => [x, true])) } });
+      // Keep the news before recording the tab as permanent. A reload between the writes can safely announce it again.
       await announce(due);
+      await saveSettings({ tabs: { ...s.tabs, ...Object.fromEntries(due.map(x => [x, true])) } });
     })().finally(() => { busy = false; });
   });
   return () => { keep(); grow(); };

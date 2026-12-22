@@ -50,6 +50,8 @@ Réussite also gives the new card its **suit** when the words point to one: "pay
 
 **A time.** 19:00, 7pm, at 19h, noon, half past two, quarter to five, 3 o'clock, "by midnight"; or 19h, 19h30, à 19h, midi, midi et demi, vers 19h, à 15 heures, à 3 heures et demie. "9:00" with no day means today, or tomorrow if it has already passed. A range such as 14h-15h30 or "de 14h à 15h30" sets the time and the length.
 
+**Three kinds of time.** “Dentist Friday at 14:00” is an appointment. “Write the report Thursday 14:00–15:00, due Friday at 17:00” sets aside an hour of work on Thursday and a deadline on Friday. If the time is ambiguous, choose its meaning before saving. The confirmation shows the appointment, work slot or deadline, and tapping it opens the relevant editor. The card form groups these fields under When?
+
 **A length.** 45 min, 2h30, for 2 hours, for an hour, about 20 minutes, "tidy the desk, half an hour"; or pendant 2 heures, environ 20 minutes, ", une demi-heure". "5h" and more, or "at 19h", is a time, not a length.
 
 **A place.** "at" or "chez", "au", "à" followed by a place you have in Places.
@@ -94,3 +96,7 @@ The bar at the bottom shows only words, never counts. A new Réussite has two pl
 **Research says:** We found no study of a start screen with few choices; the method as a whole has some support, not this detail. [See the evidence](research-method.md).
 
 **Practice says:** the fewer choices on the screen where you start, the easier it is to start.
+
+## Assisted parsing for long notes
+
+In Settings → How Réussite understands you, open Assisted parsing and enter your own Scaleway API key. Home offers Split into cards when you type. You preview the text and date/time context sent to Scaleway, then review the proposed cards before saving. You can cancel and keep your text. Up to 24,000 characters and 80 cards per request. The provider charges your account for tokens. Ordinary Send still uses your usual settings. Saved entries follow the usual history and sync rules.

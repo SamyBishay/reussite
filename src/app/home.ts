@@ -11,6 +11,7 @@ import { openNewTask, flows, pauseTimer } from './sheets';
 import { fieldsOf, type Stored } from '../data/doc';
 import { normExchange } from '../data/normalize';
 import type { Exchange, ExchangeTurn, Task, UndoDoc } from '../data/schema';
+import { clarifyTimes } from './Timing';
 import { parseHome, type HomeParse, type Intent, type ParseContext } from '../domain/parse';
 import { parseMinutes } from '../domain/duration';
 import { norm, type Named } from '../domain/names';
@@ -20,7 +21,9 @@ import { suggestFirstMove } from '../domain/firstMove';
 import { planChanges, applyPlanned, isLowRisk } from '../ai/apply';
 import { appWriter, snapshot, gen } from '../ai/writer';
 import { openChangeReview } from '../ai/Review';
-import { aiOn, askChanges } from '../ai/ask';
+import { captureChanges, capturePrompt, captureSchema, CAPTURE_LIMIT } from '../ai/capture';
+import { wallOf } from '../domain/zone';
+import { ask, aiOn, askChanges } from '../ai/ask';
 import { homePrompt } from '../ai/context';
 import type { ChangeSet } from '../ai/changeset';
 import { t, fmtMin } from '../i18n';
@@ -208,7 +211,7 @@ function parseContext(): ParseContext {
     zone: hereZone.value,
     places: [...places.value.values()].map(p => ({ id: p.id, name: p.name })),
     // Something waited for is not a step to name ("done X"): it is answered with "It happened".
-    tasks: [...tasks.value.values()].filter(x => x.kind !== 'event').map(x => ({ id: x.id, title: x.title, status: x.status, template: x.template, note: x.note ?? '', running: !!x.started })),
+    tasks: [...tasks.value.values()].filter(x => x.kind !== 'event').map(x => ({ id: x.id, title: x.title, status: x.status, template: x.template, note: x.note ?? '', running: !!x.started, at: x.at, slot: x.slot, dueAt: x.dueAt })),
     notes: [...memory.value.values()].filter(n => !n.private).flatMap(n => [n.name, ...n.aliases]),
     // What a new card's suit, project and first move are guessed from (src/domain/guess.ts, firstMove.ts): the open projects, the suits as the
     // person named them, the suits their own cards went to, and the first move's sentence in the app's language.
@@ -253,6 +256,7 @@ export async function submitHome(raw: string): Promise<boolean> {
       // A long sentence is a card as it stands; with an AI on, the AI reads it instead, as it always did.
       const first = p.cs.changes[0];
       if (p.long && aiOn.value && first?.op === 'task.create') return askHome(text, first.set as Partial<Task>);
+      if (p.clarify && !(await clarifyTimes(p.cs, p.clarify))) return false;
       // A note the person wrote on their own card goes in at once, like a new card: they are its words.
       return run(text, p.cs, turnOf(p.intent), p.title, p.intent === 'note');
     }
@@ -341,7 +345,7 @@ export function showAnswer(text: string, action?: { label: string; run: () => vo
  * Apply a change-set the person's words (or an AI's reply) made: one low-risk change goes in at once, with a
  * receipt and Undo; anything else opens the review, with its Undo recorded and its receipt written once applied.
  */
-export async function run(text: string, cs: ChangeSet, turn: TurnKind, title: string, atOnce = false): Promise<boolean> {
+export async function run(text: string, cs: ChangeSet, turn: TurnKind, title: string, atOnce = false, reviewed?: () => void): Promise<boolean> {
   const plan = planChanges(cs, snapshot(), gen);
   if (!plan.items.length) { toast(cs.note || t('chgNoneLeft')); return false; }
   const first = cs.changes[0];
@@ -363,14 +367,27 @@ export async function run(text: string, cs: ChangeSet, turn: TurnKind, title: st
     const fed = done ? T(done) : undefined, a = fed && visitPromptFor(fed, addresses.value);
     if (fed && a && addressesOn()) flows.visit(a, { stepId: fed.id, day: fed.doneDay ?? today.value });
   };
-  if (atOnce || isLowRisk(cs, plan)) {
+  if (!reviewed && (atOnce || isLowRisk(cs, plan))) {
     const writer = appWriter(await cause());
     const { result: n, undo } = await recordWrites(() => applyPlanned(plan, () => true, writer));
     if (n) await record(n, undo); else toast(t('chgNothing'));
     return true;
   }
-  homeCard.value = { kind: 'review', cs, text, turn, title, at: Date.now() };
-  return openChangeReview(cs, { request: text, record: true, cause, onApplied: (n, undo) => { if (n) void record(n, undo); } });
+  if (!reviewed) homeCard.value = { kind: 'review', cs, text, turn, title, at: Date.now() };
+  return openChangeReview(cs, { request: text, record: true, cause, onApplied: (n, undo) => {
+    if (n) { reviewed?.(); void record(n, undo); }
+  } });
+}
+
+/** Explicit capture always reviews, even one card. Keep the draft until Apply. Never fall through to the general AI. */
+export async function captureHome(text: string, applied: () => void, signal: AbortSignal) {
+  if (readOnly.value || !text.trim()) return;
+  if (text.length > CAPTURE_LIMIT) { toast(t('captureLimit')); return; }
+  const system = capturePrompt(today.value, wallOf(Date.now(), hereZone.value), settings.value.dayStart);
+  const result = await ask('capture', 'quick', system, text, captureSchema, { signal, maxTokens: 8192 });
+  if (signal.aborted || readOnly.value) return;
+  if (!result.ok) { if (result.error !== 'cancelled') toast(result.message); return; }
+  await run(text, captureChanges(result.data), 'changes', '', false, applied);
 }
 
 /** Reopen the review a card holds. */

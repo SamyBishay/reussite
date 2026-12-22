@@ -1,5 +1,6 @@
 // The one review screen (brief §10): every proposed change as before → after with a checkbox,
 // for the command box, the AI features and "Paste the reply". Only ticked changes are written.
+import { readSlot } from '../domain/slots';
 import { useState } from 'preact/hooks';
 import { openSheet, closeSheet, suitName } from '../app/ui';
 import { placeName, weekdayNames } from '../app/sheets';
@@ -16,7 +17,7 @@ import type { SuitId, UndoDoc } from '../data/schema';
 
 const FIELD: Record<string, Key> = {
   title: 'fTitle', project: 'project', suit: 'suit', urgent: 'fUrgent', important: 'fImportant', due: 'fDue', est: 'fEst', starter: 'fStarter',
-  app: 'fApp', link: 'fLink', prompt: 'fPrompt', note: 'fNote', where: 'where', after: 'fAfter', kind: 'fKind', nudge: 'nudgeField', at: 'fAt', dur: 'fDur',
+  app: 'fApp', link: 'fLink', prompt: 'fPrompt', note: 'fNote', where: 'where', after: 'fAfter', kind: 'fKind', nudge: 'nudgeField', at: 'appointment', slot: 'workSlot', dueAt: 'deadline', dur: 'fDur',
   doneDay: 'fDoneDay', order: 'fOrder', name: 'fName', goal: 'fGoal', smart: 'fSmart', outcome: 'fOutcome', measure: 'fMeasure', start: 'fStart', advances: 'fAdvances', advanceBy: 'fAdvanceBy', status: 'fStatus', plan: 'fPlan', first: 'fFirst',
   launches: 'fLaunches', timeZone: 'timeZone', place: 'fPlace', from: 'stayFrom', to: 'stayTo', option: 'fOption', items: 'fItems', steps: 'fSteps',
   template: 'fTemplate', weekdays: 'weekdaysField', until: 'untilField', lead: 'leadField', line: 'fLine', aliases: 'fAliases',
@@ -30,6 +31,10 @@ function fmt(field: string, v: unknown, refs: Plan['refTitles']): string {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return t('chgNone');
   const title = (id: string) => (isRef(id) ? refs.get(id) ?? '?' : tasks.value.get(id)?.title ?? id);
   if (field === 'kind' && (v === 'event' || v === 'task' || v === 'decision')) return t(v === 'event' ? 'kindEvent' : v === 'decision' ? 'kindDecision' : 'kindTask');
+  if (field === 'slot') {
+    const slot = readSlot(v);
+    if (slot) return fmtDate(slot.day) + ' · ' + slot.at + ' · ' + fmtMin(slot.dur);
+  }
   if (field === 'measure' && typeof v === 'object') return measureLabel(readMeasure(v));
   if (DATES.has(field) && typeof v === 'string') return fmtDate(v);
   if (field === 'weekdays' && Array.isArray(v)) return weekdayNames().filter(([d]) => v.includes(d)).map(([, n]) => n).join(', ');
@@ -64,7 +69,8 @@ function Row({ it, on, toggle, refs }: { it: Planned; on: boolean; toggle: () =>
             const f = d.field.startsWith('problem.') ? 'problem' : d.field;
             const show = (v: unknown) => (d.field === 'problem.deadline' && typeof v === 'string' && v ? fmtIfDay(v) : fmt(f, v, refs));
             const pillar = /^pillar (\d)$/.exec(f);
-            const label = (pillar ? t('chgPillar', { n: pillar[1]! }) : FIELD[f] ? t(FIELD[f]) : f) + (f === 'problem' ? ' · ' + d.field.slice(8) : '');
+            const appointmentDate = f === 'due' && it.diffs.some(x => x.field === 'at' && x.after);
+            const label = (appointmentDate ? t('appointmentDay') : pillar ? t('chgPillar', { n: pillar[1]! }) : FIELD[f] ? t(FIELD[f]) : f) + (f === 'problem' ? ' · ' + d.field.slice(8) : '');
             return <span class="diff">{label}: {d.before !== undefined && it.kind !== 'create' ? <>{show(d.before)} → </> : null}<b>{show(d.after)}</b></span>;
           })}
         </span>

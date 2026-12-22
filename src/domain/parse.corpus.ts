@@ -7,7 +7,7 @@ import type { SuitId } from '../data/schema';
 
 /** A card a line makes. `suit`, `project` and `first` are compared only when the case gives them (null: there must be none). */
 export interface Card {
-  t: string; due?: string; dueAt?: string; at?: string; dur?: number; est?: number; where?: string;
+  t: string; slot?: { day: string; at: string; dur: number }; due?: string; dueAt?: string; at?: string; dur?: number; est?: number; where?: string;
   urgent?: true; important?: true; waiting?: true; nudge?: string;
   suit?: SuitId | null; project?: string | null; first?: FirstMove | null;
 }
@@ -198,7 +198,40 @@ export const CORPUS: Case[] = [
     ['dîner ce soir à 8 heures', add({ t: 'Dîner', due: '2026-11-14', at: '20:00' })],
   ]),
 
+  ...c('slot', [
+    ['Set aside 1h tomorrow at 9am for taxes', add({ t: 'Taxes', slot: { day: '2026-11-15', at: '09:00', dur: 60 } })],
+    ['Study tomorrow from 2 to 3pm', add({ t: 'Study', slot: { day: '2026-11-15', at: '14:00', dur: 60 } })],
+    ['Block off time to write tomorrow from 9 to 10', add({ t: 'Write', slot: { day: '2026-11-15', at: '09:00', dur: 60 } })],
+    ['Write a letter tomorrow at 10, due Thursday by 17:00', add({ t: 'Write a letter', slot: { day: '2026-11-15', at: '10:00', dur: 30 }, due: '2026-11-19', dueAt: '17:00' })],
+    ['Write the report Friday at 3', add({ t: 'Write the report', slot: { day: '2026-11-20', at: '15:00', dur: 30 } })],
+    ['Block 45 minutes tomorrow at 10 for taxes', add({ t: 'Taxes', slot: { day: '2026-11-15', at: '10:00', dur: 45 } })],
+    ['Block 30 min Friday at 14:00 to write the report', add({ t: 'Write the report', slot: { day: '2026-11-20', at: '14:00', dur: 30 } })],
+    ['Bloquer 30 min vendredi à 14h pour écrire le rapport', add({ t: 'Écrire le rapport', slot: { day: '2026-11-20', at: '14:00', dur: 30 } })],
+    ['Work on the report Friday 14:00–14:30', add({ t: 'Work on the report', slot: { day: '2026-11-20', at: '14:00', dur: 30 } })],
+    ['Travailler sur le rapport vendredi de 14h à 14h30', add({ t: 'Travailler sur le rapport', slot: { day: '2026-11-20', at: '14:00', dur: 30 } })],
+    ['Slot the report Friday at 14:00 for 30 min', add({ t: 'The report', slot: { day: '2026-11-20', at: '14:00', dur: 30 } })],
+    ['Créneau pour le rapport vendredi à 14h pendant 30 min', add({ t: 'Le rapport', slot: { day: '2026-11-20', at: '14:00', dur: 30 } })],
+    ['Write the report Thursday 14:00–14:30, due Friday at 17:00', add({ t: 'Write the report', slot: { day: '2026-11-19', at: '14:00', dur: 30 }, due: '2026-11-20', dueAt: '17:00' })],
+    ['Écrire le rapport jeudi de 14h à 14h30, à rendre vendredi à 17h', add({ t: 'Écrire le rapport', slot: { day: '2026-11-19', at: '14:00', dur: 30 }, due: '2026-11-20', dueAt: '17:00' })],
+    ['Work on the report Thursday at 14:00 for 30 min, due Friday at 17:00', add({ t: 'Work on the report', slot: { day: '2026-11-19', at: '14:00', dur: 30 }, due: '2026-11-20', dueAt: '17:00' })],
+    ['Créneau jeudi 14h-14h30 pour le rapport à rendre avant vendredi 17h', add({ t: 'Le rapport', slot: { day: '2026-11-19', at: '14:00', dur: 30 }, due: '2026-11-20', dueAt: '17:00' })],
+    ['Work on taxes Thursday 2–3, due Friday at noon', add({ t: 'Work on taxes', slot: { day: '2026-11-19', at: '14:00', dur: 60 }, due: '2026-11-20', dueAt: '12:00' })],
+    ['Draft the letter tomorrow at 9, due Friday', add({ t: 'Draft the letter', slot: { day: '2026-11-15', at: '09:00', dur: 30 }, due: '2026-11-20' })],
+    ['Write the report at 14:00 for 45 min, due by 17:00', add({ t: 'Write the report', slot: { day: '2026-11-14', at: '14:00', dur: 45 }, due: '2026-11-14', dueAt: '17:00' })],
+    ['Write the report by Friday at 5, work on it Thursday at 10 for 45 minutes', add({ t: 'Write the report', slot: { day: '2026-11-19', at: '10:00', dur: 45 }, due: '2026-11-20', dueAt: '17:00' })],
+    ['Write the report at 9', add({ t: 'Write the report', slot: { day: '2026-11-15', at: '09:00', dur: 30 } })],
+    ['Block an hour tomorrow at 10 to prepare slides', add({ t: 'Prepare slides', slot: { day: '2026-11-15', at: '10:00', dur: 60 } })],
+  ]),
   ...c('deadline', [
+    ['Rapport à remettre vendredi à 17h', add({ t: 'Rapport', due: '2026-11-20', dueAt: '17:00' })],
+    ['Deadline: file taxes Friday 5pm', add({ t: 'File taxes', due: '2026-11-20', dueAt: '17:00' })],
+    ['Send the report no later than Friday at 17:00', add({ t: 'Send the report', due: '2026-11-20', dueAt: '17:00' })],
+    ['Envoyer le rapport vendredi à 17h au plus tard', add({ t: 'Envoyer le rapport', due: '2026-11-20', dueAt: '17:00' })],
+    ['Send the report Friday 17:00 latest', add({ t: 'Send the report', due: '2026-11-20', dueAt: '17:00' })],
+    ['Submit the report by 5', add({ t: 'Submit the report', due: '2026-11-14', dueAt: '17:00' })],
+    ['Report due Friday at 5', add({ t: 'Report', due: '2026-11-20', dueAt: '17:00' })],
+    ['Rapport à rendre vendredi à 17h', add({ t: 'Rapport', due: '2026-11-20', dueAt: '17:00' })],
+    ['Report due Friday', add({ t: 'Report', due: '2026-11-20' })],
     ['pay the rent by 17:00', add({ t: 'Pay the rent', due: '2026-11-14', dueAt: '17:00' })],
     ['pay the rent before 5pm', add({ t: 'Pay the rent', due: '2026-11-14', dueAt: '17:00' })],
     ['payer le loyer avant 17h', add({ t: 'Payer le loyer', due: '2026-11-14', dueAt: '17:00' })],
@@ -303,6 +336,8 @@ export const CORPUS: Case[] = [
   ]),
 
   ...c('several', [
+    ['Dentist Friday at 3. Write the report Thursday at 10 for 45 minutes. Submit the form by Friday at 5.', add({ t: 'Dentist', at: '15:00', due: '2026-11-20' }, { t: 'Write the report', slot: { day: '2026-11-19', at: '10:00', dur: 45 } }, { t: 'Submit the form', due: '2026-11-20', dueAt: '17:00' })],
+    ['Réunion demain à 9h. Préparer le dossier à 14h. Envoyer le devis avant vendredi 17h.', add({ t: 'Réunion', due: '2026-11-15', at: '09:00' }, { t: 'Préparer le dossier', slot: { day: '2026-11-14', at: '14:00', dur: 30 } }, { t: 'Envoyer le devis', due: '2026-11-20', dueAt: '17:00' })],
     ['call the bank; buy bread', add({ t: 'Call the bank' }, { t: 'Buy bread' })],
     ['call the bank\nbuy bread\nbook the dentist', add({ t: 'Call the bank' }, { t: 'Buy bread' }, { t: 'Book the dentist' })],
     ['- call the bank\n- buy bread', add({ t: 'Call the bank' }, { t: 'Buy bread' })],

@@ -5,6 +5,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { today } from '../app/store';
 import { T, dayDoc, lineInputNow } from '../app/model';
+import { timingSummary } from '../app/Timing';
+import { openSlot } from '../app/SlotUi';
+import { openDue } from '../app/due';
 import { openTask } from '../app/sheets';
 import { shownGreetings, rememberGreeting } from '../app/greetingShown';
 import { openSheet, closeSheet } from '../app/ui';
@@ -13,10 +16,10 @@ import { openNewAddress } from '../app/AddressSheets';
 import { addressesOn, placesOn } from '../app/model';
 import { go, type View } from '../app/nav';
 import { isTouch } from '../app/keyboard';
-import { cardNow, homeLine, submitHome } from '../app/home';
+import { cardNow, homeLine, submitHome, captureHome } from '../app/home';
 import { AddCard } from '../app/AddCard';
 import { HomeHelp } from '../app/HomeHelp';
-import { aiOn } from '../ai/ask';
+import { aiOn, captureOn, loadCapture } from '../ai/ask';
 import { unread } from './Notifications';
 import { nextSteps } from '../app/onboarding';
 import { refreshPushState } from '../app/push';
@@ -85,10 +88,20 @@ function Line() {
   const text = l.title
     ? t(l.kind === 'created' ? 'homeLineCreated' : 'homeLineChanged', { title: l.title })
     : t('homeLineChangedN', { n: l.n });
+  const card = l.id && T(l.id);
+  const timing = card && card.status === 'open' && !card.template ? timingSummary(card) : [];
   const open = () => { if (l.id && T(l.id)) openTask(l.id); else go('history'); };
   return (
-    <p class="receipt" ref={el} data-testid="home-line" role="status">
-      <button type="button" class="linklike homeline" onClick={open} data-testid="home-line-open">{text}</button>
+    <p class="receipt" ref={el} role="status">
+      <span class="receipt-content">
+        <span data-testid="home-line">
+        <button type="button" class="linklike homeline" onClick={open} data-testid="home-line-open">{text}</button></span>
+        {timing.map(({ role, text }) =>
+          <button type="button" class={'time-summary ' + role} data-testid={'time-' + role}
+            onClick={role === 'workSlot' ? () => openSlot(l.id!) : role === 'deadline' ? () => openDue(l.id!) : open}>
+            <b>{t(role)}</b> {text}
+          </button>)}
+      </span>
     </p>
   );
 }
@@ -98,6 +111,18 @@ function Line() {
 function HomeInput() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const [request, setRequest] = useState<AbortController | null>(null);
+  useEffect(() => { void loadCapture(); }, []);
+  useEffect(() => () => request?.abort(), [request]);
+  const assist = async () => {
+    if (request) { request.abort(); return; }
+    if (busy || !text.trim()) return;
+    if (isTouch()) ta.current?.blur();
+    const controller = new AbortController();
+    setRequest(controller);
+    try { await captureHome(text, () => setText(current => current === text ? '' : current), controller.signal); }
+    finally { setRequest(null); }
+  };
   const ta = useRef<HTMLTextAreaElement>(null);
   const bar = useRef<HTMLFormElement>(null);
   // The bar's height is published for the page's bottom padding and the toast, which sit above it. Before the first paint, so that Home never shows a frame without its room.
@@ -118,7 +143,7 @@ function HomeInput() {
   }, [text]);
   const send = async (e?: Event) => {
     e?.preventDefault();
-    if (busy || !text.trim()) return;
+    if (request || busy || !text.trim()) return;
     // On a phone the keyboard closes on send: the receipt and the tab bar come back, and a sheet that opens
     // does not give the focus (and the keyboard) back to the input when it closes.
     if (isTouch()) ta.current?.blur();
@@ -129,13 +154,18 @@ function HomeInput() {
   };
   return (
     <form class="homein" ref={bar} onSubmit={send} data-testid="home-input-bar">
+      {captureOn.value && (request || text.trim()) && <div class="homein-in">
+        <button class="btn small ghost" type="button" disabled={busy} data-testid="capture" onClick={() => void assist()}>
+          {request ? t('captureCancel') : t('captureAction')}
+        </button>
+      </div>}
       <div class="homein-in">
         <AddCard inline />
         {!aiOn.value && <button type="button" class="icon-btn" onClick={() => openSheet(<HomeHelp fill={s => { setText(s); ta.current?.focus(); }} />)} aria-label={t('homeHelpBtn')} data-testid="home-help">?</button>}
         <textarea ref={ta} rows={1} value={text} placeholder={t('homeInputPh')} aria-label={t('homeInputLabel')} enterkeyhint="send" autocomplete="off" autocapitalize="sentences"
           onInput={e => setText((e.target as HTMLTextAreaElement).value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) void send(e); }} data-testid="home-input" />
-        <button class="btn primary send" type="submit" disabled={busy || !text.trim()} aria-label={t('homeSend')} data-testid="home-send">
+        <button class="btn primary send" type="submit" disabled={!!request || busy || !text.trim()} aria-label={t('homeSend')} data-testid="home-send">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
         </button>
       </div>

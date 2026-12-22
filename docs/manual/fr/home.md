@@ -50,6 +50,8 @@ Réussite donne aussi à la nouvelle carte sa **couleur** quand les mots en dés
 
 **Une heure.** 19h, 19h30, à 19h, midi, midi et demi, vers 19h, à 15 heures, à 3 heures et demie, à 5 heures moins le quart ; ou 19:00, 7pm, noon, half past two. « 9:00 » sans jour veut dire aujourd’hui, ou demain s’il est déjà passé. Une plage comme 14h-15h30 ou « de 14h à 15h30 » fixe l’heure et la durée.
 
+**Trois types d’heures.** « Dentiste vendredi à 14h » est un rendez-vous. « Écrire le rapport jeudi de 14h à 15h, à rendre vendredi à 17h » réserve une heure de travail le jeudi et fixe une échéance le vendredi. En cas d’ambiguïté, choisissez le sens avant d’enregistrer. Touchez le rendez-vous, le créneau ou l’échéance dans la confirmation pour le modifier. La fiche regroupe ces champs sous Quand ?
+
 **Une durée.** 45 min, 2h30, pendant 2 heures, pendant une heure, environ 20 minutes, « ranger le bureau, une demi-heure ». « 5h » et plus, ou « à 19h », est une heure, pas une durée.
 
 **Un lieu.** « chez », « au », « à » suivi d’un lieu que vous avez dans Lieux.
@@ -94,3 +96,7 @@ La barre du bas n’affiche que des mots, jamais de compteurs. Un Réussite tout
 **La recherche dit :** nous n’avons trouvé aucune étude d’un écran de départ à peu de choix ; la méthode dans son ensemble a un certain appui, pas ce détail. [Voir les preuves](research-method.md).
 
 **La pratique dit :** moins il y a de choix sur l’écran où vous commencez, plus il est facile de commencer.
+
+## Analyse assistée pour les longues notes
+
+Dans Réglages → Comment Réussite vous comprend, ouvrez Saisie assistée et saisissez votre clé API Scaleway. L’accueil propose « Séparer en cartes ». Vous vérifiez le texte et le contexte de date et d’heure transmis à Scaleway, puis les cartes proposées avant de les enregistrer. Vous pouvez annuler et garder votre texte. Chaque demande accepte jusqu’à 24 000 caractères et 80 cartes. Le fournisseur facture les jetons sur votre compte. L’envoi habituel suit vos réglages habituels. Les entrées enregistrées suivent les règles d’historique et de synchronisation habituelles.

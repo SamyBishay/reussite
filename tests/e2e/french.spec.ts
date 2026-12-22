@@ -31,7 +31,8 @@ async function english(page: Page, only = ''): Promise<string[]> {
   const hits: string[] = [];
   for (const line of text) {
     if (SAMPLE_TEXT.test(line)) continue;
-    const words = (line.match(ENGLISH) ?? []).filter(w => !OK_WORDS.has(w.toLowerCase()));
+    // The German motto has the German verb 'will' and its French translation.
+    const words = (line.replace('Gut Ding will Weile haben', '').match(ENGLISH) ?? []).filter(w => !OK_WORDS.has(w.toLowerCase()));
     if (words.length) hits.push(`${words.join(',')} ← ${line.slice(0, 110)}`);
   }
   return hits;

@@ -79,12 +79,13 @@ export function openSlot(id: string) {
 }
 
 /** The slot's three inputs, in a form: a day, a start and a length, and a button that empties them (a time input cannot always be cleared by hand). Read back by `slotFromForm`. */
-export function SlotFields({ value, due, dueAt, onChange }: { onChange?: (slot: Slot | null) => void; value: Slot | null; due?: string | null; dueAt?: string | null }) {
+export function SlotFields({ value, due, dueAt, onChange, onEdit }: { onEdit?: () => void; onChange?: (slot: Slot | null) => void; value: Slot | null; due?: string | null; dueAt?: string | null }) {
   // The inputs are uncontrolled and made again (a new key) when emptied: WebKit leaves a date or time input that was set to '' by script
   // with bad input, which stops the form from being sent.
   const [vals, setVals] = useState({ day: value?.day ?? '', at: value?.at ?? '', dur: value ? String(value.dur) : '' }), [gen, setGen] = useState(0);
   const on = (k: 'day' | 'at' | 'dur') => (e: Event) => {
     const next = { ...vals, [k]: (e.target as HTMLInputElement).value };
+    onEdit?.();
     setVals(next);
     onChange?.(slotFromValues(next.day, next.at, next.dur));
   };
@@ -100,7 +101,7 @@ export function SlotFields({ value, due, dueAt, onChange }: { onChange?: (slot: 
         const s = due && due >= today.value ? slotFromValues(vals.day, vals.at, vals.dur) : null;
         return s && slotAfter(s, due!, dueAt) ? <p class="hint warn" data-testid="slot-late">{t('slotAfterDeadline', { when: deadlineWhen(due!, dueAt) })}</p> : null;
       })()}
-      {(vals.day || vals.at || vals.dur) && <p class="hint"><button class="btn small ghost" type="button" data-testid="slot-clear" onClick={() => { setVals({ day: '', at: '', dur: '' }); onChange?.(null); setGen(g => g + 1); }}>{t('slotRemove')}</button></p>}
+      {(vals.day || vals.at || vals.dur) && <p class="hint"><button class="btn small ghost" type="button" data-testid="slot-clear" onClick={() => { onEdit?.(); setVals({ day: '', at: '', dur: '' }); onChange?.(null); setGen(g => g + 1); }}>{t('slotRemove')}</button></p>}
     </>
   );
 }

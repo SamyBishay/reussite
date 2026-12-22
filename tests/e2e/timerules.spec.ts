@@ -57,8 +57,10 @@ test('rule 1: a deadline with no slot shows its date once and offers a slot, and
   await page.getByTestId('slot-dur').fill('30');
   await expect(page.getByTestId('slot-late')).toContainText('ends after the deadline');
   await page.getByTestId('slot-save').click(); // allowed, and said on the card
-  await expect(row(page, 'Send the form').getByTestId('slot-before')).toHaveAttribute('data-gap', 'late');
-  expect((await doc(page, 'form')).slot).toEqual({ day: FRIDAY, at: '10:00', dur: 30 });
+  await expect.poll(async () => (await doc(page, 'form')).slot).toEqual({ day: FRIDAY, at: '10:00', dur: 30 });
+  // A slot moves the card to that day's hand. Check the warning there after the write.
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next day' }).click();
+  await expect(page.locator('[data-task="form"]').getByTestId('slot-before')).toHaveAttribute('data-gap', 'late');
 });
 
 test('rule 2: an appointment from three days ago is still asked about, never carried, and Happened plays it on its day', async ({ page }) => {

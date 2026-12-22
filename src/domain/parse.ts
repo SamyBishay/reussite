@@ -4,7 +4,7 @@
 // to the AI when there is one. Pure and deterministic. It reads English and French whatever the
 // app's language is: the person may mix them, and dictation does.
 import type { ChangeSet } from '../ai/changeset';
-import type { SuitId, Task } from '../data/schema';
+import type { SuitId, Task, Slot } from '../data/schema';
 import { findProject, guessSuit, type SuitHistory } from './guess';
 import { opensWithVerb } from './verbs';
 import { addDays, type DayKey } from './dates';
@@ -16,7 +16,7 @@ export interface ParseContext {
   today: DayKey;
   places: Named[];
   /** `note`: what the card's note holds now (a line added to it goes after). `running`: its timer runs. */
-  tasks: { id: string; title: string; status: string; template?: boolean; note?: string; running?: boolean }[];
+  tasks: { id: string; title: string; status: string; template?: boolean; note?: string; running?: boolean; at?: string | null; slot?: Slot | null; dueAt?: string | null }[];
   /** The open projects: a line that names one makes its card there, in the project's suit. */
   projects?: { id: string; name: string; suit: SuitId }[];
   /** The four suits as the person named and described them, in both languages: what a card's words are matched against to guess its suit. */
@@ -41,7 +41,7 @@ export type Unknown = 'empty' | 'question' | 'several' | 'memory' | 'long' | 'no
 
 export type HomeParse =
   /** One change-set (`by: 'me'`), ready for `planChanges`; `title` is the step it adds or acts on. */
-  | { kind: 'changes'; cs: ChangeSet; intent: Intent; title: string; long?: true }
+  | { kind: 'changes'; cs: ChangeSet; intent: Intent; title: string; long?: true; clarify?: number[] }
   /** The card a line names matches several open cards, or only nearly matches one: the person says which. */
   | { kind: 'pick'; intent: 'done' | 'move' | 'drop' | 'note' | 'start' | 'spent'; candidates: Named[] }
   /** The timer, which is no change to the list: start a card (`id`), pause the one that runs, or time spent on a card said after the fact (`min`). */
@@ -122,8 +122,8 @@ const clock = (h: number, m: number, ap?: string): string | null => {
   return h > 23 ? null : hm(h, m);
 };
 /** Words that make "Nh" a duration ("for 2h"), and words that make it a time ("at 5h"). */
-const FOR_RE = /(?:for|pendant|during|about|around|environ|approx\.?|approximately|takes?|prend|~)\s*$/u;
-const AT_RE = /(?:at|a|vers|around|@|from|de|des)\s*$/u;
+const FOR_RE = /(?<!\p{L})(?:for|pendant|during|about|around|environ|approx\.?|approximately|takes?|prend|~)\s*$/u;
+const AT_RE = /(?<!\p{L})(?:at|a|vers|around|@|from|de|des)\s*$/u;
 
 const HOUR_WORD: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const HOUR_W = '(\\d{1,2}|' + Object.keys(HOUR_WORD).join('|') + ')';
@@ -181,9 +181,16 @@ function timesIn(f: string, s: string): Tm[] {
     const extra = m[3] ? (m[3].startsWith('moins') ? -15 : m[3].endsWith('quart') ? 15 : 30) : 0;
     add(m, shift(spoken(Number(m[1])), (m[2] ? Number(m[2]) : 0) + extra));
   }
+  // Two whole hours after a weekday or an explicit start, never a date or an arbitrary pair of numbers.
+  const pair = new RegExp('(?:^|\\s)(?:' + WD + '|today|tomorrow|demain|from|de|at|a)\\s+(\\d{1,2})\\s*(?:[-–—]|to)\\s*(\\d{1,2})(?=am\\b|pm\\b|$|[,;\\s])', 'gu');
+  for (const m of f.matchAll(pair)) {
+    const start = m.index + m[0].search(/\d/u);
+    const pairHours = f.slice(start, m.index + m[0].length).matchAll(/\d+/gu);
+    for (const h of pairHours) { h.index += start; add(h, shift(spoken(Number(h[0])), 0)); }
+  }
   // A bare hour after "at" or "à", when the line ends there or goes on with a day, a length or a comma: "dentist friday at 3", "drinks tonight at 8".
-  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})(?=\\s*$|\\s*[,;)]|\\s+(?:for|pendant|on|today|tomorrow|tonight|demain|ce\\s+soir|' + WD + ')' + END + ')', 'gu'))) {
-    const before = f.slice(0, m.index), pre = /(?:^|\s)(at|a|@)\s+$/u.exec(before);
+  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})(?=\\s*$|\\s*[,;)]|\\s+(?:for|to|by|due|pour|avant|pendant|on|today|tomorrow|tonight|demain|ce\\s+soir|' + WD + ')' + END + ')', 'gu'))) {
+    const before = f.slice(0, m.index), pre = /(?:^|\s)(at|a|@|by|before|due|avant|d'ici|no later than)\s+$/u.exec(before);
     if (!pre || (pre[1] === 'a' && s[m.index - pre[0].trimStart().length] !== 'à' && s[m.index - pre[0].trimStart().length] !== 'À')) continue;
     const h = Number(m[1]);
     if (h < 1 || h > 23) continue;
@@ -254,9 +261,9 @@ const WORD_LENGTHS: [string, (m: RegExpExecArray) => number][] = [
   ['(' + Object.keys(MIN_WORD).sort((a, b) => b.length - a.length).join('|') + ')\\s+(?:minutes?|mins?)', m => MIN_WORD[m[1]!]!],
 ];
 const LENGTH_LEAD = '(?:' + NOT_WORD + '(?:for|pendant|during|about|around|environ)\\s+|[,(~]\\s*)';
-function takeWordLength(w: Work): number | null {
+function takeWordLength(w: Work, afterBlock: boolean): number | null {
   for (const [phrase, value] of WORD_LENGTHS) {
-    const m = new RegExp(LENGTH_LEAD + '(?:' + phrase + ')' + END, 'u').exec(w.f);
+    const m = new RegExp((afterBlock ? '(?:^\\s*|' + LENGTH_LEAD + ')' : LENGTH_LEAD) + '(?:' + phrase + ')' + END, 'u').exec(w.f);
     if (!m) continue;
     // The captured group, if the phrase has one, is the first after the lead.
     const inner = new RegExp(phrase, 'u').exec(m[0])!;
@@ -266,9 +273,9 @@ function takeWordLength(w: Work): number | null {
   return null;
 }
 
-function takeDuration(w: Work): number | null {
+function takeDuration(w: Work, afterBlock = false): number | null {
   const m = DURATION.exec(w.f);
-  if (!m) return takeWordLength(w);
+  if (!m) return takeWordLength(w, afterBlock);
   const n = Number(m[1]!.replace(',', '.'));
   const total = Math.round(m[2] ? n * 60 + Number(m[3] ?? 0) : n);
   if (!(total >= 1 && total <= 1440)) return null;
@@ -287,29 +294,38 @@ function takeTime(w: Work): { at: string; dur?: number } | null {
 
 // ---- a deadline's time ("by 17:00", "before 5pm", "avant 17h", "pour le 26/10 à 17h"): the time of a deadline, not an appointment ----
 /** The words that make what follows a deadline. "pour" alone is one only when a time or a date follows it. */
-const DEADLINE_WORD = "(?:by|before|due(?:\\s+(?:by|on|at))?|avant|d'ici|jusqu'a|pour)";
+const DEADLINE_WORD = "(?:no later than|by|before|deadline(?:\\s+is)?|due(?:\\s+(?:by|on|at))?|a (?:rendre|remettre|deposer)(?:\\s+(?:avant|pour))?|au plus tard|echeance|avant|d'ici|jusqu'a|pour)";
 /** A day as it can stand between the deadline word and its time ("by Friday 17:00"): the words takeDate reads, without a deadline word before them. */
 const DAY_WORDS = '(?:(?:the|le)\\s+)?(?:today|tomorrow|tmrw|demain|aujourd\'hui|' + WD + '|' + WDA + '|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th|er)?\\s+(?:of\\s+|de\\s+)?' + MONTHS + '|' + MONTHS + '\\s+\\d{1,2}(?:st|nd|rd|th)?)';
-const DEADLINE_BEFORE = new RegExp(NOT_WORD + '(' + DEADLINE_WORD + ')\\s+(?:(?:the|le)\\s+)?(?:' + DAY_WORDS + '\\s+)?(?:(?:at|a|vers)\\s+)?$', 'u');
-/** Where the deadline word that governs a time starts, and how long it is (with its space), in the text before the time; none when the time is bare. */
-function deadlineWordBefore(before: string): { at: number; len: number } | null {
-  const m = DEADLINE_BEFORE.exec(before);
-  return m ? { at: m.index, len: m[1]!.length + 1 } : null;
-}
+const DAY_PHRASE = '(?:(?:next|this|on|le|the)\\s+)?' + DAY_WORDS + END;
+const DEADLINE_BEFORE = new RegExp(NOT_WORD + DEADLINE_WORD + '[:\\s]+(?:(' + DAY_PHRASE + ')\\s*,?\\s*)?(?:(?:at|a|vers|by|avant)\\s+)?$', 'u');
+const DEADLINE_AFTER = /^\s*(?:at the latest|latest|au plus tard)\b/u;
+const DEADLINE_DAY = new RegExp(NOT_WORD + DEADLINE_WORD + '[:\\s]+(' + DAY_PHRASE + ')', 'u');
+const DAY_AFTER = new RegExp('^\\s+(' + DAY_PHRASE + ')', 'u');
+const DAY_BEFORE = new RegExp(NOT_WORD + '(' + DAY_PHRASE + ')\\s*$', 'u');
 
-/** The deadline's time and the appointment's, apart: a time right after a deadline word is `dueAt` (the word goes with it); the first other time is `at`. */
-function takeTimes(w: Work): { at?: string; dur?: number; dueAt?: string } {
-  let dueAt: string | undefined;
+/** Bind a deadline to its own day before parsing the remaining work period. Only cut the matched
+ * span, so a second day cannot leak into the title or take the place of the deadline. */
+function takeDeadline(w: Work, today: DayKey): { day?: DayKey; time?: string } | null {
   for (const tm of timesIn(w.f, w.s)) {
-    const d = deadlineWordBefore(w.f.slice(0, tm.start));
-    if (!d) continue;
-    dueAt = tm.midnight ? '23:59' : tm.at; // "by midnight" is the end of the day, not its first minute
-    w.put(tm.start, tm.end - tm.start, ' '); // the time first, so the word's place has not moved
-    w.put(d.at, d.len, ' ');
-    break;
+    const before = w.f.slice(0, tm.start), after = w.f.slice(tm.end);
+    const prefix = DEADLINE_BEFORE.exec(before), suffix = DEADLINE_AFTER.exec(after);
+    if (!prefix && !suffix) continue;
+    const left = !prefix && suffix ? DAY_BEFORE.exec(before) : null;
+    const right = !prefix?.[1] && !suffix ? DAY_AFTER.exec(after) : null;
+    const phrase = prefix?.[1] ?? left?.[1] ?? right?.[1];
+    const day = phrase && takeDate(new Work(phrase), today);
+    if (phrase && !day) continue;
+    const start = prefix?.index ?? left?.index ?? tm.start;
+    w.put(start, tm.end - start + (right?.[0].length ?? suffix?.[0].length ?? 0), ' ');
+    return { ...(day ? { day } : {}), time: tm.midnight ? '23:59' : tm.at };
   }
-  const a = takeTime(w);
-  return { ...(a ? { at: a.at, ...(a.dur ? { dur: a.dur } : {}) } : {}), ...(dueAt ? { dueAt } : {}) };
+  const m = DEADLINE_DAY.exec(w.f);
+  if (m) {
+    const day = takeDate(new Work(m[1]!), today);
+    if (day) { w.put(m.index, m[0].length, ' '); return { day }; }
+  }
+  return null;
 }
 
 const COUNT_WORD: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, quinze: 15 };
@@ -423,24 +439,82 @@ function tidy(w: Work, hasTime: boolean): string {
 }
 
 // ---------- reading a line ----------
-interface Parts { title: string; at?: string; dueAt?: string; dur?: number; est?: number; due?: DayKey; until?: DayKey; where?: string; recur?: Recurrence }
+interface Parts { title: string; slot?: Slot; clarify?: boolean; conflict?: boolean; at?: string; dueAt?: string; dur?: number; est?: number; due?: DayKey; until?: DayKey; where?: string; recur?: Recurrence }
+
+const SLOT_LEAD = /^(?:block(?: off| out)?(?: time)?|set aside|time ?block|work slot|slot|bloquer|bloque|(?:reserver )?(?:un )?creneau)(?=\s|:)/u;
+const APPOINTMENT = /^(?:appointment|meeting|meet|dentist|doctor|lunch|dinner|breakfast|drinks|visit|interview|train|flight|choir|rehearsal|standup|class|lesson|session|concert|conference|webinar|call with|call the|rendez[- ]vous|rdv|reunion|entretien|dentiste|medecin|dejeuner|diner|petit dejeuner|verre|visite|vol|chorale|repetition|cours|seance|appel avec|appeler (?:la|le|les))\b/u;
+const WORK = /^(?:work(?: on)?|focus on|do|write|draft|read|study|revise|prepare|review|edit|clean|tidy|pay|file|submit|send|finish|plan|research|code|practice|practise|sort|complete|travailler|faire|rediger|ecrire|lire|relire|etudier|reviser|preparer|corriger|ranger|payer|envoyer|finir|terminer|remplir|trier|declarer)\b/u;
+
+/** Only a consistent prior choice for exactly this title can settle an ambiguous time.
+ * Corrections teach by changing the card itself. There is no extra history to sync or delete. */
+function meaning(title: string, ctx: ParseContext) {
+  const f = fold(title);
+  if (APPOINTMENT.test(f)) return 'appointment';
+  if (WORK.test(f)) return 'slot';
+  const key = norm(title);
+  const votes = new Set<string>();
+  for (const t of ctx.tasks) {
+    if (t.status === 'dropped' || t.template || norm(t.title) !== key) continue;
+    if (t.at) votes.add('appointment');
+    if (t.slot) votes.add('slot');
+    if (t.dueAt && !t.slot) votes.add('deadline');
+  }
+  if (votes.size === 1) return [...votes][0];
+  return 'ask';
+}
 
 function extract(text: string, ctx: ParseContext): Parts {
   const w = new Work(text);
   const recur = takeRecurrence(w);
-  const time = takeTimes(w);
-  const len = takeDuration(w);
+  const deadline = recur ? null : takeDeadline(w, ctx.today);
+  const labeled = !recur && !deadline && w.take(/^(?:deadline|echeance)\s*:\s*/u);
+  const time = takeTime(w);
+  const explicit = !recur && time && w.take(SLOT_LEAD);
+  const len = takeDuration(w, !!explicit);
   const until = recur ? takeUntil(w, ctx.today) : null;
-  const due = takeDate(w, ctx.today);
+  const day = takeDate(w, ctx.today);
   const where = takePlace(w, ctx.places);
-  const p: Parts = { title: tidy(w, !!time.at) };
+  if (explicit) w.take(/^[\s:]*(?:(?:for|to|pour|de|du temps pour)\s+)+/u);
+  if (time && deadline) w.take(/,\s*work on it\s*$/u);
+  const p: Parts = { title: tidy(w, !!time) };
   if (recur) p.recur = recur;
-  if (time.at) { p.at = time.at; if (time.dur ?? len) p.dur = time.dur ?? len!; } else if (len) p.est = len;
-  if (time.dueAt) p.dueAt = time.dueAt;
-  if (due) p.due = due;
   if (until) p.until = until;
   if (where) p.where = where;
+  if (deadline?.time) p.dueAt = deadline.time;
+  if (!time) {
+    if (len) p.est = len;
+    if (deadline?.day || day) p.due = deadline?.day ?? day!;
+    return p;
+  }
+  if (labeled) {
+    p.dueAt = time.at;
+    if (day) p.due = day;
+    if (len) p.est = len;
+    return p;
+  }
+  const dur = time.dur ?? len;
+  const role = explicit ? 'slot' : recur || !p.title ? 'appointment' : meaning(p.title, ctx);
+  if (role === 'slot' || (role === 'ask' && deadline && !/^(call|appeler)\b/u.test(fold(p.title)))) {
+    p.slot = { day: day ?? dayOfTime(time.at, ctx), at: time.at, dur: Math.max(5, dur ?? 30) };
+    if (deadline) p.due = deadline.day ?? p.slot.day;
+  } else if (role === 'deadline' && !deadline && !dur) {
+    p.dueAt = time.at;
+    if (day) p.due = day;
+  } else {
+    p.at = time.at;
+    if (dur) p.dur = dur;
+    if (day || deadline?.day) p.due = day ?? deadline!.day;
+    if (deadline?.day && day && day !== deadline.day) p.conflict = true;
+    if (role === 'ask' && !deadline) p.clarify = true;
+  }
   return p;
+}
+
+/** The editor offers the same interpretation as Home without applying a command or rewriting the title. */
+export function timeHint(text: string, ctx: ParseContext) {
+  if (!findTime(text)) return null;
+  const p = extract(text, ctx);
+  return p.conflict || p.recur ? null : p;
 }
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
@@ -694,7 +768,7 @@ const MAX_WORDS = 30;
 
 /** One thing: a command, or a new card. */
 function parseOne(input: string, ctx: ParseContext): HomeParse {
-  const text = stripLead(input.normalize('NFC'));
+  const text = stripLead(input.normalize('NFC')).replace(/(\d)\.$/u, '$1');
   const f = fold(text);
   const unknown = (reason: Unknown, prefill: Partial<Task> = draft(text)): HomeParse => ({ kind: 'unknown', reason, prefill });
   if (!/[\p{L}\p{N}]/u.test(text)) return unknown('empty', {});
@@ -704,7 +778,9 @@ function parseOne(input: string, ctx: ParseContext): HomeParse {
   if (cmd !== 'no') return cmd;
   const names = (ctx.notes ?? []).map(norm).filter(n => n.length > 1);
   const n = norm(text);
-  if (STATEMENT.test(text) || names.some(x => n.startsWith(x + ' ') && /^(?:is|was|has|had|likes|lives|works|est|etait|a|aime|habite|travaille)$/.test(n.slice(x.length + 1).split(' ')[0]!))) return unknown('memory');
+  // English imperatives with an article ("Write a letter") resemble a French name followed by "a".
+  const article = /^\w+ a /u.test(f) && (opensWithVerb(f) || WORK.test(f));
+  if ((!article && STATEMENT.test(text)) || names.some(x => n.startsWith(x + ' ') && /^(?:is|was|has|had|likes|lives|works|est|etait|a|aime|habite|travaille)$/.test(n.slice(x.length + 1).split(' ')[0]!))) return unknown('memory');
 
   // Something waited for: its name, and the day to be asked about it if the line gives one.
   const wait = WAITING.exec(f);
@@ -720,6 +796,8 @@ function parseOne(input: string, ctx: ParseContext): HomeParse {
   const flags = takeFlags(pj ? pj.text : text);
   const p = extract(flags.text, ctx);
   const prefill: Partial<Task> = { title: p.title };
+  if (p.conflict) return { kind: 'sheet', prefill: draft(text) };
+  if (p.slot) prefill.slot = p.slot;
   if (p.due) prefill.due = p.due;
   if (p.dueAt) { prefill.dueAt = p.dueAt; if (!p.due) prefill.due = dayOfTime(p.dueAt, ctx); } // a deadline's time: due that day, never an `at`
   if (p.at) { prefill.at = p.at; if (!p.due && !p.recur) prefill.due = dayOfTime(p.at, ctx); }
@@ -759,10 +837,10 @@ function parseOne(input: string, ctx: ParseContext): HomeParse {
   const long = words(p.title) + words(stripPrefix(input.normalize('NFC'))) - words(text) > PLAIN_WORDS;
   if (words(p.title) > MAX_WORDS) return unknown('long', prefill);
   const set: Record<string, unknown> = { title: p.title };
-  for (const k of ['due', 'dueAt', 'at', 'dur', 'est', 'where', 'urgent', 'important'] as const) if (prefill[k] != null) set[k] = prefill[k];
+  for (const k of ['due', 'dueAt', 'at', 'dur', 'slot', 'est', 'where', 'urgent', 'important'] as const) if (prefill[k] != null) set[k] = prefill[k];
   const starter = ctx.firstMove?.(p.title);
   if (starter) set.starter = starter;
-  return { kind: 'changes', cs: csOf([create(sorted(set))]), intent: 'add', title: p.title, ...(long ? { long: true as const } : {}) };
+  return { kind: 'changes', cs: csOf([create(sorted(set))]), intent: 'add', title: p.title, ...(long ? { long: true as const } : {}), ...(p.clarify ? { clarify: [0] } : {}) };
 }
 
 // ---------- several things in one line ----------
@@ -789,6 +867,13 @@ function cut(s: string, re: RegExp): string[] {
  */
 function pieces(text: string): string[] {
   return cut(text, HARD).flatMap(part => {
+    // Dictation often supplies full stops. Leave notes, initials and dependent prose together.
+    const sentences = cut(part, /(?<!\b[a-z])\.\s+(?=\p{L})/gu);
+    return sentences.length > 1 && sentences.every(x => {
+      const f = fold(stripLead(x));
+      return !/^note\b/u.test(f) && (APPOINTMENT.test(f) || WORK.test(f) || SLOT_LEAD.test(f) || opensWithVerb(f));
+    }) ? sentences : [part];
+  }).flatMap(part => {
     const soft = cut(part, SOFT);
     if (soft.length < 2) return [part];
     const fs = soft.map(x => fold(stripLead(x)));
@@ -807,6 +892,9 @@ export function parseHome(input: string, ctx: ParseContext): HomeParse {
   if (ps.length < 2) return parseOne(ps[0] ?? input, ctx);
   const each = ps.map(x => parseOne(x, ctx));
   const changes = each.flatMap(r => (r.kind === 'changes' ? r.cs.changes : []));
-  if (each.every(r => r.kind === 'changes')) return { kind: 'changes', cs: csOf(changes), intent: 'several', title: '' };
+  if (each.every(r => r.kind === 'changes')) {
+    const clarify = each.flatMap((r, i) => r.clarify ? [i] : []);
+    return { kind: 'changes', cs: csOf(changes), intent: 'several', title: '', ...(clarify.length ? { clarify } : {}) };
+  }
   return { kind: 'unknown', reason: 'several', prefill: draft(stripLead(input.normalize('NFC'))) };
 }

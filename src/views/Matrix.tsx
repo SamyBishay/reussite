@@ -1,6 +1,7 @@
 // The Eisenhower matrix (brief §5): four boxes in a 2x2 grid at every width, each showing its first cards, compact (the suit, a
 // two-line title, a dot when late or soon, ⇄ for the move sheet), and a small button for the rest, and the whole list folded at the bottom. Moves: ⇄ on every card; drag on desktop and tablet; long-press on phones. What is
 // shown follows the place menu's View (the page's place, one of its areas, or everywhere).
+import { timingSummary } from '../app/Timing';
 import { Cemetery } from './Cemetery';
 import { Decisions } from './Decisions';
 import { useRef, useState } from 'preact/hooks';
@@ -89,15 +90,17 @@ function Mini({ tk, planned }: { tk: T; planned: boolean }) {
   const lp = useLongPress(() => openMove(tk.id));
   const { wasLong, ...handlers } = lp;
   const chain = chainOfHead(tk.id);
-  const n = tk.due ? daysBetween(today.value, tk.due) : null;
+  const n = tk.due && (!tk.at || tk.dueAt) ? daysBetween(today.value, tk.due) : null;
   const near = n !== null && n <= settings.value.urgencyDays;
-  const dueTitle = tk.due ? dueText(tk.due, tk.dueAt).text : '';
+  const dueTitle = n !== null && tk.due ? dueText(tk.due, tk.dueAt).text : '';
+  const times = timingSummary(tk).filter(x => x.role !== 'deadline' || tk.dueAt);
   return (
     <div class={'item mini' + (planned ? ' planned' : '')} draggable data-task={tk.id} onDragStart={e => { e.dataTransfer?.setData('text/plain', tk.id); (e.currentTarget as HTMLElement).classList.add('dragging'); }}
       onDragEnd={e => (e.currentTarget as HTMLElement).classList.remove('dragging')}>
       <Suit s={tk.suit} />
-      <button type="button" class="linklike t" {...handlers} title={dueTitle || undefined} onClick={() => { if (!wasLong()) openTask(tk.id); }}>
+      <button type="button" class="linklike t" {...handlers} title={times.map(x => t(x.role) + ' ' + x.text).join(' · ') || dueTitle || undefined} onClick={() => { if (!wasLong()) openTask(tk.id); }}>
         <span class="clamp">{tk.kind === 'decision' && '⚖ '}<Title s={tk.title} />{chain && <> <span class="chainbadge" data-testid="chain-count" title={t('chainAfter', { n: chain.after })}>+{chain.after}</span></>}</span>
+        {times.length > 0 && <small class="mini-times">{times.map(x => t(x.role)).join(' · ')}</small>}
       </button>
       {near && <span class="dot" role="img" aria-label={dueTitle} data-testid="mini-dot" />}
       <button type="button" class="mini-move" onClick={() => openMove(tk.id)} aria-label={t('moveTo')} title={t('moveTo')} data-testid="mini-move"><span aria-hidden="true">⇄</span></button>

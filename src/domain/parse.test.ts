@@ -512,3 +512,31 @@ describe('a deadline’s time is not an appointment (plan 10 Nov)', () => {
     if (back.ok) expect(back.cs.changes[0]).toMatchObject({ op: 'task.create', set: { dueAt: '17:00', due: '2026-10-20' } });
   });
 });
+
+describe('what a time means', () => {
+  it('asks about an ambiguous time before writing, including in lists', () => {
+    expect(run('Call Alex at 3')).toMatchObject({ clarify: [0] });
+    expect(run('Dentist Friday at 3; Appeler Alex demain à 15h')).toMatchObject({ clarify: [1] });
+    expect(run('Meet Alex at 3')).not.toHaveProperty('clarify');
+  });
+  it('learns from like-titled cards, ignoring dropped cards and never overriding explicit timing', () => {
+    const past = { id: 'a', status: 'done', title: 'Call Alex', slot: { day: ctx.today, at: '11:00', dur: 20 } };
+    const c = { ...ctx, tasks: [past, { ...past, id: 'b', slot: null, status: 'dropped', at: '15:00' }] };
+    expect(made('Call Alex at 3', c)).toEqual({ title: 'Call Alex', slot: { day: ctx.today, at: '15:00', dur: 30 } });
+    expect(made('Call Alex by 3', c)).toEqual({ title: 'Call Alex', due: ctx.today, dueAt: '15:00' });
+    c.tasks[1]!.status = 'open';
+    expect(run('Call Alex at 3', c)).toMatchObject({ clarify: [0] });
+  });
+  it('keeps both dates in the input for an appointment and deadline on different days', () => {
+    const title = 'Dentist Thursday 10:00, due Friday 17:00';
+    expect(run(title)).toMatchObject({ kind: 'sheet', prefill: { title } });
+  });
+  it('handles a long bilingual list without truncation or merging times', () => {
+    const lines = Array.from({ length: 40 }, (_, i) => 'Write section ' + (i + 1) + ' Thursday at 14:00, due Friday at 17:00');
+    const r = run([...lines, 'Dentiste demain à 9h'].join('\n'));
+    if (r.kind !== 'changes') throw new Error(r.kind);
+    expect(r.cs.changes).toHaveLength(41);
+    expect(r.cs.changes[39]).toMatchObject({ set: { title: 'Write section 40', slot: { day: '2026-10-22', at: '14:00' }, due: '2026-10-23', dueAt: '17:00' } });
+    expect(readChangeSet(r.cs).ok).toBe(true);
+  });
+});

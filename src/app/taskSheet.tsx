@@ -15,7 +15,8 @@ import { t, fmtMin, fmtDate, lang, type Key } from '../i18n';
 import { nextComing } from '../domain/standing';
 import { isAllowedLink } from '../domain/links';
 import { minutesBetween, shiftTime } from '../domain/calendar';
-import { findTime } from '../domain/parse';
+import { timeHint } from '../domain/parse';
+import { timeFields, timingRoles, type TimingRole } from './Timing';
 import { deriveLabel } from '../domain/label';
 import { measureOf } from '../domain/goal';
 import { toEventFields } from '../domain/events';
@@ -230,7 +231,28 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
   // The end is picked on the clock like the start; the length (`dur`) is worked out from the two.
   const [endV, setEndV] = useState(tk.at && tk.dur ? shiftTime(tk.at, tk.dur) : '');
   const setStart = (v: string) => { if (atV && endV && v) setEndV(shiftTime(v, minutesBetween(atV, endV))); setAtV(v); };
-  const seen = atV ? null : findTime(titleV) ?? findTime(noteV);
+  const [dateV, setDate] = useState(tk.due ?? '');
+  const [dueV, setDue] = useState(tk.dueAt ?? '');
+  const [slotDraft, setSlotDraft] = useState(readSlot(tk.slot));
+  const [slotEdited, setSlotEdited] = useState(false);
+  const timingContext = { today: today.value, places: [], tasks: [] };
+  const seen = timeHint(titleV, timingContext) ?? timeHint(noteV, timingContext);
+  // A conversion moves a single time only. Never overwrite a second time or a draft in progress.
+  const single = Number(!!atV) + Number(!!dueV) + Number(!!slotDraft);
+  const source: TimingRole | null = single !== 1 || rule || tk.template || tk.fixed || slotEdited ? null
+    : atV ? 'appointment' : dueV ? 'deadline' : dateV ? null : 'workSlot';
+  const convert = (role: TimingRole) => {
+    const at = atV || dueV || slotDraft?.at;
+    if (!at) return;
+    const dur = slotDraft?.dur ?? (atV && endV ? minutesBetween(atV, endV) : undefined);
+    const fields: Partial<Task> = timeFields(role, slotDraft?.day || dateV || today.value, at, dur);
+    setAtV(fields.at ?? '');
+    setEndV(fields.at && fields.dur ? shiftTime(fields.at, fields.dur) : '');
+    setSlotDraft(fields.slot ?? null);
+    setDate(fields.due ?? '');
+    setDue(fields.dueAt ?? '');
+    if (fields.est && !estV) setEstV(String(fields.est));
+  };
   const inPlan = !draft && rawPlan(today.value).includes(id);
   const projs = [...projects.value.values()].filter(p => p.status !== 'dropped').sort((a, b) => SUIT_ORDER.indexOf(a.suit) - SUIT_ORDER.indexOf(b.suit) || byOrder(a, b));
   // The next day a series still comes on: the one Skip calls off (the series goes on).
@@ -278,6 +300,7 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
     setIf('urgent', c('urgent'), !!tk.urgent);
     setIf('important', c('important'), !!tk.important);
     if (!rule) {
+      if (!ev && v('dueAt') && !v('due')) { setErr(t('timeNeedsDay')); return; }
       setIf('due', v('due') || null, tk.due);
       // The deadline's time goes with its date: none without one.
       setIf('dueAt', v('due') && v('dueAt') ? v('dueAt') : null, tk.dueAt ?? null);
@@ -436,12 +459,55 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
       <NoteField value={tk.note || ''} onInput={setNoteV} />
       {!ev && (
         <>
-      <fieldset class="fieldgroup" data-testid="group-due"><legend>{t('fieldDue')}</legend>
+      <h4>{t('whenTiming')}</h4>
+      {source && <div class="go">{timingRoles.filter(role => role !== source).map(role =>
+        <button class="btn small ghost" type="button" data-testid={'convert-' + role} onClick={() => convert(role)}>
+          {t('timingChange', { role: t(role) })}
+        </button>)}</div>}
+      <fieldset class="fieldgroup" data-testid="group-due"><legend>{t(atV ? 'appointmentDay' : 'fieldDue')}</legend>
         <div class="row2">
-          <label class="field"><span>{t('dueField')}</span><input type="date" name="due" defaultValue={tk.due ?? ''} disabled={!!rule} /></label>
-          <label class="field"><span>{t('dueTimeField')}</span><input type="time" name="dueAt" defaultValue={tk.dueAt ?? ''} disabled={!!rule} data-testid="due-at" /></label>
+          <label class="field"><span>{t(atV ? 'day' : 'deadline')}</span><input type="date" name="due" value={dateV} onInput={e => { setDate(e.currentTarget.value); setErr(''); }} disabled={!!rule} /></label>
+          <label class="field"><span>{t(atV ? 'sameDayDeadline' : 'dueTimeField')}</span><input type="time" name="dueAt" value={dueV} onInput={e => { setDue(e.currentTarget.value); setErr(''); }} disabled={!!rule} data-testid="due-at" /></label>
         </div>
-        <p class="hint">{t('dueFieldHint')}</p>
+        {!atV && <p class="hint">{t('dueFieldHint')}</p>}
+        {!rule && seen?.dueAt && !dueV && <button class="btn small" type="button" data-testid="set-deadline"
+          onClick={() => { setDue(seen.dueAt!); setDate(seen.due || dateV || today.value); }}>
+          {t('timeDueHint', { time: seen.dueAt })}
+        </button>}
+      </fieldset>
+      <fieldset class="fieldgroup" data-testid="group-at"><legend>{t('fieldAt')}</legend>
+      <b>{t('appointment')}</b>
+      <div class="row2 timebox" data-testid="timebox">
+        <label class="field"><span>{t('startField')}</span>
+          <span class="clockpick"><input type="time" name="at" value={atV} onInput={e => setStart((e.target as HTMLInputElement).value)} data-testid="at" />
+            {atV && <button class="chip-x" type="button" onClick={() => { setAtV(''); setEndV(''); }} aria-label={t('remove', { what: atV })}>×</button>}</span>
+        </label>
+        <label class="field"><span>{t('endField')}</span>
+          <input type="time" name="end" value={endV} disabled={!atV} onInput={e => setEndV((e.target as HTMLInputElement).value)} data-testid="end" />
+        </label>
+      </div>
+      {atV && endV && endV !== atV && <p class="hint" data-testid="length">{t('lengthIs', { t: fmtMin(minutesBetween(atV, endV)) })}{endV < atV ? ' · ' + t('endsNextDay') : ''}</p>}
+      {atV && (
+        <>
+          <label class="field"><span>{t('leadField')}</span><input type="number" name="lead" min="0" max="240" inputMode="numeric" defaultValue={tk.lead != null ? String(tk.lead) : ''} placeholder={String(settings.value.notifyLead)} data-testid="lead" /></label>
+          <p class="hint">{t('leadHint', { n: settings.value.notifyLead })}</p>
+        </>
+      )}
+      {!atV && seen?.at && <p class="hint"><button class="btn small" type="button" data-testid="set-time" onClick={() => {
+        setStart(seen.at!);
+        if (seen.dur) setEndV(shiftTime(seen.at!, seen.dur));
+        if (!rule && seen.due && !dateV) setDate(seen.due);
+      }}>{t('setTimeHint', { t: seen.at })}</button></p>}
+      <p class="hint">{t('atFieldHint')}</p>
+      </fieldset>
+      <fieldset class="fieldgroup time-slot" data-testid="group-slot"><legend>{t('fieldSlot')}</legend>
+        <b>{t('workSlot')}</b>
+        <SlotFields key={slotDraft ? 'filled' : 'blank'} value={slotDraft} due={atV && !dueV ? null : dateV} dueAt={dueV} onEdit={() => setSlotEdited(true)} />
+        {!slotDraft && !slotEdited && !tk.template && seen?.slot && <button class="btn small" type="button" data-testid="set-slot" onClick={() => setSlotDraft(seen.slot!)}>
+          {t('timeSlotHint', { time: fmtDate(seen.slot.day) + ' ' + seen.slot.at + ' · ' + fmtMin(seen.slot.dur) })}
+        </button>}
+        <p class="hint">{t('slotHint')}</p>
+        <SlotLog tk={tk} />
       </fieldset>
       <label class="field"><span>{t('estimateField')}</span><input type="number" name="est" min="1" max="600" inputMode="numeric" value={estV} onInput={e => setEstV((e.target as HTMLInputElement).value)} /></label>
       {typed && open && <p class="hint pe" data-testid="personal">{pe && pe.value !== typed ? t('estUsually', { a: fmtMin(typed), b: fmtMin(pe.value), lo: fmtMin(pe.lo), hi: fmtMin(pe.hi) }) + ' · ' + basisLine({ ...tk, est: typed }) : pe ? basisLine({ ...tk, est: typed }) : learningLine()}</p>}
@@ -459,31 +525,6 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
           <label class="tog"><input type="checkbox" name="important" defaultChecked={!!tk.important} /> {t('importantLabel')}</label>
         </div>
       </div>
-      <fieldset class="fieldgroup" data-testid="group-at"><legend>{t('fieldAt')}</legend>
-      <div class="row2 timebox" data-testid="timebox">
-        <label class="field"><span>{t('startField')}</span>
-          <span class="clockpick"><input type="time" name="at" value={atV} onInput={e => setStart((e.target as HTMLInputElement).value)} data-testid="at" />
-            {atV && <button class="chip-x" type="button" onClick={() => { setAtV(''); setEndV(''); }} aria-label={t('remove', { what: atV })}>×</button>}</span>
-        </label>
-        <label class="field"><span>{t('endField')}</span>
-          <input type="time" name="end" value={endV} disabled={!atV} onInput={e => setEndV((e.target as HTMLInputElement).value)} data-testid="end" />
-        </label>
-      </div>
-      {atV && endV && endV !== atV && <p class="hint" data-testid="length">{t('lengthIs', { t: fmtMin(minutesBetween(atV, endV)) })}{endV < atV ? ' · ' + t('endsNextDay') : ''}</p>}
-      {atV && (
-        <>
-          <label class="field"><span>{t('leadField')}</span><input type="number" name="lead" min="0" max="240" inputMode="numeric" defaultValue={tk.lead != null ? String(tk.lead) : ''} placeholder={String(settings.value.notifyLead)} data-testid="lead" /></label>
-          <p class="hint">{t('leadHint', { n: settings.value.notifyLead })}</p>
-        </>
-      )}
-      {seen && <p class="hint"><button class="btn small" type="button" data-testid="set-time" onClick={() => setStart(seen.at)}>{t('setTimeHint', { t: seen.at })}</button></p>}
-      <p class="hint">{t('atFieldHint')}</p>
-      </fieldset>
-      <fieldset class="fieldgroup" data-testid="group-slot"><legend>{t('fieldSlot')}</legend>
-        <SlotFields value={readSlot(tk.slot)} due={tk.at ? null : tk.due} dueAt={tk.dueAt} />
-        <p class="hint">{t('slotHint')}</p>
-        <SlotLog tk={tk} />
-      </fieldset>
       {asksGoal && (
         <div class="field" data-testid="moves-goal"><span>{t('movesGoal')}</span>
           <div class="seg small" role="group" aria-label={t('movesGoal')}>

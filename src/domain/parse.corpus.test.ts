@@ -25,6 +25,7 @@ function shapeOf(p: HomeParse): Want {
     const card: Card = { t: String(set.title) };
     for (const k of ['due', 'dueAt', 'at', 'where', 'nudge'] as const) if (set[k]) card[k] = String(set[k]);
     for (const k of ['dur', 'est'] as const) if (set[k]) card[k] = Number(set[k]);
+    if (set.slot) card.slot = set.slot as Card['slot'];
     if (set.urgent) card.urgent = true;
     if (set.important) card.important = true;
     if (set.kind === 'event') card.waiting = true;

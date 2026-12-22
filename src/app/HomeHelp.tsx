@@ -27,7 +27,7 @@ export function HomeHelp({ fill }: { fill: (s: string) => void }) {
         <section key={g.title}>
           <h4>{t(g.title)}</h4>
           <p class="help-ex">
-            {g.ex.map(x => <button type="button" class="chip" key={x} onClick={() => { closeSheet(); fill(x); }} data-testid="home-help-ex">{x}</button>)}
+            {(g.title === 'homeHelpWhen' ? [t('timeExample'), ...g.ex] : g.ex).map(x => <button type="button" class="chip" key={x} onClick={() => { closeSheet(); fill(x); }} data-testid="home-help-ex">{x}</button>)}
           </p>
         </section>
       ))}

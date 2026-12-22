@@ -13,6 +13,7 @@ import { addUsage, capReached, dollars, emptyMonth, type MonthUsage } from './pr
 import { extractJson } from './json';
 import { readChangeSet, ChangeSetSchema, type ChangeSet } from './changeset';
 import { DEFAULT_SETTINGS, type AiProvider } from '../data/settings';
+import { CAPTURE_MODEL, CAPTURE_URL, captureFormat } from './capture';
 import { approved, destination } from '../data/trust';
 
 export type { Slot, ErrorKind, AiRequest };
@@ -20,7 +21,22 @@ export type AskResult<T> = { ok: true; data: T; text: string } | { ok: false; er
 export interface AskOptions { signal?: AbortSignal; maxTokens?: number; /** The memory notes that are part of this request, listed in "Show me what's sent". */ notes?: string[]; /** Skip "Show me what's sent" (only for requests that carry nothing personal, like the connection test). */ noPreview?: boolean; fetchFn?: typeof fetch }
 
 /** Which providers have a key on this device; filled the first time a provider is chosen, and by setKey. */
-const keyed = signal<Partial<Record<Exclude<AiProvider, 'none'>, boolean>>>({});
+export type KeyProvider = Exclude<AiProvider, 'none'> | 'scaleway';
+const keyed = signal<Partial<Record<KeyProvider, boolean>>>({});
+export const captureKey = computed(() => !!keyed.value.scaleway);
+const captureEnabled = signal(false);
+export const captureOn = computed(() => captureKey.value && captureEnabled.value);
+export async function enableCapture(on: boolean) {
+  captureEnabled.value = on;
+  await setLocal(db, 'capture.enabled', on);
+}
+export async function loadCapture() {
+  const [key, enabled] = await Promise.all([getKey('scaleway'), getLocal<boolean>(db, 'capture.enabled')]);
+  if (!('scaleway' in keyed.peek())) {
+    keyed.value = { ...keyed.peek(), scaleway: !!key };
+    captureEnabled.value = !!enabled;
+  }
+}
 /** A provider is chosen and this device has its key: the features that call it show (Plan this trip too; with the connector and no key it gives a sentence for the chat app). */
 export const aiOn = computed(() => { const p = settings.value.aiProvider; return p !== 'none' && !!keyed.value[p]; });
 
@@ -32,9 +48,13 @@ export const errorText = (e: ErrorKind) => t(ERR[e]);
 const fail = (error: ErrorKind): { ok: false; error: ErrorKind; message: string } => ({ ok: false, error, message: errorText(error) });
 
 // ---------- the key: device-local only ----------
-const keyName = (p: Exclude<AiProvider, 'none'>) => 'aiKey.' + p;
-export const getKey = async (p: Exclude<AiProvider, 'none'>) => (await getLocal<string>(db, keyName(p))) ?? '';
-export const setKey = async (p: Exclude<AiProvider, 'none'>, key: string) => { await setLocal(db, keyName(p), key.trim()); keyed.value = { ...keyed.peek(), [p]: !!key.trim() }; };
+const keyName = (p: KeyProvider) => 'aiKey.' + p;
+export const getKey = async (p: KeyProvider) => (await getLocal<string>(db, keyName(p))) ?? '';
+export const setKey = async (p: KeyProvider, key: string) => {
+  await setLocal(db, keyName(p), key.trim());
+  keyed.value = { ...keyed.peek(), [p]: !!key.trim() };
+  if (p === 'scaleway') await enableCapture(!!key.trim());
+};
 effect(() => {
   const p = settings.value.aiProvider;
   if (p === 'none' || p in keyed.peek()) return;
@@ -137,18 +157,28 @@ async function mayShow(req: AiRequest, kind: string, notes?: string[]): Promise<
  * model. The reply must be JSON matching `schema`; anything else is `invalid`.
  */
 export async function ask<T>(kind: string, slot: Slot, system: System, user: string, schema: ZodType<T>, o: AskOptions = {}): Promise<AskResult<T>> {
-  const cfg = await config();
+  // The capture credential can never follow a synced URL or be used for a full AI request.
+  const capture = kind === 'capture';
+  const cfg: AiConfig | ErrorKind = capture ? {
+    provider: 'openai', baseUrl: CAPTURE_URL, key: await getKey('scaleway'),
+    models: { quick: CAPTURE_MODEL, thinking: CAPTURE_MODEL },
+  } : await config();
+  if (capture && (!captureOn.value || typeof cfg === 'string' || !cfg.key)) return fail('off');
   if (typeof cfg === 'string') return fail(cfg);
   if (capReached(await monthUsage(), settings.value.aiMonthlyCap)) return fail('cap');
   const req = buildRequest(cfg, slot, system, user, o.maxTokens);
-  if (!o.noPreview && !(await mayShow(req, kind, o.notes))) return fail('cancelled');
+  if (capture) {
+    req.body.response_format = captureFormat();
+    req.body.temperature = 0;
+    if (o.signal?.aborted || !(await preview(req, kind, [])) || o.signal?.aborted || !captureOn.value) return fail('cancelled');
+  } else if (!o.noPreview && !(await mayShow(req, kind, o.notes))) return fail('cancelled');
   const r = await send(req, o.fetchFn ?? fetch, o.signal);
   if (r.ok) await recordUsage(cfg.provider, req.model, r.usage);
-  if (!r.ok) { void noteAiError(r.error, r.status); if (r.detail) console.warn('AI error', r.status, r.detail); return fail(r.error); }
+  if (!r.ok) { void noteAiError(r.error, r.status); if (!capture && r.detail) console.warn('AI error', r.status, r.detail); return fail(r.error); }
   const json = extractJson(r.text);
   if (json === undefined) { void noteAiError('invalid'); return fail('invalid'); }
   const v = schema.safeParse(json);
-  if (!v.success) { console.warn('AI output rejected', v.error.issues.slice(0, 3)); void noteAiError('invalid'); return fail('invalid'); }
+  if (!v.success) { if (!capture) console.warn('AI output rejected', v.error.issues.slice(0, 3)); void noteAiError('invalid'); return fail('invalid'); }
   return { ok: true, data: v.data, text: r.text };
 }
 

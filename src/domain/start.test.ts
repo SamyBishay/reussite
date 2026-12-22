@@ -14,6 +14,10 @@ describe('the deck as the rules count it', () => {
     expect(factsOf([card({ template: true, at: '19:00' })], [], []).fixed).toBe(true);
     expect(factsOf([card({ kind: 'event', at: '10:00' }), card({ status: 'dropped', at: '10:00' })], [], []).fixed).toBe(false);
   });
+  it('shows Calendar for a work slot, never for a deadline alone', () => {
+    expect(factsOf([card({ slot: { day: '2026-10-26', at: '11:00', dur: 45 } })], [], []).fixed).toBe(true);
+    expect(factsOf([card({ due: '2026-10-26', dueAt: '11:00' })], [], []).fixed).toBe(false);
+  });
   it('the Inbox is not a project; a day with a review means a review was done', () => {
     expect(factsOf([], [{ id: 'inbox' }, { id: 'p1' }], [{ review: null }, { review: '2026-11-08T18:00:00Z' }])).toMatchObject({ projects: 1, reviewed: true });
   });

@@ -23,7 +23,7 @@ export interface DeckFacts {
   cards: number;
   /** Of those, the ones still open. */
   open: number;
-  /** A card or a standing item with a fixed time (`at`). */
+  /** An appointment or a work slot to show in the Calendar. */
   fixed: boolean;
   /** Projects other than the Inbox. */
   projects: number;
@@ -31,13 +31,13 @@ export interface DeckFacts {
   reviewed: boolean;
 }
 
-interface TaskLike { status?: string; template?: boolean; kind?: string; at?: string | null; src?: string; created?: string }
+interface TaskLike { status?: string; template?: boolean; kind?: string; at?: string | null; slot?: unknown; src?: string; created?: string }
 
 export function factsOf(tasks: Iterable<TaskLike>, projects: Iterable<{ id: string }>, days: Iterable<{ review?: string | null }>): DeckFacts {
   let cards = 0, open = 0, fixed = false, n = 0, reviewed = false;
   for (const t of tasks) {
     if (t.kind === 'event') continue;
-    if (t.at && t.status !== 'dropped') fixed = true;
+    if ((t.at || t.slot) && t.status !== 'dropped') fixed = true;
     if (t.template || t.status === 'dropped' || t.src === 'plan') continue;
     cards++;
     if (t.status === 'open') open++;

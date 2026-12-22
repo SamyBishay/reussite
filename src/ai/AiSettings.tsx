@@ -9,7 +9,7 @@ import { t } from '../i18n';
 import { More, countSet } from '../app/More';
 import { DEFAULT_SETTINGS, type AiProvider } from '../data/settings';
 import { DEFAULT_PREFERENCES } from '../domain/preferences';
-import { ask, getKey, setKey, forgetSeen, spent, loadSpent, baseUnapproved, approveBase } from './ask';
+import { type KeyProvider, ask, getKey, setKey, forgetSeen, spent, loadSpent, baseUnapproved, approveBase } from './ask';
 import { monthTokens } from './prices';
 
 const set = (p: Parameters<typeof saveSettings>[0]) => void saveSettings(p);
@@ -44,7 +44,8 @@ function Spend() {
 }
 
 /** The key for a provider: device-local only. Used here and in onboarding. */
-export function KeyField({ p, onHas }: { p: Exclude<AiProvider, 'none'>; onHas?: (has: boolean) => void }) {
+export function KeyField({ p, onHas }: { p: KeyProvider; onHas?: (has: boolean) => void }) {
+  const testId = p === 'scaleway' ? 'capture-key' : 'ai-key';
   const [hasKey, setHasKey] = useState(false);
   const [draft, setDraft] = useState('');
   const has = (b: boolean) => { setHasKey(b); onHas?.(b); };
@@ -62,8 +63,8 @@ export function KeyField({ p, onHas }: { p: Exclude<AiProvider, 'none'>; onHas?:
     <>
       <form class="field" onSubmit={save}><span>{t('aiKey')}</span>
         <div class="addplace">
-          <input type="password" value={draft} placeholder={hasKey ? t('aiKeyReplace') : t('aiKeyPh')} aria-label={t('aiKey')} autocomplete="off" onInput={e => setDraft((e.target as HTMLInputElement).value)} data-testid="ai-key" />
-          <button class="btn" type="submit" disabled={!draft.trim()} data-testid="ai-key-save">{t('aiKeySave')}</button>
+          <input type="password" value={draft} placeholder={hasKey ? t('aiKeyReplace') : t('aiKeyPh')} aria-label={t('aiKey')} autocomplete="off" onInput={e => setDraft((e.target as HTMLInputElement).value)} data-testid={testId} />
+          <button class="btn" type="submit" disabled={!draft.trim()} data-testid={testId + '-save'}>{t('aiKeySave')}</button>
         </div>
         <small class="hint">{hasKey ? t('aiKeyStored') : t('aiKeyNone')} {t('aiKeyLocal')}</small>
       </form>

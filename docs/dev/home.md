@@ -132,7 +132,7 @@ An exchange (`exchanges` collection, synced) is written when a change-set is app
 One pure module, `src/ai/undo.ts`; the relay's connector uses it too. In the app, `recordWrites(fn)` in `store.ts` notes the local `createDoc`, `update` and `removeDoc` made while `fn` runs (one run at a time; sync's `putMerged` is never noted) and gives the `UndoDoc[]`; `applyUndo` reverts them.
 
 - Undo reverts all of an exchange's change-sets, newest first, in one go.
-- **A card and its place in a hand go back together.** A day's hand changed since loses only the cards the change-set put in it (`handWithout`), so another card added to that day does not keep them there.
+- **A card and its place in a hand go back together.** A day's hand changed since loses only the cards the change-set added to it (`handWithout`), so another card added to that day does not keep them there. When the change-set took cards out as well (a hand dealt again), a hand changed since is left whole and counted as kept.
 - **"Left alone."** Any other field is put back only if it still holds what the change-set wrote. A field edited since stays, and the toast says how many ("Undone. 2 edits you made since were left alone.").
 - **A step the change-set made** is tombstoned (never hard-deleted) only if no field of it has a clock newer than the change-set's newest write (`UndoDoc.at`) and nothing made since refers to it (a session on the step, a step in a project). Otherwise it stays and counts as left alone.
 - **A timer the change-set stopped** is started again only within ten minutes (`FRESH_MS`). After that `started` stays empty and the session that saved its time stays.

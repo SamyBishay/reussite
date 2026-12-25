@@ -14,11 +14,16 @@ export function slotDay(t: Card | undefined, today: DayKey): DayKey | null {
   return s && s.day >= today ? s.day : null;
 }
 
+const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
 /** The cards a change-set put in a day's hand, from its Undo record of that day. */
 export function putInHand(d: Pick<UndoDoc, 'fields'> | undefined): string[] {
-  const list = (v: unknown): string[] => (Array.isArray(v) ? v : []);
   const was = new Set(list(d?.fields?.plan?.was));
   return list(d?.fields?.plan?.now).filter(id => !was.has(id));
+}
+/** Whether a change-set took cards out of a day's hand, from the same record. */
+export function tookFromHand(d: Pick<UndoDoc, 'fields'>): boolean {
+  const now = new Set(list(d.fields?.plan?.now));
+  return list(d.fields?.plan?.was).some(id => !now.has(id));
 }
 
 /** What was just written: the cards given a slot, and each day whose hand was written with the hand it had before. */

@@ -129,6 +129,9 @@ describe('undoing what stands under a fixed id', () => {
     expect(undoWrites(log.docs, () => now)).toEqual([{ c: 'days', id: DAY, patch: { plan: ['c'] } }]);
     const added: UndoDoc[] = [{ c: 'days', id: DAY, fields: { plan: { was: ['a'], now: ['a', 'b'] } }, at: h(T) }];
     expect(undoWrites(added, () => now)).toEqual([{ c: 'days', id: DAY, patch: { plan: ['c', 'a'] } }]);
+    // A hand dealt again, then changed: the cards taken out of it can't all come back, so it is left whole and said as kept.
+    const dealt: UndoDoc[] = [{ c: 'days', id: DAY, fields: { plan: { was: ['x', 'b'], now: ['a', 'b'] } }, at: h(T) }];
+    expect(undoWrites(dealt, () => now)).toEqual([{ c: 'days', id: DAY, kept: ['plan'] }]);
     // Its card is gone from the hand already: what stands is the person's.
     expect(undoWrites(added, () => ({ ...now, plan: ['c'] }))).toEqual([{ c: 'days', id: DAY, kept: ['plan'] }]);
   });

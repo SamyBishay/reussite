@@ -7,7 +7,7 @@ import { isMetaKey } from '../data/doc';
 import { parse } from '../data/hlc';
 import { DEFAULT_SETTINGS } from '../data/settings';
 import { copyId } from '../domain/standing';
-import { putInHand } from '../domain/hands';
+import { putInHand, tookFromHand } from '../domain/hands';
 
 type Fields = Record<string, unknown>;
 /** A stored document as the log needs it: its fields, and the clock of each. */
@@ -85,9 +85,12 @@ type Live = Fields & { _hlc?: Record<string, string> };
 const emptied = (c: Collection, k: string, v: unknown): unknown => (c === 'meta' ? (DEFAULT_SETTINGS as unknown as Fields)[k] ?? null : Array.isArray(v) ? [] : null);
 const standsForItself = (c: Collection) => c === 'days' || c === 'meta';
 
-/** A hand changed since the change-set: only the cards it put there come out, and the rest stays. Null when none of them is in it any more. */
+/**
+ * A hand changed since a change-set added to it: only the cards it put there come out, and the rest stays. Null when none of them is in it any
+ * more, and when the change-set took cards out as well (a hand dealt again): with only half of it put back, neither hand would be left.
+ */
 function handWithout(d: UndoDoc, hand: unknown): string[] | null {
-  const put = new Set(d.c === 'days' ? putInHand(d) : []);
+  const put = new Set(d.c === 'days' && !tookFromHand(d) ? putInHand(d) : []);
   return Array.isArray(hand) && hand.some(id => put.has(id)) ? hand.filter(id => !put.has(id)) : null;
 }
 
@@ -111,7 +114,7 @@ function since(at: string | undefined, cur: Live): string[] {
  * tombstone); each step is planned on what the steps before it leave. Something created is tombstoned
  * (never hard-deleted), but only if nothing was written to it since and nothing else refers to it:
  * otherwise it stays, and the fields written since count as kept. A field is put back only if it
- * still holds what the change-set wrote; a day's hand changed since loses only the cards the change-set put in it. A timer the change-set stopped is started again only within
+ * still holds what the change-set wrote; a day's hand changed since loses only the cards the change-set added to it. A timer the change-set stopped is started again only within
  * FRESH_MS of it; after that `started` stays empty and the session that saved the timer's time stays.
  * A document removed by the change-set stays removed: a tombstone has no way back. That is why a day, the settings
  * and a called-off day of a series, which are written again under the same id, are never tombstoned (`emptied`, `calledOff`).

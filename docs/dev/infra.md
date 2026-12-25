@@ -11,7 +11,6 @@ Names, ids and URLs only; never secrets. Brief §3, Infrastructure. Free plan on
 | D1 database | `prod-d1` | `eac5b14c-f7a1-4ea9-9c0f-3ae01cb73bf8` | Relay storage. Migrations: `cd relay && npx wrangler d1 migrations apply prod-d1 --remote` |
 | KV namespace | `OAUTH_KV` | `ef4eab1767b3429a8c8d5e4bf42f365b` | Connector sign-ins |
 | Workers AI | binding `AI` of the relay | | The model of Split into cards. Free plan: 10,000 neurons a day, then errors, never a bill ([assisted-parsing.md](assisted-parsing.md)) |
-| GitHub Actions | `checks` | `.github/workflows/checks.yml` | Typecheck, build, unit tests of the app and the relay, `npm audit`; on each push and once a week. No secret, deploys nothing |
 | Custom domain | | | None yet |
 
 ## Secrets (names only)

@@ -3,6 +3,8 @@
 // whatever the app's language (people mix them), and answers with the name of a sentence the app says in its own
 // language (`fm…` in en.ts and fr.ts). No verb it knows: null, and the person writes their own.
 
+import { openingLength } from './verbs';
+
 export type FirstMove =
   | 'fmCall' | 'fmMail' | 'fmText' | 'fmPay' | 'fmBook' | 'fmOrder' | 'fmBuy' | 'fmWrite'
   | 'fmRead' | 'fmTidy' | 'fmPaper' | 'fmStudy' | 'fmSite' | 'fmGo';
@@ -30,12 +32,10 @@ const VERBS: [FirstMove, string[]][] = [
 
 // Longest phrase first, so that "send a message" is found before a shorter verb that starts the same.
 const TABLE: [string, FirstMove][] = VERBS.flatMap(([k, vs]) => vs.map(v => [v, k] as [string, FirstMove])).sort((a, b) => b[0].length - a[0].length);
-// A polite or habitual opening is not the verb: "I need to call…", "il faut que j'appelle…" (the second is not read; the first is).
-const LEAD = /^(?:(?:i (?:need|have|want|ought) to|i must|i should|need to|have to|must|should|remember to|don't forget to|je dois|il faut|il faudrait|penser a|ne pas oublier de)\s+|ne pas oublier d'\s*)/u;
-
 /** The first move to suggest for this title, or null when it opens with no verb the list knows. */
 export function suggestFirstMove(title: string): FirstMove | null {
-  const f = fold(title).trim().replace(LEAD, '').replace(/^(?:to|de|d')\s*/u, '');
+  // What is said before the verb is not the verb: "I need to call…".
+  const t = title.normalize('NFC').trim(), f = fold(t.slice(openingLength(t))).trim().replace(/^(?:to|de|d')\s*/u, '');
   for (const [verb, key] of TABLE) {
     if (f === verb || (f.startsWith(verb) && /[^\p{L}\p{N}]/u.test(f[verb.length]!))) return key;
   }

@@ -3,6 +3,9 @@
 
 export const norm = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+/** Accents dropped and lower case, one character for one: a match found in the folded text cuts the text itself at the same place. */
+export const fold = (s: string): string => s.split('').map(c => c.normalize('NFD')[0]!.toLowerCase()[0] ?? c).join('').replace(/[‘’]/g, "'");
+
 export interface Named { id: string; name: string }
 export type Found = { id: string } | { none: true } | { many: Named[] };
 

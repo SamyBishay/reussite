@@ -6,9 +6,9 @@
 import type { ChangeSet } from '../ai/changeset';
 import type { SuitId, Task, Slot } from '../data/schema';
 import { findProject, guessSuit, type SuitHistory } from './guess';
-import { opensWithVerb } from './verbs';
+import { openingLength, opensWithVerb } from './verbs';
 import { addDays, type DayKey } from './dates';
-import { findByName, norm, type Named } from './names';
+import { findByName, fold, norm, type Named } from './names';
 import { isoDow, type Repeat } from './repeat';
 import { atOnDay } from './zone';
 
@@ -56,7 +56,6 @@ export const PLAIN_WORDS = 8;
 
 // ---------- the working text ----------
 // `f` is `s` folded (accents dropped, lower case, same length), so a match found in one cuts both.
-const fold = (s: string): string => s.split('').map(c => c.normalize('NFD')[0]!.toLowerCase()[0] ?? c).join('').replace(/[‘’]/g, "'");
 
 class Work {
   s: string;
@@ -439,7 +438,8 @@ function tidy(w: Work, hasTime: boolean): string {
 }
 
 // ---------- reading a line ----------
-interface Parts { title: string; slot?: Slot; clarify?: boolean; conflict?: boolean; at?: string; dueAt?: string; dur?: number; est?: number; due?: DayKey; until?: DayKey; where?: string; recur?: Recurrence }
+/** `said`: how many words stood before the thing itself once the day and the time were out. */
+interface Parts { title: string; said: number; slot?: Slot; clarify?: boolean; conflict?: boolean; at?: string; dueAt?: string; dur?: number; est?: number; due?: DayKey; until?: DayKey; where?: string; recur?: Recurrence }
 
 const SLOT_LEAD = /^(?:block(?: off| out)?(?: time)?|set aside|time ?block|work slot|slot|bloquer|bloque|(?:reserver )?(?:un )?creneau)(?=\s|:)/u;
 const APPOINTMENT = /^(?:appointment|meeting|meet|dentist|doctor|lunch|dinner|breakfast|drinks|visit|interview|train|flight|choir|rehearsal|standup|class|lesson|session|concert|conference|webinar|call with|call the|rendez[- ]vous|rdv|reunion|entretien|dentiste|medecin|dejeuner|diner|petit dejeuner|verre|visite|vol|chorale|repetition|cours|seance|appel avec|appeler (?:la|le|les))\b/u;
@@ -476,7 +476,8 @@ function extract(text: string, ctx: ParseContext): Parts {
   const where = takePlace(w, ctx.places);
   if (explicit) w.take(/^[\s:]*(?:(?:for|to|pour|de|du temps pour)\s+)+/u);
   if (time && deadline) w.take(/,\s*work on it\s*$/u);
-  const p: Parts = { title: tidy(w, !!time) };
+  const rest = tidy(w, !!time), lead = rest.slice(0, openingLength(rest));
+  const p: Parts = { title: upper(rest.slice(lead.length)), said: words(lead) };
   if (recur) p.recur = recur;
   if (until) p.until = until;
   if (where) p.where = where;
@@ -522,15 +523,13 @@ const QUESTION = /^(?:what|what's|whats|who|whom|whose|when|why|how|which|qui|qu
 const STATEMENT = /^\p{Lu}[\p{L}'-]*\s+(?:is|was|has|had|likes|lives|works|est|etait|a|aime|habite|travaille)\s/u;
 
 const BULLET = /^\s*(?:[-*•·–—]\s+|\d{1,2}[.)]\s+|\[[ xX]?\]\s*)/u;
-const POLITE = /^(?:i (?:need|have|want|ought) to|i must|i should|i gotta|need to|have to|remember to|don't forget to|do not forget to|je dois|il faut|il faudrait|penser a|ne pas oublier de|ne pas oublier d')\s*/u;
 /** The text without a list's bullet or number, an "R:" prefix, or a leading "add"/"ajouter"/"remind me to". */
 const stripPrefix = (text: string): string =>
   text.replace(BULLET, '').replace(/^\s*r\s*:\s*/i, '').replace(/^\s*(?:add|ajouter|ajoute|new step|todo|to-do|to do|remind me to|rappelle[- ]moi de|rappelle[- ]moi)\s*[:\-]?\s+/iu, '').trim();
-/** And without a polite opening ("I need to", "je dois"). */
+/** And without what is said before the thing itself ("so I need to", "je dois"). */
 function stripLead(text: string): string {
   const s = stripPrefix(text);
-  const m = POLITE.exec(fold(s));
-  return m && s.length > m[0].length ? s.slice(m[0].length).trim() : s;
+  return s.slice(openingLength(s));
 }
 
 /** Open, ordinary steps a done, move or drop may name. A standing obligation is not one: `planChanges` leaves it alone for update and drop, and "done" would close the series. */
@@ -834,7 +833,7 @@ function parseOne(input: string, ctx: ParseContext): HomeParse {
   }
 
   // A sentence, not a plain line: the words of a polite opening count ("I should probably … before the weekend" is one, as it always was).
-  const long = words(p.title) + words(stripPrefix(input.normalize('NFC'))) - words(text) > PLAIN_WORDS;
+  const long = words(p.title) + p.said + words(stripPrefix(input.normalize('NFC'))) - words(text) > PLAIN_WORDS;
   if (words(p.title) > MAX_WORDS) return unknown('long', prefill);
   const set: Record<string, unknown> = { title: p.title };
   for (const k of ['due', 'dueAt', 'at', 'dur', 'slot', 'est', 'where', 'urgent', 'important'] as const) if (prefill[k] != null) set[k] = prefill[k];
@@ -866,7 +865,8 @@ function cut(s: string, re: RegExp): string[] {
  * "buy milk and eggs" and "call Anna and Tom" are one.
  */
 function pieces(text: string): string[] {
-  return cut(text, HARD).flatMap(part => {
+  // "And then I need to…" opens the line: its "then" parts nothing.
+  return cut(text.slice(openingLength(text)), HARD).flatMap(part => {
     // Dictation often supplies full stops. Leave notes, initials and dependent prose together.
     const sentences = cut(part, /(?<!\b[a-z])\.\s+(?=\p{L})/gu);
     return sentences.length > 1 && sentences.every(x => {
@@ -889,7 +889,7 @@ function pieces(text: string): string[] {
  */
 export function parseHome(input: string, ctx: ParseContext): HomeParse {
   const ps = pieces(input.normalize('NFC'));
-  if (ps.length < 2) return parseOne(ps[0] ?? input, ctx);
+  if (ps.length < 2) return parseOne(input.replace(/^[\s;]+|[\s;]+$/gu, ''), ctx);
   const each = ps.map(x => parseOne(x, ctx));
   const changes = each.flatMap(r => (r.kind === 'changes' ? r.cs.changes : []));
   if (each.every(r => r.kind === 'changes')) {

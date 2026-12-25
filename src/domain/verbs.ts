@@ -6,20 +6,23 @@
 import { fold } from './names';
 
 const EN = new Set(('add answer apply arrange ask assemble attend back backup bake book borrow bring build buy call cancel change charge check choose clean clear close collect '
-  + 'compare complete confirm contact cook copy correct create cut declare delete deliver download draft drop edit email empty enroll export fax fetch file fill find finish fix fold '
+  + 'compare complete confirm contact cook copy correct create cut decide declare delete deliver do download draft drive drop edit email empty enroll export fax feed fetch file fill find finish fix fold '
   + 'follow forward gather get give go hang help install invite iron join learn list look mail make measure meet message mow move open order organise organize pack paint pay phone pick plan '
-  + 'plant post practise practice prepare print proofread publish put read record register remove renew repair replace reply report request research reserve return review revise ring run '
-  + 'save scan schedule search sell send set sew share shop sign sort start study submit subscribe sweep take talk tell test text throw tidy transfer translate try unpack update upload '
-  + 'vacuum visit wash watch water wire withdraw wrap write').split(' '));
+  + 'plant post practise practice prepare print proofread publish put read record register remind remove renew repair replace reply report request research reserve return review revise ring run '
+  + 'save scan schedule search see sell send set sew share shop sign sort speak start study submit subscribe sweep take talk tell test text thank throw tidy transfer translate try unpack update upload '
+  + 'vacuum visit walk wash watch water wire withdraw wrap write').split(' '));
 // French verbs that do not end like an infinitive of the common kind, or are worth naming.
 const FR = new Set(('faire prendre mettre dire ecrire lire voir aller venir tenir ouvrir rendre vendre repondre attendre descendre suivre conduire peindre eteindre joindre inscrire '
   + 'envoyer payer appeler acheter ranger nettoyer laver trier reserver annuler resilier renouveler declarer deposer telecharger imprimer signer scanner poster remplir finir choisir').split(' '));
-// Nouns that end like a French infinitive.
+// Words that end like a French infinitive and are not one.
 const NOT_FR = new Set(('dossier papier loyer courrier premier dernier janvier fevrier hier cahier atelier quartier metier calendrier escalier panier clavier fichier chantier '
   + 'diner dejeuner gouter souvenir avenir plaisir desir loisir soir devoir pouvoir espoir trottoir couloir miroir tiroir comptoir histoire memoire notaire horaire salaire '
   + 'libraire secretaire formulaire inventaire itineraire anniversaire verre terre guerre pierre lettre fenetre chambre livre litre titre centre theatre beurre sucre offre arbre membre '
   + 'octobre novembre decembre septembre ordre cadre chiffre filtre montre pere mere frere affaire grammaire culture voiture facture ouverture lecture peinture nature heure demeure '
-  + 'ordinateur').split(' '));
+  + 'ordinateur '
+  // And English words that end like one.
+  + 'dinner supper letter paper number summer winter computer printer charger shower flower chapter teacher mother father brother sister plumber folder power weather corner picture '
+  + 'store future chair stair there where never other another rather either after under').split(' '));
 
 const ADV = '(?:(?:also|still|really|just|actually|eventually|finally|probably|definitely|absolutely|personn?ally|now|then|aussi|encore|vraiment|absolument|enfin|quand meme)\\s+)*';
 const WE = '(?:i|we)', BE = "(?:i'm|i am|we're|we are)";
@@ -60,6 +63,12 @@ function oneOpening(s: string, f: string): number {
   return verb && lower(verb) && startsWithVerb(f.slice(verb)) ? verb : 0;
 }
 
+/** "I need to…", "on doit…" with the one who has to, so that it can start another thing in the middle of a line; not "the books I want and need to read". */
+export function opensAnew(s: string): boolean {
+  const f = fold(s);
+  return !/^(?:need|have|want|ought|must|should|gotta|wanna)(?!\p{L})/u.test(f) && oneOpening(s, f) > 0;
+}
+
 /** How many characters at the start of `s` are said before the thing itself: joining words and openings, in any order, until nothing more comes off. */
 export function openingLength(s: string): number {
   const f = fold(s);
@@ -79,7 +88,7 @@ const ADD = '(?:add|ajoute[rz]?)', CREATE = '(?:add|create|ajoute[rz]?|cree[rz]?
 const CARD = '(?:card|task|step|to-?do|reminder|carte|tache|etape|rappel)s?';
 /** The list by its name. */
 const LIST = '(?:to|on|in|a|dans|sur)\\s+(?:reussite|(?:my|the|our|ma|la|mes|notre)\\s+(?:to-?do\\s+)?(?:list|deck|cards|tasks|liste|cartes|taches))(?!\\p{L})';
-const ONE = '(?:(?:a|an|one|another|une|un)\\s+)?';
+const ONE = '(?:(?:an?|one|another|the|une?|la)\\s+)?';
 const TO_LIST = new RegExp(POLITE + ADD + '\\s+' + LIST + '\\s*[:;,-]?\\s*', 'u');
 /** "New task: …", "add these two cards to my list; …". */
 const CARD_COLON = new RegExp(POLITE + '(?:' + CREATE + '\\s+(?:(?:a|an|one|another|these|the|following|some|few|more|two|three|four|\\d+|une?|ces|les|deux|trois|quatre|new|nouvelles?)\\s+)*|(?:new|nouvelles?)\\s+)' + CARD + '(?:\\s+suivantes?)?(?:\\s+' + LIST + ')?\\s*[:;]\\s*', 'u');

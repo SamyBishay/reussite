@@ -36,7 +36,7 @@ Réussite also gives the new card its **suit** when the words point to one: "pay
 
 **Say it as you would.** "I paid the rent", "the rent is done", "les impôts sont faits" play a card; "the photos are for Monday", "the report tomorrow instead" move it; "forget the photos", "cancel the gym" drop it. These work only when the words name a card you have: with none, "cancel the gym membership" is a new card.
 
-**Several cards at once.** Put a semicolon or a new line between them, or "then" or "puis": "call the bank; buy bread friday". "call the bank and book the dentist" is two cards too, because each half starts with a verb; "buy milk and eggs" stays one. Several cards always open a screen first, so you can tick the ones you want.
+**Several cards at once.** Put a semicolon or a new line between them, or "then" or "puis": "call the bank; buy bread friday". "call the bank and book the dentist" is two cards too, because each half starts with a verb; "buy milk and eggs" stays one, and so does "call the garage and ask for the price": that is one call. Sentences you dictate are parted at their full stops, and at "and I need to". Several cards always open a screen first, so you can tick the ones you want.
 
 **Urgent or important.** "urgent: renew the passport", "send the form, important", "pay the fine asap", "call back !!".
 

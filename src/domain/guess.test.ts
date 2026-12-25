@@ -68,5 +68,5 @@ describe('the project a line names', () => {
 
 describe('a piece that is a thing to do of its own', () => {
   it.each(['call the bank', 'pay the rent friday', 'appeler la banque', 'prendre rendez-vous', 'i need to book the dentist', 'je dois payer le loyer', 'finir le rapport'])('%s', x => expect(opensWithVerb(x)).toBe(true));
-  it.each(['eggs', 'the bathroom', 'tom about the trip', 'research', 'du pain', 'la salle de bain', 'dossier de bourse', 'thursday 18:30', 'sections 1 and 2', "we're late again", 'dentiste vendredi'])('not: %s', x => expect(opensWithVerb(x)).toBe(false));
+  it.each(['eggs', 'the bathroom', 'tom about the trip', 'research', 'du pain', 'la salle de bain', 'dossier de bourse', 'thursday 18:30', 'sections 1 and 2', "we're late again", 'dinner with Anna', 'there is a leak', 'dentiste vendredi'])('not: %s', x => expect(opensWithVerb(x)).toBe(false));
 });

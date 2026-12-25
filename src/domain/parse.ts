@@ -6,7 +6,7 @@
 import type { ChangeSet } from '../ai/changeset';
 import type { SuitId, Task, Slot } from '../data/schema';
 import { findProject, guessSuit, type SuitHistory } from './guess';
-import { linkLength, openingLength, opensWithVerb, toListLength } from './verbs';
+import { linkLength, openingLength, opensAnew, opensWithVerb, toListLength } from './verbs';
 import { APPOINTMENT, byTimetable, haveLength, timeRole, WORK } from './timeWords';
 import { addDays, type DayKey } from './dates';
 import { findByName, fold, norm, type Named } from './names';
@@ -533,7 +533,7 @@ function takeUntil(w: Work, today: DayKey): DayKey | null {
 }
 
 /** What comes before "at X" when "at X" is what is said ("be at the clinic", "look at the slides"), not where a thing happens. */
-const BEING = new RegExp(NOT_WORD + '(?:be|is|are|am|look(?:ing)?|etre|est|sont|sera)\\s*$', 'u');
+const BEING = new RegExp(NOT_WORD + '(?:be|is|are|am|it\'s|look(?:ing)?|etre|est|sont|sera|c\'est)\\s*$', 'u');
 
 /** "at <a place the person has>": the place, and it leaves the title. */
 function takePlace(w: Work, places: Named[]): string | null {
@@ -553,7 +553,7 @@ function takePlace(w: Work, places: Named[]): string | null {
 
 /** "The fair is [on friday]", "[tomorrow] is the opening": the "is" that touched the day or the time goes with it. True when there was one. */
 const IS = '(?:is|are|will\\s+be|est|sont|sera|seront)';
-const IS_BEFORE = new RegExp('(?<=\\S)\\s+(?:(?:that|which|qui)\\s+)?' + IS + '(?:\\s+(?:on|at))?\\s*(?=' + HOLE + ')', 'u');
+const IS_BEFORE = new RegExp("(?<=\\S)(?:\\s+(?:(?:that|which|qui)\\s+)?" + IS + "|[\\s.,;]+(?:it's|it\\s+is|that's|c'est))" + '(?:\\s+(?:on|at))?\\s*(?=' + HOLE + ')', 'u');
 const IS_AFTER = new RegExp('^\\s*' + HOLE + "[\\s,]*(?:" + IS + "|it's|that's|c'est)\\s+(?=\\S)", 'u');
 const takeIs = (w: Work): boolean => !!(w.take(IS_BEFORE) ?? w.take(IS_AFTER));
 
@@ -601,6 +601,9 @@ function meaning(title: string, ctx: ParseContext) {
 }
 
 function extract(text: string, ctx: ParseContext): Parts {
+  // "Call the pool. They close at 5": what is said about a thing to do is not its day or its time, and stays as it is.
+  const about = aboutLast(text);
+  if (about) { const p = extract(text.slice(0, about.at), ctx); return { ...p, title: p.title + '. ' + about.text }; }
   const w = new Work(text);
   const recur = takeRecurrence(w);
   const deadline = recur ? null : takeDeadline(w, ctx.today);
@@ -1003,36 +1006,78 @@ const SOFT = /\s*,\s*(?:(?:and|et)\s+)?|\s+(?:and|et|&)\s+/gu;
 const COMMAND_START = /^(?:done|finished|fait|fini|finie|termine|terminee|drop|abandon|move|push|postpone|reporter|deplacer|decaler|supprimer|abandonner)\s/u;
 // "Open Mail and reply to the agency" is one card, written the way the method asks; so is a second half that leans on the first ("… and send it").
 const ONE_ACTION = /^(?:open|ouvrir|ouvre|go to|aller sur|log in|sign in|se connecter)\s/u;
-const LEANS = /(?<![\p{L}\p{N}])(?:it|them|him|her)(?![\p{L}\p{N}])|-(?:le|la|les|lui|leur)(?![\p{L}\p{N}])/u;
+/** "Her" leans when it is someone ("send her the photos"), not when it is whose a thing is ("her garden"). */
+const HER = 'her(?=\\s*(?:$|[,;.])|\\s+(?:the|an?|that|some|my|our|about|to|for|if|whether|when|what|on|at|in|by|with|from|and|back|again|before|after|today|tonight|tomorrow|' + WD + ')(?!\\p{L}))';
+const LEANS = new RegExp('(?<![\\p{L}\\p{N}])(?:it|them|him|' + HER + ')(?![\\p{L}\\p{N}])|-(?:le|la|les|lui|leur)(?![\\p{L}\\p{N}])', 'u');
+/** A call or a visit, and what is asked there: one thing, though both halves are verbs. */
+const CONTACT = /^(?:call|phone|ring|contact|email|text|message|visit|go|stop by|drop by|appeler|rappeler|telephoner|contacter|joindre|visiter|aller|passer)\s/u;
+const ASK = /^(?:ask|check|find out|see (?:if|whether)|demander|verifier|savoir|se renseigner)\s/u;
+/** "The weight and make of the bike": a word before "of" is a thing, not something to do. */
+const NAMED_OF = /^\p{L}+\s+of\s/u;
+const AND_OPENS = /\s*,?\s+(?:and|et)\s+(?:(?:that|que)\s+|qu')?/gu;
+/** A full stop between two sentences, never one after an initial or a title ("J. Petit", "Dr. Petit"). */
+const STOP = /(?<!(?<![\p{L}\p{N}])(?:\p{L}|dr|pr|mr|mrs|ms|mme|mlle|st|prof|vs|no|tel|apt|app|av|bd|rd|ave))\.\s+(?=\p{L})/gu;
+/** A sentence that opens with one of these is about the one before it. */
+const ABOUT_LAST = /^(?:they|it|he|she|this|these|those|ils?|elles?|c'est|ca|ce sont)(?![\p{L}\p{N}])/u;
+/** "New tasks: …", "add these cards: …": every sentence after it is a card. */
+const LISTED = /(?:cards|tasks|steps|to-?dos|reminders|cartes|taches|etapes|rappels)(?!\p{L})[^:;]*[:;]\s*$/u;
 
-/** Cut `s` where `re` matches its folded form; the pieces as written, without the empty ones. */
-function cut(s: string, re: RegExp): string[] {
+/** The sentences that follow a thing to do and are about it ("They close at 5"), and where they start. */
+function aboutLast(text: string): { at: number; text: string } | null {
+  const f = fold(text);
+  if (!opensWithVerb(f)) return null;
+  for (const m of f.matchAll(STOP)) {
+    const from = m.index + m[0].length;
+    if (ABOUT_LAST.test(f.slice(from)) && !opensAnew(text.slice(from))) return { at: m.index, text: text.slice(from).replace(/[\s.]+$/u, '') };
+  }
+  return null;
+}
+
+/** Cut `s` where `re` matches its folded form and `ok` agrees (it reads what stands between the last cut and this one, and the start of what follows); the pieces as written, without the empty ones. */
+function cut(s: string, re: RegExp, ok: (before: string, after: string, mark: string) => boolean = () => true): string[] {
   const f = fold(s), out: string[] = [];
   let at = 0;
-  for (const m of f.matchAll(re)) { out.push(s.slice(at, m.index)); at = m.index + m[0].length; }
+  for (const m of f.matchAll(re)) {
+    const end = m.index + m[0].length;
+    if (!ok(s.slice(at, m.index), s.slice(end, end + 200), m[0])) continue;
+    out.push(s.slice(at, m.index)); at = end;
+  }
   out.push(s.slice(at));
   return out.map(x => x.trim()).filter(x => /[\p{L}\p{N}]/u.test(x));
 }
 
+/** What a piece of a line is, past its opening, its day and its time: how it begins, whether it had a day or a time, and whether it ended with one. */
+function gist(text: string, today: DayKey): { f: string; when: boolean; last: boolean } {
+  const w = new Work(stripLead(text)), time = takeTime(w), day = takeDate(w, today);
+  return { f: fold(stripLead(tidy(w, false))), when: !!(time || day), last: new RegExp(HOLE + '\\s*$', 'u').test(w.s) };
+}
+/** Something to do, or an appointment. */
+const isThing = (f: string): boolean => !/^note(?!\p{L})/u.test(f) && (APPOINTMENT.test(f) || WORK.test(f) || SLOT_LEAD.test(f) || opensWithVerb(f));
+
 /**
- * The things a line holds. A semicolon, a new line, "then" and "puis" always part two things. A comma or an "and" parts them only when
- * every piece is a thing to do of its own (it opens with a verb and has an object): "call the bank and book the dentist" is two cards,
- * "buy milk and eggs" and "call Anna and Tom" are one.
+ * The things a line holds. A semicolon, a new line, "then" and "puis" always part two things. So do full stops, when each sentence is a
+ * thing to do or has a day or a time of its own; and "and I need to…". A comma or an "and" parts them only when every piece is a thing
+ * to do of its own (it opens with a verb and has an object): "call the bank and book the dentist" is two cards, "buy milk and eggs",
+ * "call Anna and Tom" and "call the garage and ask for the price" are one.
  */
-function pieces(text: string): string[] {
+function pieces(text: string, today: DayKey): string[] {
+  const line = text.replace(BULLET, '').trim(), listed = LISTED.test(fold(line.slice(0, toListLength(line, true))));
   // "And then I need to…" opens the line: its "then" parts nothing. Nor does the semicolon of "add these cards; …".
   return cut(stripLead(text), HARD).flatMap(part => {
-    // Dictation often supplies full stops. Leave notes, initials and dependent prose together.
-    const sentences = cut(part, /(?<!\b[a-z])\.\s+(?=\p{L})/gu);
-    return sentences.length > 1 && sentences.every(x => {
-      const f = fold(stripLead(x));
-      return !/^note\b/u.test(f) && (APPOINTMENT.test(f) || WORK.test(f) || SLOT_LEAD.test(f) || opensWithVerb(f));
-    }) ? sentences : [part];
-  }).flatMap(part => {
-    const soft = cut(part, SOFT);
+    // "From 2 till 6 pm at Gino" says when and where the thing before it is.
+    const about = (after: string) => ABOUT_LAST.test(fold(after)) || /^(?:$|(?:at|in|a|au|chez)\s)/u.test(gist(cut(after, STOP)[0] ?? '', today).f);
+    const sentences = cut(part, STOP, (_, after) => listed || opensAnew(after) || !about(after));
+    return sentences.length > 1 && (listed || sentences.every(x => { const g = gist(x, today); return isThing(g.f) || (g.when && !/^note(?!\p{L})/u.test(g.f)); })) ? sentences : [part];
+  }).flatMap(part => cut(part, AND_OPENS, (before, after) => {
+    // "Anna and I need to paint the fence" is one: what stands before must be a thing to do, or end with its day or its time.
+    if (!opensAnew(after) || LEANS.test(fold(cut(after, AND_OPENS)[0] ?? ''))) return false;
+    const g = gist(before, today);
+    return isThing(g.f) || g.last;
+  })).flatMap(part => {
+    const soft = cut(part, SOFT, (before, after, mark) => mark.includes(',') || !CONTACT.test(fold(stripLead(before))) || !ASK.test(fold(stripLead(after))));
     if (soft.length < 2) return [part];
     const fs = soft.map(x => fold(stripLead(x)));
-    if (ONE_ACTION.test(fs[0]!) || fs.slice(1).some(x => LEANS.test(x))) return [part];
+    if (ONE_ACTION.test(fs[0]!) || fs.slice(1).some(x => LEANS.test(x) || NAMED_OF.test(x))) return [part];
     return fs.every(x => opensWithVerb(x) || COMMAND_START.test(x)) ? soft : [part];
   });
 }
@@ -1043,7 +1088,7 @@ function pieces(text: string): string[] {
  * at a time, and is one change-set if every one of them was read.
  */
 export function parseHome(input: string, ctx: ParseContext): HomeParse {
-  const ps = pieces(input.normalize('NFC'));
+  const ps = pieces(input.normalize('NFC'), ctx.today);
   if (ps.length < 2) return parseOne(input.replace(/^[\s;]+|[\s;]+$/gu, ''), ctx);
   const each = ps.map(x => parseOne(x, ctx));
   const changes = each.flatMap(r => (r.kind === 'changes' ? r.cs.changes : []));

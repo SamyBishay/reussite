@@ -36,7 +36,7 @@ Réussite donne aussi à la nouvelle carte sa **couleur** quand les mots en dés
 
 **Dites-le comme vous le diriez.** « j’ai payé le loyer », « les impôts sont faits », « I paid the rent » jouent une carte ; « les impôts plutôt vendredi », « the photos are for Monday » la déplacent ; « laisser tomber les photos », « annuler la salle de sport » l’abandonnent. Cela ne marche que si les mots nomment une carte que vous avez : sinon, « annuler l’abonnement à la salle » est une nouvelle carte.
 
-**Plusieurs cartes d’un coup.** Mettez un point-virgule ou un retour à la ligne entre elles, ou « puis » : « appeler la banque ; acheter du pain vendredi ». « appeler la banque et prendre rendez-vous chez le dentiste » fait aussi deux cartes, parce que chaque moitié commence par un verbe ; « acheter du lait et des œufs » reste une seule carte. Plusieurs cartes ouvrent toujours d’abord un écran, pour que vous cochiez celles que vous voulez.
+**Plusieurs cartes d’un coup.** Mettez un point-virgule ou un retour à la ligne entre elles, ou « puis » : « appeler la banque ; acheter du pain vendredi ». « appeler la banque et prendre rendez-vous chez le dentiste » fait aussi deux cartes, parce que chaque moitié commence par un verbe ; « acheter du lait et des œufs » reste une seule carte, et « appeler le garage et demander le prix » aussi : c’est un seul appel. Les phrases que vous dictez sont séparées à leurs points, et à « et je dois ». Plusieurs cartes ouvrent toujours d’abord un écran, pour que vous cochiez celles que vous voulez.
 
 **Urgent ou important.** « urgent : renouveler le passeport », « envoyer le dossier, important », « payer l’amende en urgence », « rappeler d’urgence ».
 

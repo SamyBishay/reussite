@@ -1,12 +1,13 @@
 // What the read tools say, as compact plain text an AI can use: the same lines the app's AI
 // context uses (src/domain/lists.ts), plus a few labelled facts. Nothing here writes.
 import { createsNote, type Planned } from '../../../src/ai/apply';
+import { copyId } from '../../../src/domain/standing';
 import type { Task } from '../../../src/data/schema';
 import { fit, predict, type Model } from '../../../src/domain/estimates';
 import {
   blocked, byPriority, decisionsToCheck, estPointsOf, fixedOn, isEvent, isOpen, listOf, ownerDay, oneLine, planOf, projName, quadOf, stepLine, yesterdayOpen, type TaskW,
 } from '../../../src/domain/lists';
-import { goalLines } from '../../../src/domain/goal';
+import { goalLines, readMeasure } from '../../../src/domain/goal';
 import { nudgesDue, waitingList } from '../../../src/domain/events';
 import { addDays } from '../../../src/domain/dates';
 import { fixedOnDay } from '../../../src/domain/agenda';
@@ -66,8 +67,15 @@ function standingOn(v: View, k: string): { t: TaskW; time: string; day: string }
     .map(e => ({ t: v.tasks.get(e.taskId!)!, time: e.time, day: e.source ?? k }));
 }
 
-/** The same, as ids and titles, `day` on the series' own calendar (its copy's id is made of it): what apply_changes names after it wrote a day's hand. */
-export const standingNames = (v: View, k: string): { id: string; title: string; day: string }[] => standingOn(v, k).map(({ t, day }) => ({ id: t.id, title: oneLine(t.title), day }));
+/**
+ * What comes into day `k`'s hand by itself, by the series' id and title: what apply_changes names after it wrote that hand. `copy` is the card that
+ * stands for the day: one still to be placed, or one already there that the hand leaves out (a called-off day that Undo brought back).
+ */
+export const standingNames = (v: View, k: string, hand: readonly string[]): { id: string; title: string; copy: string; placed: boolean }[] => [
+  ...standingOn(v, k).map(({ t, day }) => ({ id: t.id, title: oneLine(t.title), copy: copyId(t.id, day), placed: false })),
+  ...[...v.tasks.values()].filter(t => t.from && t.status === 'open' && t.due === k && t.at && !hand.includes(t.id) && v.tasks.get(t.from)?.template)
+    .map(t => ({ id: t.from!, title: oneLine(t.title), copy: t.id, placed: true })),
+];
 
 /** A step as a line; a chain's head says "+n after" and its chain's date, a step that waits says so, a standing step when it comes back. */
 export const line = (v: View, t: TaskW) => {
@@ -376,17 +384,23 @@ const show = (x: unknown): string => {
   return String(x);
 };
 
+/** A project's measure in words: the person says yes to this line, so a list of milestones is there whole. */
+const measureWords = (x: unknown): string => {
+  const m = readMeasure(x);
+  return m.kind === 'count' ? `count to ${m.target} ${oneLine(m.unit)}`.trim() : m.kind === 'milestones' ? `milestones: ${m.items.map(i => oneLine(i.text) + (i.done ? ' (done)' : '')).join('; ')}` : '-';
+};
+
 /** Whether a planned "done" is for something waited for (an event): then it is marked happened. */
 const happens = (it: Planned, v: View): boolean => { const op = it.ops[0]; return op?.t === 'finish' && isEvent(v.tasks.get(op.id)); };
 
-/** One planned change as a line, with `before → after` for each field. */
-export function describe(it: Planned, v: View): string {
+/** One planned change as a line, with `before → after` for each field. `made`: the titles of what the same change-set creates. */
+export function describe(it: Planned, v: View, made: ReadonlyMap<string, string>): string {
   const what = it.target === 'task' ? 'card' : it.target === 'memory' ? 'memory note' : it.target;
   const name = it.title ? ` "${oneLine(it.title)}"` : '';
   const waitingFor = it.target === 'task' && it.kind === 'create' && it.diffs.some(x => x.field === 'kind' && x.after === 'event');
   const head = it.kind === 'remember' ? `${createsNote(it) ? 'Remember, in a new note' : 'Remember, in the note'}${name}` : it.kind === 'create' ? `Add ${waitingFor ? 'waiting-for card' : what}${name}` : it.kind === 'done' ? `Mark ${happens(it, v) ? 'happened' : 'played'}:${name}` : it.kind === 'drop' ? `Drop${name}` : it.kind === 'reorder' ? 'Reorder steps' : `Change ${what}${name}`;
   const diffs = it.diffs.map(d => {
-    const nice = (x: unknown) => (d.field === 'plan' || d.field === 'order' || d.field === 'after') && Array.isArray(x) ? x.map(i => v.tasks.get(String(i))?.title ?? i).join(', ') : show(x);
+    const nice = (x: unknown) => (d.field === 'plan' || d.field === 'order' || d.field === 'after' || d.field === 'steps') && Array.isArray(x) ? x.map(i => v.tasks.get(String(i))?.title ?? made.get(String(i)) ?? i).join(', ') : d.field === 'measure' ? measureWords(x) : show(x);
     return d.before === undefined ? `${d.field} ${nice(d.after)}` : `${d.field} ${nice(d.before)} → ${nice(d.after)}`;
   });
   return diffs.length ? `${head} (${diffs.join('; ')})` : head;

@@ -110,6 +110,48 @@ describe('a confirmation survives a killed request and is applied once', () => {
     expect((await tool(tok, 'undo', { id: undoId })).text).toContain('Undone.');
   });
 
+  it('the yes is for the lines that were shown: a deck that changed since gets new ones, and nothing is written', async () => {
+    const { app, tok } = await setup();
+    app.device.add('days', TODAY, { date: TODAY, plan: ['t1'], launches: [], first: null, checkin: null, closed: null, summary: null });
+    await app.sync();
+    const hand = [{ op: 'day.update', date: TODAY, plan: ['t1', 't2'] }];
+    const shown = await tool(tok, 'apply_changes', { changes: hand });
+    expect(shown.text).toContain('plan Call the agency → Call the agency, Pay the rent');
+    const id = /"confirm": "(c\w+)"/.exec(shown.text)![1]!;
+    // Before the yes, the person deals another card on their phone: the hand to replace is no longer the one they saw.
+    app.device.edit('days', TODAY, { plan: ['t1', 't3'] });
+    await app.sync();
+    const before = await nBatches(app);
+    const again = await tool(tok, 'apply_changes', { confirm: id });
+    expect(again.text).toContain('Nothing was written. The deck changed since');
+    expect(again.text).toContain('plan Call the agency, Water the plants → Call the agency, Pay the rent');
+    expect(await nBatches(app)).toBe(before);
+    expect((await tool(tok, 'apply_changes', { confirm: id })).text).toContain('unknown or has expired');
+    const fresh = /"confirm": "(c\w+)"/.exec(again.text)![1]!;
+    expect((await tool(tok, 'apply_changes', { confirm: fresh })).text).toContain('Done: 1 change, confirmed.');
+    await app.sync();
+    expect(app.device.get('days', TODAY)!.plan).toEqual(['t1', 't2']);
+  });
+
+  it('what a change-set makes reads the same when it is planned again, by its title', async () => {
+    const { app, tok } = await setup();
+    app.device.add('decisions', 'd1', { title: 'Which flat', status: 'draft', options: [], problem: { what: '', should: '', gap: '', constraints: '', deadline: '', control: '' }, projectId: 'p1' });
+    await app.sync();
+    const shown = await tool(tok, 'apply_changes', { changes: [
+      { op: 'task.create', ref: 'new', set: { title: 'Buy boxes' } },
+      { op: 'day.update', date: TODAY, plan: ['new', 't1'] },
+      { op: 'project.update', id: 'p1', set: { measure: { kind: 'milestones', items: ['Booked', 'Packed'] } } },
+      { op: 'decision.update', id: 'd1', set: { options: [{ name: 'The one by the park', pros: ['Quiet'] }], steps: [{ title: 'Visit it again' }] } },
+    ] });
+    expect(shown.text).toContain('→ Buy boxes, Call the agency)');
+    expect(shown.text).toContain('measure - → milestones: Booked; Packed)');
+    expect(shown.text).toContain('steps Visit it again');
+    // An unrelated change on the phone does not take the yes back.
+    app.device.edit('tasks', 't3', { note: 'the big one too' });
+    await app.sync();
+    expect((await tool(tok, 'apply_changes', { confirm: /"confirm": "(c\w+)"/.exec(shown.text)![1] })).text).toContain('Done: 4 changes, confirmed.');
+  });
+
   it('the batch, the undo record and the applied mark are one transaction', async () => {
     const { app, tok } = await setup();
     const id = await askedFor(tok, manyDrops);

@@ -15,7 +15,6 @@ import { decryptJson, sealToText } from '../../../src/sync/crypto';
 import type { Env } from '../env';
 import { Edits, NeedCold, needsCold, type Loaded, type UndoDoc } from './space';
 import { describe, standingNames } from './render';
-import { copyId } from '../../../src/domain/standing';
 import { resolveChanges } from './resolve';
 import { writeWarnings } from './warn';
 import type { View } from './view';
@@ -40,7 +39,13 @@ export interface Ctx {
   full(): Promise<void>;
 }
 
-const gen = (v: View) => ({ id: newId, now: () => new Date().toISOString(), zone: v.zone });
+/** The planner's ids, time and zone. A confirmation keeps the ids its plan was shown with (`ids`), so that planning it again reads the same. */
+function gen(v: View, ids: string[] = []) {
+  let n = 0;
+  return { ids, id: (prefix: string) => { const id = (ids[n] ??= newId(prefix)); n++; return id; }, now: () => new Date().toISOString(), zone: v.zone };
+}
+const linesOf = (plan: Plan, v: View) => plan.items.map(it => describe(it, v, plan.refTitles));
+const nothingIn = (cs: ChangeSet, plan: Plan) => plan.skippedAt.map(i => `Change ${i + 1} (${cs.changes[i]!.op}): nothing to change (already so, or it does not apply).`);
 /** This call's activation is still the connector's current one. */
 const stillOn = async (c: Ctx) => !!(await c.env.DB.prepare('SELECT 1 AS x FROM connector WHERE space = ?1 AND activation = ?2').bind(c.s.space, c.s.activation ?? 'legacy').first());
 const rid = (p: string) => p + Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join('');
@@ -87,26 +92,34 @@ export async function applyChanges(c: Ctx, input: Input): Promise<Out> {
   if (found.problems.length) return err(`${noWrite} Not found:\n${found.problems.map(p => `Change ${p.index + 1}: ${p.text}`).join('\n')}`);
 
   const cs: ChangeSet = { v: 1, note: (input.note ?? '').trim().slice(0, NOTE_MAX), changes: found.changes, bad: 0 };
-  const plan = planChanges(cs, c.v.snapshot(), gen(c.v));
+  const g = gen(c.v);
+  const plan = planChanges(cs, c.v.snapshot(), g);
   // An event given what only a step has (an estimate, a time), or a step given a check date: said, and nothing written, like any invalid change.
   if (plan.notes?.length) return err(`${noWrite} The change-set is not valid:\n${plan.notes.map(n => `Change ${n.at + 1} (${cs.changes[n.at]!.op}): ${n.text}`).join('\n')}\nThe contract is in get_method.`);
-  const skipped = plan.skippedAt.map(i => `Change ${i + 1} (${cs.changes[i]!.op}): nothing to change (already so, or it does not apply).`);
+  const skipped = nothingIn(cs, plan);
   if (!plan.items.length) return { text: `${noWrite} Nothing to change.\n${skipped.join('\n')}` };
 
   if (isLowRisk(cs, plan)) return commit(c, cs, plan, 'one low-risk change, applied at once', skipped);
+  return ask(c, cs, plan, g.ids);
+}
 
+/** What a confirmation keeps, sealed: the change-set, the lines the person was shown, and the ids those were planned with. (`items` alone: from before 2026-12-25.) */
+interface Shown { cs: ChangeSet; items: number; lines?: string[]; ids?: string[] }
+
+/** Show the plan and keep it under a new confirmation id. The yes is for these lines: `confirmed` applies nothing that reads otherwise. */
+async function ask(c: Ctx, cs: ChangeSet, plan: Plan, ids: string[], lead = ''): Promise<Out> {
   const id = rid('c');
-  const now = Date.now();
+  const now = Date.now(), lines = linesOf(plan, c.v);
   await c.env.DB.batch([
     c.env.DB.prepare('DELETE FROM connector_pending WHERE space = ?1 AND expires <= ?2').bind(c.s.space, now),
     c.env.DB.prepare('INSERT INTO connector_pending (id, space, blob, expires) VALUES (?1, ?2, ?3, ?4)')
-      .bind(id, c.s.space, await sealToText(c.s.keys, { cs: pinLines(cs, c.v.snapshot()), items: plan.items.length }), now + PENDING_MS),
+      .bind(id, c.s.space, await sealToText(c.s.keys, { cs: pinLines(cs, c.v.snapshot()), items: plan.items.length, lines, ids } satisfies Shown), now + PENDING_MS),
   ]);
   return {
     text: [
-      `This needs the person's yes before anything is written. ${plan.items.length} change${plan.items.length === 1 ? '' : 's'}:`,
-      ...plan.items.map((it, i) => `${i + 1}. ${describe(it, c.v)}`),
-      ...skipped,
+      `${lead}This needs the person's yes before anything is written. ${plan.items.length} change${plan.items.length === 1 ? '' : 's'}:`,
+      ...lines.map((l, i) => `${i + 1}. ${l}`),
+      ...nothingIn(cs, plan),
       ...writeWarnings(cs, plan, c.v),
       `Nothing has been written yet. Read it, and show it to the person (the warnings too). If they say yes, call apply_changes again with only {"confirm": "${id}"} (valid for one hour).`,
     ].join('\n'),
@@ -136,13 +149,17 @@ async function confirmed(c: Ctx, id: string): Promise<Out> {
   const row = await pendingRow(c, id);
   if (!row) return gone();
   if (row.applied_at !== null) return already(row.undo_id);
-  const { cs, items } = await decryptJson<{ cs: ChangeSet; items: number }>(c.s.keys, b64uDecode(row.blob));
-  // The list may have moved on since the person was shown the diff: if the plan is no longer the same size, show it again.
-  const plan = planChanges(cs, c.v.snapshot(), gen(c.v));
-  if (plan.items.length !== items) {
+  const { cs, items, lines, ids } = await decryptJson<Shown>(c.s.keys, b64uDecode(row.blob));
+  // The list may have moved on since the person was shown the diff. Their yes was for those lines: if the same changes now read otherwise
+  // (another title, another hand to replace, another date), nothing is written and the new lines are shown for a new yes.
+  const plan = planChanges(cs, c.v.snapshot(), gen(c.v, ids));
+  if (lines ? linesOf(plan, c.v).join('\n') !== lines.join('\n') : plan.items.length !== items) {
     if (needsCold(c.s)) throw new NeedCold(); // it may name an old finished step, which only the cold part holds
     await c.env.DB.prepare('DELETE FROM connector_pending WHERE id = ?1 AND applied_at IS NULL').bind(id).run();
-    return err(`${noWrite} The deck changed since the person was shown these changes. Send the change-set again to get a fresh confirmation.`);
+    const lead = `${noWrite} The deck changed since the person was shown these changes`;
+    if (!plan.items.length) return { text: `${lead}, and none of them has anything left to change.` };
+    const g = gen(c.v);
+    return ask(c, cs, planChanges(cs, c.v.snapshot(), g), g.ids, `${lead}: this is what they would do now, and the earlier yes does not cover it.\n`);
   }
   const now = Date.now();
   const claim = await c.env.DB.prepare(
@@ -176,7 +193,7 @@ async function commit(c: Ctx, cs: ChangeSet, plan: Plan, how: string, notes: str
   const writer = docWriter(edits, c.v);
   await applyPlanned(plan, () => true, writer);
   if (edits.empty) return { text: 'Nothing changed.' };
-  const lines = plan.items.map(it => describe(it, c.v));
+  const lines = linesOf(plan, c.v);
   // The connector never puts a step on a day's list (so an event's happening does not either): say what it freed, so the person can be asked where it goes.
   for (const it of plan.items) for (const op of it.ops) {
     if (op.t !== 'finish' || !isEvent(c.v.tasks.get(op.id))) continue;
@@ -213,13 +230,13 @@ async function commit(c: Ctx, cs: ChangeSet, plan: Plan, how: string, notes: str
   // The hand as it now stands, for every day whose hand this wrote: the answer is the read-back, so "Done" is never taken on trust.
   const hands: string[] = [];
   for (const k of new Set(plan.items.flatMap(it => it.ops).flatMap(op => (op.t === 'day' && Array.isArray(op.patch.plan) ? [op.k] : [])))) {
-    const ids = edits.get('days', k)?.plan;
-    const list = (Array.isArray(ids) ? (ids as string[]) : []).map((id, i) => {
+    const plan = edits.get('days', k)?.plan, hand = Array.isArray(plan) ? (plan as string[]) : [];
+    const list = hand.map((id, i) => {
       const t = edits.get('tasks', id);
       return `${i + 1}. ${oneLine(String(t?.title ?? id))}${t && t.status !== 'open' ? ` [${String(t.status)}]` : ''}`;
     });
     hands.push(`Hand of ${k} as written (${list.length}):${list.length ? '\n' + list.join('\n') : ' empty.'}`);
-    const series = standingNames(c.v, k).filter(x => !edits.get('tasks', copyId(x.id, x.day)));
+    const series = standingNames(c.v, k, hand).filter(x => { const copy = edits.get('tasks', x.copy); return x.placed ? copy?.status === 'open' : !copy; });
     if (series.length) hands.push(`Coming into that hand by itself (a standing card, placed by the app at its time): ${series.map(x => `${x.title} (${x.id})`).join('; ')}. To call one off for that day only: task.drop with its id and "day": "${k}".`);
   }
   return {

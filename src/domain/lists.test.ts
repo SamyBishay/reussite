@@ -131,7 +131,7 @@ describe('a chain is one card in a day\'s hand', () => {
   const k = '2026-11-27', n = '2026-11-28';
   const step = (id: string, o: Partial<TaskW> = {}) => tk(id, { status: 'open', ...o } as Partial<TaskW>);
   const data = (plans: Record<string, string[]>, ts: TaskW[]) => ({ days: new Map(Object.entries(plans).map(([d, plan]) => [d, { plan } as never])), tasks: new Map(ts.map(x => [x.id, x])) });
-  // 27 Nov: the head (decide where Girgis buys the parts) was off the hand, the step waiting on it (send him the sheet) still on it.
+  // 27 Nov: the head (decide where Morgan buys the parts) was off the hand, the step waiting on it (send him the sheet) still on it.
   const ts = [step('elsouri'), step('parts'), step('sheet', { after: ['parts'] } as Partial<TaskW>), step('sarah')];
   it('a waiting step on the list brings its head, in its place: the views that hide waiting steps and the suit pile agree', () => {
     const d = data({ [k]: ['elsouri', 'sheet', 'sarah'] }, ts);

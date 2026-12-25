@@ -3,7 +3,7 @@ import { expandSettings, goTab, openProjectCard } from './helpers';
 
 // A project's card list, wrapped over two and three lines at phone widths: no row sits on the next one (seen on an iPhone, 2026-11-24:
 // the long Inbox's rows drew over each other, each as tall as one line). Measures every row's box against its text and its neighbour.
-const title = (i: number) => ['Find a driver for Teta to Saint Mary’s, Garden City and ask Abouna Yohanna', 'Open Mail, find a UCA newsletter and click unsubscribe (or reply asking to be removed)', 'Sit with Mama, open Anghami on her phone and fix the bill', 'Print Teta’s file and buy a binder'][i % 4]! + ' ' + i;
+const title = (i: number) => ['Find a frame for the blue map at Old Harbour, Quay Street and ask Morgan B', 'Open the box file, find the warranty card and click register (or write asking for one)', 'Sit by the window, open the atlas on the desk and plan it', 'Print the leaflet and buy a binder'][i % 4]! + ' ' + i;
 const world = () => ({
   exported: '2026-10-31T00:00:00Z', source: 'reussite-v1',
   tasks: Object.fromEntries(Array.from({ length: 40 }, (_, i) => ['t' + i, {

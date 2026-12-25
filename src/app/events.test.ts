@@ -113,8 +113,8 @@ const rawIds = () => [...(days.value.get(today.value)?.plan ?? [])];
 
 describe('a chain in today\'s hand (27 Nov 2026)', () => {
   it('a waiting step left on the hand shows its head; taking the card off takes the whole chain off', async () => {
-    await mk('h', 'Decide where Girgis buys the parts');
-    await mk('w', 'Send Girgis the sheet', { after: ['h'] });
+    await mk('h', 'Decide where Morgan buys the parts');
+    await mk('w', 'Send Morgan the sheet', { after: ['h'] });
     await mk('o', 'Order for Sarah');
     await settle();
     await dayPatch(today.value, { plan: ['w', 'o'] }); // the head off the hand, the step that waits on it still on it

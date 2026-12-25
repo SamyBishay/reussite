@@ -950,7 +950,7 @@ function showSheet(html){const sh=$('#sheet');if(sh.hidden)openSheet(html);else 
 function cmdHtml(){
   if(!S.sample)return '';
   const c=S.cmd;
-  return '<form class="cmd" id="cmdForm"><label class="field" style="margin:0"><span>Change the list</span><textarea id="cmdText" rows="2" placeholder="Drop the games; Mercedes photos due Friday; add ‘Text Baptiste about dates’ to Leave for Cairo"'+(c.busy?' disabled':'')+'>'+esc(c.text)+'</textarea></label><div class="go">'+
+  return '<form class="cmd" id="cmdForm"><label class="field" style="margin:0"><span>Change the list</span><textarea id="cmdText" rows="2" placeholder="Drop the games; passport photos due Friday; add ‘Text Alex about dates’ to Leave for Lisbon"'+(c.busy?' disabled':'')+'>'+esc(c.text)+'</textarea></label><div class="go">'+
     (c.busy?'<span class="hint">Reading your list…</span><button class="btn small" type="button" data-act="cmd-stop">Stop</button>'
            :'<button class="btn primary" type="submit">Propose changes</button><span class="hint">Nothing changes until you confirm.</span>')+
     '</div>'+(c.msg?'<p class="err">'+esc(c.msg)+'</p>':'')+'</form>';

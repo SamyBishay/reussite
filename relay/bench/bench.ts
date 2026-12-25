@@ -167,7 +167,7 @@ const proposeFor = (keys: Awaited<ReturnType<typeof deriveKeys>>, raw: unknown[]
   if (found.problems.length || found.ambiguous.length) throw new Error('bench change-set does not resolve: ' + JSON.stringify([...found.problems, ...found.ambiguous]).slice(0, 300));
   const cs: ChangeSet = { v: 1, note: '', changes: found.changes, bad: 0 };
   const plan = planChanges(cs, v.snapshot(), GEN);
-  const lines = plan.items.map(it => describe(it, v));
+  const lines = plan.items.map(it => describe(it, v, plan.refTitles));
   return [lines.length, await sealToText(keys, { cs: pinLines(cs, v.snapshot()), items: plan.items.length })] as const;
 };
 
@@ -182,7 +182,7 @@ const confirmFor = (keys: Awaited<ReturnType<typeof deriveKeys>>, pending: strin
   const e = new Edits(s);
   const w = docWriter(e, v);
   await applyPlanned(plan, () => true, w);
-  const lines = plan.items.map(it => describe(it, v));
+  const lines = plan.items.map(it => describe(it, v, plan.refTitles));
   const batch: ChangeBatch = { v: SCHEMA_VERSION, device: 'connector', docs: e.outgoing() };
   return [lines.length, await sealToText(keys, encodeBatch(batch), { lean: true }), await sealToText(keys, { docs: e.undo })] as const;
 };
@@ -303,7 +303,7 @@ export async function main() {
 
   const fresh1: Record<string, number> = {};
   {
-    const file = fileURLToPath(new URL('./cold.json', import.meta.url)); // next to the bundle (bench/.out)
+    const file = fileURLToPath(new URL('./cold.json', import.meta.url).href); // next to the bundle (bench/.out)
     writeFileSync(file, JSON.stringify({ key: p.key, hotBlob: p.hotBlob, rows, openId: open.id, raw: sets, pending }));
     console.log('\nA fresh process, first call only (nothing warmed up; 7 runs, min / median / max):');
     for (const name of ['read', ...Object.keys(tools), 'edit', ...SET_SIZES.flatMap(n => ['propose' + n, 'confirm' + n]), 'maintain-compact', 'maintain-feed']) {

@@ -1,0 +1,41 @@
+# The checks that need no browser, on every push and pull request, and once a week so that a new advisory is seen without one.
+# It deploys nothing and has no secret. The Firefox and Android suites still run by hand before a merge (AGENTS.md, invariant 7).
+name: checks
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 5 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build # typechecks first
+      - run: npm test
+      - run: npm audit --omit=dev # what ships; the build tools' advisories are in DECISIONS.md, 2026-12-25
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci
+      - run: npm ci
+        working-directory: relay
+      - run: npm run relay:typecheck
+      - run: npm run relay:test
+      - run: npm audit
+        working-directory: relay

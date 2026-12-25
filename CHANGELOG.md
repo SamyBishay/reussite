@@ -15,6 +15,9 @@
 - What you say to the list stays out of the card: “create a task to water the ferns”, “add that I need to…”, “new task: …”, “ajoute à ma liste : …”.
 - “Call the garage and ask for the price” is one card, and a dictated “Brunch at 11. Buy a mat. I need to answer Tom.” is three: Home's box cuts at full stops and at “and I need to”, and keeps together what belongs together.
 - Home's box understands “the photos are pushed to wednesday” and “I'm done with the photos” about a card you have, and “when I'm in Lyon I need to…” is a card, not a question.
+- A day you type on Home is now a day to do the card, not a deadline: “buy bread tomorrow” goes in tomorrow's hand. For a deadline, say “by friday”, “before monday” or “due friday” (“avant vendredi”, “pour lundi”, “à rendre vendredi”). The line under Home says “In hand tomorrow”; tap it to move the card or make the day a deadline. “Move the photos to monday” puts them in Monday's hand. **Split into cards** does the same.
+- **Deal the day** stays behind the bell when the only cards in today's hand are the ones you typed on Home.
+- **Undo** takes a card back out of a day's hand even when you have added others to that day since.
 - A slot whose time has passed asks nothing: the card stays in today's hand, and in Start here, like any other.
 - A slot and the hand agree. Give a card a slot and it is in that day's hand; take it off that hand and the slot comes off.
 - With the connector, your AI chat app can read a change log: what was written lately, when, by which device and action, with no text of yours in it.

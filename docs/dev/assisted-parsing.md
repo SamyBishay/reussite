@@ -8,8 +8,8 @@ Files: `src/ai/capture.ts` (the prompt, `readCapture`, the shapes; shared), `rel
 
 1. The app sends `{text, day, now}` to the relay. The first time, "What will be sent" shows it. No deck, memory, settings or space id goes with it.
 2. The relay checks the origin and the limits, builds the prompt itself and asks `@cf/google/gemma-4-26b-a4b-it` through the `AI` binding. A stalled, cut or unreadable answer is tried once more.
-3. `readCapture` turns the model's flat reply into the app's shapes and checks it whole: one bad card refuses all of it, so nothing is half proposed. It can only make new cards.
-4. The review opens, for one card too. The text stays in the box until the changes are applied.
+3. `readCapture` turns the model's flat reply into the app's shapes and checks it whole: one bad card refuses all of it, so nothing is half proposed. It can only make new cards. A day to do a card is `day` and goes in that day's hand; a day it must be finished by is `due`: the rule of Home's parser ([home.md](home.md)), since 25 December 2026.
+4. The review opens, for one card too, with one line for each day's hand. The text stays in the box until the changes are applied.
 
 The relay stores and logs none of the text. Cloudflare says that it keeps no inputs or outputs of Workers AI and trains nothing on them, but promises no region ([data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/)).
 
@@ -39,7 +39,11 @@ What was tried, on the same notes:
 - **The app's nested shapes in the prompt:** understood, but half the replies had the wrong form. A flat shape with an example fixed that.
 - **No calendar in the prompt:** weekdays a week off.
 
-Run it again after any change to the prompt or the model.
+Run it again after any change to the prompt or the model. It has not been run since the prompt told `day` and `due` apart (25 December 2026).
+
+## An app from before
+
+The app sends `?hands`. Without it the relay gives `day` as `due`, as it did until 25 December 2026, because an older app refuses a card with a field it does not know. The new app reads the old relay's answers too, so either can be deployed first; until the relay is, a plain day in Split into cards is still a deadline.
 
 ## Another provider
 

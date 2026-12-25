@@ -84,8 +84,9 @@ export function openingLength(s: string): number {
 
 // ---- what is said to the list
 const POLITE = '^(?:(?:and|also|then|now|please|et|aussi)\\s+)*';
-const ADD = '(?:add|ajoute[rz]?)', CREATE = '(?:add|create|ajoute[rz]?|cree[rz]?)';
-const CARD = '(?:card|task|step|to-?do|reminder|carte|tache|etape|rappel)s?';
+const ADD = '(?:add|ajoute[rz]?)';
+export const CREATE = '(?:add|create|ajoute[rz]?|cree[rz]?)';
+export const CARD = '(?:card|task|step|to-?do|reminder|carte|tache|etape|rappel)s?';
 /** The list by its name. */
 const LIST = '(?:to|on|in|a|dans|sur)\\s+(?:reussite|(?:my|the|our|ma|la|mes|notre)\\s+(?:to-?do\\s+)?(?:list|deck|cards|tasks|liste|cartes|taches))(?!\\p{L})';
 const ONE = '(?:(?:an?|one|another|the|une?|la)\\s+)?';
@@ -95,8 +96,8 @@ const CARD_COLON = new RegExp(POLITE + '(?:' + CREATE + '\\s+(?:(?:a|an|one|anot
 /** Before a verb: "add a card to", "create a task where I", "new task". ("New card to replace the lost one" may be the bank's: a card needs "add" or a colon.) */
 const CARD_TO = new RegExp(POLITE + CREATE + '\\s+' + ONE + "(?:(?:new|nouvelle)\\s+)?" + CARD + "(?:\\s+" + LIST + ")?\\s+(?:(?:to|pour|de|where\\s+(?:i|we))\\s+|d')", 'u');
 const NEW_TASK = /^(?:new|nouvelle)\s+(?:task|step|to-?do|tache|etape)\s+(?:(?:to|pour|de)\s+|d')?/u;
-/** "Add a card for tomorrow to choose the paint", "ajoute une tâche pour vendredi : appeler Anna": the day is read next, and the "to" goes with it. */
-const CARD_FOR = new RegExp(POLITE + CREATE + '\\s+' + ONE + CARD + '\\s+(?=(?:for|on|pour)\\s+[^\\s:]+(?:\\s+[^\\s:]+){0,2}?(?:\\s*:\\s*|\\s+(?:to|de|pour)\\s+)(\\S.*)$)', 'u');
+/** "Add a card for tomorrow to choose the paint", "ajoute une tâche pour vendredi : appeler Anna": the day whose card it is (the "for" makes no deadline of it) is read next, and the "to" goes with it. */
+const CARD_FOR = new RegExp(POLITE + CREATE + '\\s+' + ONE + CARD + '\\s+(?:for|on|pour)\\s+(?=[^\\s:]+(?:\\s+[^\\s:]+){0,2}?(?:\\s*:\\s*|\\s+(?:to|de|pour)\\s+)(\\S.*)$)', 'u');
 const SAYING = new RegExp(POLITE + '(?:' + ADD + '|note[rz]?|remind\\s+me|rappelle[- ]moi)\\s+', 'u');
 /** After "add that": someone who does something, never a thing ("add that lamp to the order"). */
 const CLAUSE = /^(?:(?:i|we|you|he|she|they|it|there)(?!\p{L})|(?:\S+\s+){1,5}?(?:is|are|was|will|has|have|needs?|wants?|comes?|starts?|ends?)\s)/u;

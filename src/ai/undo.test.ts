@@ -122,6 +122,16 @@ describe('undoing what stands under a fixed id', () => {
     const day = stamped({ date: DAY, plan: ['a', 'b'] }, { plan: h(T + 1000) });
     expect(undoWrites(docs, () => day)).toEqual([{ c: 'days', id: DAY, patch: { plan: ['a'] } }, { c: 'days', id: DAY, patch: { plan: [] } }]);
   });
+  it('a hand changed since loses only the cards the change-set put in it, on a day it made or not', () => {
+    const log = new UndoLog(), day = { date: DAY, plan: ['a', 'b'], _hlc: { date: h(T), plan: h(T) } };
+    log.created('days', DAY, day);
+    const now = stamped({ date: DAY, plan: ['b', 'c', 'a'] }, { plan: h(T + 60_000) });
+    expect(undoWrites(log.docs, () => now)).toEqual([{ c: 'days', id: DAY, patch: { plan: ['c'] } }]);
+    const added: UndoDoc[] = [{ c: 'days', id: DAY, fields: { plan: { was: ['a'], now: ['a', 'b'] } }, at: h(T) }];
+    expect(undoWrites(added, () => now)).toEqual([{ c: 'days', id: DAY, patch: { plan: ['c', 'a'] } }]);
+    // Its card is gone from the hand already: what stands is the person's.
+    expect(undoWrites(added, () => ({ ...now, plan: ['c'] }))).toEqual([{ c: 'days', id: DAY, kept: ['plan'] }]);
+  });
   it('settings written first by a change-set go back to their defaults', () => {
     const s = { dayStart: '07:30', language: 'fr', _hlc: { dayStart: h(T), language: h(T + 1) } };
     expect(undoWrites(made('meta', 'settings'), () => s)).toEqual([{ c: 'meta', id: 'settings', patch: { dayStart: DEFAULT_SETTINGS.dayStart }, kept: ['language'] }]);

@@ -3,9 +3,10 @@
 import { t } from '../i18n';
 import { closeSheet } from './ui';
 
-type Group = 'homeHelpAdd' | 'homeHelpSeveral' | 'homeHelpDone' | 'homeHelpMove' | 'homeHelpDrop' | 'homeHelpNote' | 'homeHelpTimer' | 'homeHelpWaiting' | 'homeHelpWhen' | 'homeHelpWhere' | 'homeHelpRepeat';
+type Group = 'homeHelpAdd' | 'homeHelpBy' | 'homeHelpSeveral' | 'homeHelpDone' | 'homeHelpMove' | 'homeHelpDrop' | 'homeHelpNote' | 'homeHelpTimer' | 'homeHelpWaiting' | 'homeHelpWhen' | 'homeHelpWhere' | 'homeHelpRepeat';
 const GROUPS: { title: Group; ex: string[] }[] = [
   { title: 'homeHelpAdd', ex: ['call the bank tomorrow', 'dentist Friday 14h', 'appeler la banque demain'] },
+  { title: 'homeHelpBy', ex: ['pay the invoice by friday', 'dossier à rendre lundi'] },
   { title: 'homeHelpSeveral', ex: ['call the bank; buy bread friday', 'call the bank and book the dentist', 'appeler la banque puis acheter du pain'] },
   { title: 'homeHelpDone', ex: ['done the report', 'fini le rapport', 'done the report yesterday'] },
   { title: 'homeHelpMove', ex: ['move the photos to Monday', 'reporter le dentiste à vendredi'] },

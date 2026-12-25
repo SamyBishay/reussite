@@ -36,5 +36,5 @@ test('the help names what is new with no AI: several cards from one example open
   await expect(page.getByTestId('home-input')).toHaveValue('call the bank; buy bread friday');
   await page.getByTestId('home-input').press('Enter');
   await expect(page.getByTestId('review')).toBeVisible();
-  await expect(page.getByTestId('review').getByTestId('chg')).toHaveCount(2);
+  await expect(page.getByTestId('review').getByTestId('chg')).toHaveCount(3); // the two cards, and Friday's hand
 });

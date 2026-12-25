@@ -6,7 +6,7 @@
 import type { ChangeSet } from '../ai/changeset';
 import type { SuitId, Task, Slot } from '../data/schema';
 import { findProject, guessSuit, type SuitHistory } from './guess';
-import { linkLength, openingLength, opensAnew, opensWithVerb, toListLength } from './verbs';
+import { CARD, CREATE, linkLength, openingLength, opensAnew, opensWithVerb, toListLength } from './verbs';
 import { APPOINTMENT, byTimetable, haveLength, timeRole, WORK } from './timeWords';
 import { addDays, type DayKey } from './dates';
 import { findByName, fold, norm, type Named } from './names';
@@ -17,7 +17,7 @@ export interface ParseContext {
   today: DayKey;
   places: Named[];
   /** `note`: what the card's note holds now (a line added to it goes after). `running`: its timer runs. */
-  tasks: { id: string; title: string; status: string; template?: boolean; note?: string; running?: boolean; at?: string | null; slot?: Slot | null; dueAt?: string | null }[];
+  tasks: { id: string; title: string; status: string; template?: boolean; note?: string; running?: boolean; at?: string | null; slot?: Slot | null; due?: DayKey | null; dueAt?: string | null }[];
   /** The open projects: a line that names one makes its card there, in the project's suit. */
   projects?: { id: string; name: string; suit: SuitId }[];
   /** The four suits as the person named and described them, in both languages: what a card's words are matched against to guess its suit. */
@@ -48,9 +48,9 @@ export type HomeParse =
   /** The timer, which is no change to the list: start a card (`id`), pause the one that runs, or time spent on a card said after the fact (`min`). */
   | { kind: 'act'; act: 'start' | 'pause' | 'spent'; id?: string; min?: number; title: string }
   /** Understood, but it needs the task sheet (a repeat, or a time with a repeat the schedule can't hold). */
-  | { kind: 'sheet'; prefill: Partial<Task> }
-  /** Not for the parser. `prefill` is what the task sheet opens with when no AI is set up. */
-  | { kind: 'unknown'; reason: Unknown; prefill: Partial<Task> };
+  | { kind: 'sheet'; prefill: Partial<Task>; hand?: DayKey }
+  /** Not for the parser. `prefill` is what the task sheet opens with when no AI is set up, and `hand` the day whose hand the card goes in once saved. */
+  | { kind: 'unknown'; reason: Unknown; prefill: Partial<Task>; hand?: DayKey };
 
 /** A title longer than this many words is not a plain line. */
 export const PLAIN_WORDS = 8;
@@ -68,15 +68,17 @@ class Work {
   f: string;
   /** `anchored`: only what stands at the very start is found and cut (`dayAt`). */
   constructor(text: string, readonly anchored = false) { this.s = text.normalize('NFC').replaceAll(HOLE, ' '); this.f = foldLine(this.s); }
+  /** What the last `take` cut out, folded. */
+  got = '';
   /** The first match of `re` (on the folded text), cut out. */
   take(re: RegExp): RegExpExecArray | null {
     const m = re.exec(this.f);
     if (m && this.anchored && m.index > 0) return null;
-    if (m) { this.was = [this.s, this.f]; this.put(m.index, m[0].length, HOLE); }
+    if (m) { this.was = [this.s, this.f]; this.got = m[0]; this.put(m.index, m[0].length, HOLE); }
     return m;
   }
   /** Put back what the last `take` cut (it matched, but turned out not to be what it looked like). */
-  undo() { if (this.was) [this.s, this.f] = this.was; }
+  undo() { if (this.was) [this.s, this.f] = this.was; this.got = ''; }
   put(i: number, n: number, text: string) { this.s = this.s.slice(0, i) + text + this.s.slice(i + n); this.f = this.f.slice(0, i) + text + this.f.slice(i + n); }
   private was: [string, string] | null = null;
 }
@@ -582,7 +584,14 @@ function tidy(w: Work, hasTime: boolean): string {
 
 // ---------- reading a line ----------
 /** `said`: how many words stood before the thing itself once the day and the time were out. */
-interface Parts { title: string; said: number; slot?: Slot; clarify?: boolean; conflict?: boolean; at?: string; dueAt?: string; dur?: number; est?: number; due?: DayKey; until?: DayKey; where?: string; recur?: Recurrence }
+interface Parts { title: string; said: number; /** The day to do it, when no deadline and no time was said: the day's hand. */ hand?: DayKey; slot?: Slot; clarify?: boolean; conflict?: boolean; at?: string; dueAt?: string; dur?: number; est?: number; due?: DayKey; until?: DayKey; where?: string; recur?: Recurrence }
+
+/** The words that make a day a deadline and not a day to do it: in what `takeDate` cut ("for friday", "end of the month"), or just before it ("the sale ends friday"). */
+const BY_DAY = /(?:^|\s)(?:by|before|until|till|for|pour|avant|d'ici|jusqu'(?:a|au))\s|end\s+of|fin\s+d/u;
+const DUE_BEFORE = new RegExp(NOT_WORD + "(?:due|ends?|expires?|deadline|a\\s+rendre|finit|finissent|se\\s+termine(?:nt)?|expirent?|echeance)\\s*(?::\\s*)?" + HOLE, 'u');
+
+/** "[Create] a task for tomorrow when the shop opens": the day is the card's own, and the thing is what follows. */
+const CARDS_DAY = new RegExp('^(?:' + CREATE + '\\s+)?(?:an?|une?)\\s+' + CARD + '\\s*' + HOLE + "\\s*(?:(?:that|qui|que)\\s+(?=\\S)|(?=(?:when|where|quand|ou)\\s))", 'u');
 
 const SLOT_LEAD = /^(?:block(?: off| out)?(?: time)?|set aside|time ?block|work slot|slot|bloquer|bloque|(?:reserver )?(?:un )?creneau)(?=\s|:)/u;
 /** The title's own words say what its time means; else only a consistent prior choice for exactly this title settles it.
@@ -608,13 +617,20 @@ function extract(text: string, ctx: ParseContext): Parts {
   if (about) { const p = extract(text.slice(0, about.at), ctx); return { ...p, title: p.title + '. ' + about.text }; }
   const w = new Work(text);
   const recur = takeRecurrence(w);
-  const deadline = recur ? null : takeDeadline(w, ctx.today);
+  const byDay = recur ? null : takeDeadline(w, ctx.today);
+  // "Une carte pour vendredi quand…": the "pour" reads as a deadline's, and the day is the card's.
+  const cards = byDay?.day && !byDay.time && w.take(CARDS_DAY) ? byDay.day : null;
+  const deadline = cards ? null : byDay;
   const labeled = !recur && !deadline && w.take(/^(?:deadline|echeance)\s*:\s*/u);
   const time: { at: string; dur?: number } | null = takeTime(w) ?? (recur ? null : takeSoon(w, ctx));
   const explicit = !recur && time && w.take(SLOT_LEAD);
   const len = takeDuration(w, !!explicit);
   const until = recur ? takeUntil(w, ctx.today) : null;
-  const day = takeDate(w, ctx.today);
+  w.got = '';
+  const day = cards ?? takeDate(w, ctx.today);
+  const own = cards ?? (day && w.take(CARDS_DAY));
+  // With nothing cut ("the slides for tomorrow's class") the day is whose the thing is, not when it is done.
+  const by = !own && (!w.got || BY_DAY.test(w.got) || DUE_BEFORE.test(w.f));
   const where = takePlace(w, ctx.places);
   if (explicit) w.take(/^[\s:]*(?:(?:for|to|pour|de|du temps pour)\s+)+/u);
   if (time && deadline) w.take(/,\s*work on it\s*$/u);
@@ -630,7 +646,10 @@ function extract(text: string, ctx: ParseContext): Parts {
   if (deadline?.time) p.dueAt = deadline.time;
   if (!time) {
     if (len) p.est = len;
-    if (deadline?.day || day) p.due = deadline?.day ?? day!;
+    // "Write the report tuesday, due friday": the day to do it, and the deadline.
+    const due = deadline?.day ?? (day && (deadline || labeled || recur || by) ? day : null);
+    if (due) p.due = due;
+    if (day && day !== due) p.hand = day;
     return p;
   }
   if (labeled) {
@@ -751,6 +770,8 @@ const SPENT = /^(?:(?:i\s+)?spent|j'ai\s+passe)\s+(.+?)\s+(?:on|sur)\s+(.+)$/u;
 const LENGTH_ON = /^(.+?)\s+(?:on|sur)\s+(.+)$/u;
 
 const create = (set: Record<string, unknown>) => ({ op: 'task.create' as const, set: set as { title: string } });
+/** A card put in a day's hand. */
+const inHand = (date: DayKey, id: string) => ({ op: 'day.update' as const, date, add: [id] });
 /** The day a time with no date is on: today, or tomorrow when it has already passed today (the day-start rule decides which calendar day "today" at 09:00 is). */
 function dayOfTime(at: string, ctx: ParseContext): DayKey {
   if (ctx.now === undefined) return ctx.today;
@@ -884,10 +905,16 @@ function command(text: string, f: string, ctx: ParseContext): HomeParse | 'no' {
   if ((m = SPENT.exec(f))) { const r = spent(last(m, 2), sub(m, 1)); if (r !== 'no') return r; }
   if ((m = LENGTH_ON.exec(f)) && lengthOnly(sub(m, 1))) { const r = spent(last(m, 2), sub(m, 1)); if (r !== 'no') return r; }
 
-  // Move: "move X to <day>", "reporter X à <jour>", "X → <day>". The day is whatever parses as one, from the right.
-  const moveTo = (q: string, to: string, soft = false): HomeParse | 'no' => {
+  // Move: "move X to <day>", "reporter X à <jour>", "X → <day>". The day is whatever parses as one, from the right. It changes the day the card
+  // has: its date, else its slot's, else the hand it is in. `by`: said as a deadline ("X is for monday").
+  const moveTo = (q: string, to: string, soft = false, by = false): HomeParse | 'no' => {
     const when = whenOnly(to, ctx);
-    return when ? aim('move', q, id => ({ op: 'task.update' as const, id, set: { due: when.due, ...(when.at ? { at: when.at } : {}) } }), soft) : 'no';
+    return when ? aim('move', q, id => {
+      const tk = ctx.tasks.find(x => x.id === id);
+      if (!by && tk?.slot && !tk.due && !tk.at) return { op: 'task.update' as const, id, set: { slot: { ...tk.slot, day: when.due, ...(when.at ? { at: when.at } : {}) } } };
+      if (!by && !when.at && !tk?.due && !tk?.at) return inHand(when.due, id);
+      return { op: 'task.update' as const, id, set: { due: when.due, ...(when.at ? { at: when.at } : {}) } };
+    }, soft) : 'no';
   };
   if ((m = MOVE.exec(f))) {
     const x = sub(m, 1), fx = fold(x);
@@ -897,7 +924,8 @@ function command(text: string, f: string, ctx: ParseContext): HomeParse | 'no' {
     }
   } else if ((m = ARROW.exec(f)) && whenOnly(sub(m, 2), ctx)) return moveTo(sub(m, 1), sub(m, 2));
   // Said as a fact, and only about a card that exists.
-  if ((m = MOVED.exec(f)) || (m = MOVE_FOR.exec(f)) || (m = MOVE_RATHER.exec(f))) { const r = moveTo(sub(m, 1), last(m, 2), true); if (r !== 'no') return r; }
+  if ((m = MOVE_FOR.exec(f))) { const r = moveTo(sub(m, 1), last(m, 2), true, true); if (r !== 'no') return r; }
+  if ((m = MOVED.exec(f)) || (m = MOVE_RATHER.exec(f))) { const r = moveTo(sub(m, 1), last(m, 2), true); if (r !== 'no') return r; }
   if ((m = MOVE_INSTEAD.exec(f))) {
     // "report tomorrow instead": the day is the longest end of the rest that reads as one.
     const ws = sub(m, 1).split(/\s+/);
@@ -930,8 +958,8 @@ const WAITING = /^(?:waiting\s+(?:for|on)(?!\s+you(?!\s+to)(?!\p{L}))|wait\s+for
 /** A title longer than this many words is not a card at all (a pasted paragraph): it opens the sheet, as it is. */
 const MAX_WORDS = 30;
 
-/** One thing: a command, or a new card. */
-function parseOne(input: string, ctx: ParseContext): HomeParse {
+/** One thing: a command, or a new card (`ref` names it in the change-set, for the hand it goes in). */
+function parseOne(input: string, ctx: ParseContext, ref = 'c1'): HomeParse {
   const text = stripLead(input.normalize('NFC')).replace(/(\d)\.$/u, '$1');
   const f = fold(text);
   const unknown = (reason: Unknown, prefill: Partial<Task> = draft(text)): HomeParse => ({ kind: 'unknown', reason, prefill });
@@ -971,7 +999,8 @@ function parseOne(input: string, ctx: ParseContext): HomeParse {
   if (p.where) prefill.where = p.where;
   if (flags.urgent) prefill.urgent = true;
   if (flags.important) prefill.important = true;
-  if (!p.title) return { kind: 'sheet', prefill };
+  const hand = p.hand ? { hand: p.hand } : {};
+  if (!p.title) return { kind: 'sheet', prefill, ...hand };
   /** The suit and the project the words point to (src/domain/guess.ts). */
   const sorted = (set: Record<string, unknown>) => {
     if (pj) { set.project = pj.project.id; set.suit = pj.project.suit; } else { const s = guessSuit(p.title, ctx.suits, ctx.history); if (s) set.suit = s; }
@@ -1000,12 +1029,13 @@ function parseOne(input: string, ctx: ParseContext): HomeParse {
 
   // A sentence, not a plain line: the words of a polite opening count ("I should probably … before the weekend" is one, as it always was).
   const long = words(p.title) + p.said + words(stripPrefix(input.normalize('NFC'))) - words(text) > PLAIN_WORDS;
-  if (words(p.title) > MAX_WORDS) return unknown('long', prefill);
+  if (words(p.title) > MAX_WORDS) return { ...unknown('long', prefill), ...hand };
   const set: Record<string, unknown> = { title: p.title };
   for (const k of ['due', 'dueAt', 'at', 'dur', 'slot', 'est', 'where', 'urgent', 'important'] as const) if (prefill[k] != null) set[k] = prefill[k];
   const starter = ctx.firstMove?.(p.title);
   if (starter) set.starter = starter;
-  return { kind: 'changes', cs: csOf([create(sorted(set))]), intent: 'add', title: p.title, ...(long ? { long: true as const } : {}), ...(p.clarify ? { clarify: [0] } : {}) };
+  const card = create(sorted(set));
+  return { kind: 'changes', cs: csOf(p.hand ? [{ ...card, ref }, inHand(p.hand, ref)] : [card]), intent: 'add', title: p.title, ...(long ? { long: true as const } : {}), ...(p.clarify ? { clarify: [0] } : {}) };
 }
 
 // ---------- several things in one line ----------
@@ -1091,17 +1121,23 @@ function pieces(text: string, today: DayKey): string[] {
 }
 
 /**
- * Read a line typed or dictated on Home. `changes` is one change-set the planner accepts (new cards, or a standing obligation;
- * done; move to a date; drop; a line for a card's note); `act` is the timer. A line that holds several things is read one thing
+ * Read a line typed or dictated on Home. `changes` is one change-set the planner accepts (new cards, with the hand of the day they are
+ * for, or a standing obligation; done; move to a day; drop; a line for a card's note); `act` is the timer. A line that holds several things is read one thing
  * at a time, and is one change-set if every one of them was read.
  */
 export function parseHome(input: string, ctx: ParseContext): HomeParse {
   const ps = pieces(input.normalize('NFC'), ctx.today);
   if (ps.length < 2) return parseOne(input.replace(/^[\s;]+|[\s;]+$/gu, ''), ctx);
-  const each = ps.map(x => parseOne(x, ctx));
-  const changes = each.flatMap(r => (r.kind === 'changes' ? r.cs.changes : []));
+  const each = ps.map((x, i) => parseOne(x, ctx, 'c' + (i + 1)));
+  // The cards in the order they were said, then each day's hand once: a second write of the same day would replace the first.
+  const changes: ChangeSet['changes'] = [], hands = new Map<DayKey, string[]>(), clarify: number[] = [];
+  for (const r of each) {
+    if (r.kind !== 'changes') continue;
+    for (const i of r.clarify ?? []) clarify.push(changes.length + i);
+    for (const ch of r.cs.changes) if (ch.op === 'day.update') hands.set(ch.date, [...(hands.get(ch.date) ?? []), ...(ch.add ?? [])]); else changes.push(ch);
+  }
   if (each.every(r => r.kind === 'changes')) {
-    const clarify = each.flatMap((r, i) => r.clarify ? [i] : []);
+    for (const [date, add] of hands) changes.push({ op: 'day.update', date, add });
     return { kind: 'changes', cs: csOf(changes), intent: 'several', title: '', ...(clarify.length ? { clarify } : {}) };
   }
   return { kind: 'unknown', reason: 'several', prefill: draft(stripLead(input.normalize('NFC'))) };

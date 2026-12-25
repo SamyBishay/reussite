@@ -1,6 +1,6 @@
 // Read-side helpers, ported from v1. They read the signals, so views that call them re-render.
 import { computed } from '@preact/signals';
-import { tasks, storedTasks, zones, sessions, projects, days, settings, today, pagePlace, viewAll, here, hereZone, decisions, places, stays, clockNow, addresses, people, type WithId } from './store';
+import { tasks, storedTasks, zones, sessions, projects, days, exchanges, settings, today, pagePlace, viewAll, here, hereZone, decisions, places, stays, clockNow, addresses, people, type WithId } from './store';
 import type { Task, Day, Session, Address, Person, Slot } from '../data/schema';
 import { dueState, slotState, slotsFor, eventMissed as eventMissedAt, deadlineGap, passedAppointments, type DueState, type SlotState, type Clock } from '../domain/slots';
 import { fit, predict, type Point, type Prediction } from '../domain/estimates';
@@ -11,7 +11,7 @@ import { minutesByTask, ratio as ratioOf } from '../domain/ratio';
 import { nudgesDue, waitingList } from '../domain/events';
 import { addDays } from '../domain/dates';
 import { fixedOnDay } from '../domain/agenda';
-import { greeting, type LineInput } from '../domain/greeting';
+import { fromTheBox, greeting, type LineInput } from '../domain/greeting';
 import { dayOrder, type DayOrder, type FixedItem } from '../domain/dayOrder';
 import { proposeDay, loadOf, type Proposal, type PropStep } from '../domain/propose';
 import { atOnDay, placeOfDay, wallOf } from '../domain/zone';
@@ -57,6 +57,8 @@ export const rawPlan = (k: string): string[] => L.rawPlan(days.value, k);
 /** A day's hand as cards: a chain is one card, its head in the place of the first of its steps on the list (src/domain/lists.ts). */
 export const planOf = (k: string) => L.planOf({ days: days.value, tasks: tasks.value }, k, chains.value);
 /** A day's cards: its list and its fixed-time items (src/domain/lists.ts). */
+/** The day whose hand a card is in. */
+export const handDay = (id: string) => L.ownerDay({ days: days.value, tasks: tasks.value }, id);
 export const dayCards = (k: string) => L.dayCards({ days: days.value, tasks: tasks.value }, k, chains.value);
 
 export const spent = computed(() => minutesByTask(sessions.value.values()));
@@ -142,7 +144,7 @@ export const deadlineGapOf = (tk: T): 'none' | 'late' | null => (blocked(tk) || 
  * list's): today's and the last fourteen days'. They are never carried; until answered they stay on their day.
  */
 export const appointmentsToAsk = (): { id: string; day: string }[] =>
-  passedAppointments(tasks.value.values(), x => x.due ?? L.ownerDay({ days: days.value, tasks: tasks.value }, x.id), clockNow3());
+  passedAppointments(tasks.value.values(), x => x.due ?? handDay(x.id), clockNow3());
 
 /**
  * The one order of a day (src/domain/dayOrder.ts), for Home's Start here, Today's card and list and the next-step bar: the day's open
@@ -247,9 +249,10 @@ export const timeOnDay = (k: string, hhmm: string): number => atOnDay(k, hhmm, s
 export const greetingNow = computed(() => {
   const k = today.value, o = dayOrderOf(k), first = o.order[0];
   // A fixed-time item whose time has passed is not a card played, nor one still to play: a day with only those has no list yet.
-  const planned = dayCards(k).filter(id => !o.missed.includes(id) && !isWaiting(id) && showsInArea('today', T(id)!)).length;
+  const hand = dayCards(k).filter(id => !o.missed.includes(id) && !isWaiting(id) && showsInArea('today', T(id)!));
+  const boxed = fromTheBox(exchanges.value.values(), k, T);
   return greeting({
-    closed: !!dayDoc(k)?.closed, planned, running: !!running(), hasFirst: !!first,
+    closed: !!dayDoc(k)?.closed, planned: hand.length, dealt: !!dayDoc(k)?.checkin || hand.some(id => !boxed.has(id)), running: !!running(), hasFirst: !!first,
   });
 });
 
@@ -259,7 +262,7 @@ export const clockHHMM = (): string => wallOf(clockNow.value, hereZone.value);
 export const dueStateOf = (due: string, dueAt?: string | null, k: string = today.value): DueState => dueState(due, dueAt, k, clockHHMM(), settings.value.dayStart);
 /** Is this step an event whose time has passed and that is not done? (Its day is its due date, else the list it is on.) */
 export const eventMissed = (tk: Task & { id: string }): boolean =>
-  tk.status === 'open' && !!tk.at && eventMissedAt(tk.due ?? L.ownerDay({ days: days.value, tasks: tasks.value }, tk.id), tk.at, tk.dur, today.value, clockHHMM(), settings.value.dayStart);
+  tk.status === 'open' && !!tk.at && eventMissedAt(tk.due ?? handDay(tk.id), tk.at, tk.dur, today.value, clockHHMM(), settings.value.dayStart);
 /** Where a step's slot stands against the clock: ahead, now or passed. */
 export const slotStateOf = (s: Slot, k: string = today.value): SlotState => slotState(s, k, clockHHMM(), settings.value.dayStart);
 

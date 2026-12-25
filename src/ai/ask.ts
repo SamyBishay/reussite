@@ -177,7 +177,7 @@ export async function askCapture(body: CaptureRequest, o: Pick<AskOptions, 'sign
   const base = relayBase();
   if (!captureOn.value || !base) return fail('off');
   const req: AiRequest = {
-    provider: 'openai', url: base + CAPTURE_PATH, model: CAPTURE_MODEL, system: capturePrompt(body.day, body.now), user: body.text,
+    provider: 'openai', url: base + CAPTURE_PATH + '?hands', model: CAPTURE_MODEL, system: capturePrompt(body.day, body.now), user: body.text,
     headers: { 'content-type': 'application/json' }, body: { ...body },
   };
   if (!(await mayShow(req, 'capture', [])) || o.signal?.aborted) return fail('cancelled');

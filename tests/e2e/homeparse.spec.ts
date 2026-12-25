@@ -10,11 +10,14 @@ const say = async (page: Page, text: string) => {
   await input(page).fill(text);
   await input(page).press('Enter');
 };
-const tasks = (page: Page) => page.evaluate(() => new Promise<Record<string, any>[]>((res, rej) => {
+const rows = (page: Page, table: string) => page.evaluate(name => new Promise<Record<string, any>[]>((res, rej) => {
   const open = indexedDB.open('reussite');
   open.onerror = () => rej(open.error);
-  open.onsuccess = () => { const all = open.result.transaction('tasks').objectStore('tasks').getAll(); all.onsuccess = () => res(all.result); };
-}));
+  open.onsuccess = () => { const all = open.result.transaction(name).objectStore(name).getAll(); all.onsuccess = () => res(all.result); };
+}), table);
+const tasks = (page: Page) => rows(page, 'tasks');
+/** A card typed with a day is in that day's hand, with no deadline. */
+const inHand = async (page: Page, card: Record<string, any>) => { expect(card.due).toBeNull(); expect((await rows(page, 'days')).filter(d => d.plan?.includes(card.id))).toHaveLength(1); };
 const find = async (page: Page, title: string) => (await tasks(page)).find(t => t.title === title && !t._del);
 const made = async (page: Page, title: string) => { await expect.poll(async () => !!(await find(page, title)), title).toBe(true); return (await find(page, title))!; };
 
@@ -55,7 +58,7 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     const rent = await made(page, L.rentTitle);
     expect(rent.suit).toBe('D');
     expect(rent.starter).toBe(L.rentMove);
-    expect(rent.due).toBeTruthy();
+    await inHand(page, rent);
     await expect(page.getByTestId('home-line')).toHaveText(L.created + L.rentTitle);
     await noSideways(page, 'Home, a card made');
 
@@ -63,12 +66,12 @@ for (const [w, h] of PHONES) for (const lang of LANGS) {
     await say(page, L.two);
     const review = page.getByTestId('review');
     await expect(review).toBeVisible();
-    await expect(review.getByTestId('chg')).toHaveCount(2);
+    await expect(review.getByTestId('chg')).toHaveCount(3); // the two cards, and Friday's hand
     await noSideways(page, 'review of two cards');
     await page.getByTestId('apply-changes').click();
     await expect(review).toBeHidden();
     for (const t of L.twoTitles) await made(page, t);
-    expect((await find(page, L.twoTitles[1]))!.due).toBeTruthy();
+    await inHand(page, (await find(page, L.twoTitles[1]))!);
 
     // A long sentence is a card at once, with no AI.
     await say(page, L.long);

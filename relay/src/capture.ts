@@ -1,7 +1,7 @@
 // POST /v1/capture: notes in, proposed cards out (docs/dev/assisted-parsing.md). Workers AI runs the model on the owner's
 // account, for everyone, with no key and no sign-in. So: only the app's origins, one fixed prompt, a limit per address and a
 // day's total kept under the free allowance. The notes are held only for the call: never stored, never logged.
-import { captureRequestSchema, capturePrompt, readCapture, CAPTURE_LIMIT, CAPTURE_MODEL } from '../../src/ai/capture';
+import { captureRequestSchema, capturePrompt, readCapture, CAPTURE_LIMIT, CAPTURE_MODEL, type Captured } from '../../src/ai/capture';
 import { extractJson } from '../../src/ai/json';
 import type { Env } from './env';
 import { fail, json, readJson } from './http';
@@ -20,6 +20,10 @@ const use = (env: Env, day: number, n: number) =>
 
 /** Cloudflare's own "the free allocation is used" (error 4006). */
 const spent = (e: unknown) => /\b4006\b|daily free allocation/i.test(String((e as Error)?.message ?? e));
+
+/** An app from before 2026-12-25 does not send `?hands` and refuses a card with `day`: it gets the day as the deadline it used to be. */
+const answer = (req: Request, { cards }: Captured) =>
+  json({ cards: new URL(req.url).searchParams.has('hands') ? cards : cards.map(({ day, ...c }) => (day && !c.due ? { ...c, due: day } : c)) });
 
 async function within<T>(ms: number, work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -60,7 +64,7 @@ export async function handleCapture(req: Request, env: Env, wait = 10_000): Prom
       const choice = r.choices?.[0], content = choice?.message?.content;
       // A reply cut at the limit is not all of the notes.
       const cards = typeof content === 'string' && choice?.finish_reason !== 'length' ? readCapture(extractJson(content)) : null;
-      if (cards) return json(cards);
+      if (cards) return answer(req, cards);
     } catch (e) {
       if (spent(e)) { used = captureNeurons(env); return fail('used_up', 429); }
     } finally {

@@ -20,14 +20,15 @@ const ctx: ParseContext = {
 };
 const run = (text: string, c: ParseContext = ctx): HomeParse => parseHome(text, c);
 
-/** The `set` of the one task.create the line makes. */
+/** The `set` of the one card the line makes, with the day whose `hand` it goes in, if any. */
 function made(text: string, c: ParseContext = ctx): Record<string, unknown> {
   const r = run(text, c);
   if (r.kind !== 'changes') throw new Error(text + ' → ' + r.kind);
-  expect(r.cs.changes).toHaveLength(1);
-  const ch = r.cs.changes[0]!;
-  if (ch.op !== 'task.create') throw new Error(text + ' → ' + ch.op);
-  return ch.set as Record<string, unknown>;
+  const [ch, day] = r.cs.changes;
+  expect(r.cs.changes).toHaveLength(day ? 2 : 1);
+  if (ch?.op !== 'task.create') throw new Error(text + ' → ' + ch?.op);
+  if (day) expect(day).toEqual({ op: 'day.update', date: expect.any(String), add: [ch.ref] });
+  return { ...ch.set, ...(day?.op === 'day.update' ? { hand: day.date } : {}) };
 }
 const only = (text: string) => { const r = run(text); if (r.kind !== 'changes') throw new Error(text + ' → ' + r.kind); return r.cs.changes[0]!; };
 
@@ -37,8 +38,8 @@ describe('the key phrases', () => {
     expect(r).toMatchObject({ kind: 'changes', intent: 'standing', title: 'Choir, Hill House 602' });
     expect((r as { cs: { changes: unknown[] } }).cs.changes).toEqual([{ op: 'task.create', set: { title: 'Choir, Hill House 602', template: true, weekdays: [1], at: '19:00' } }]);
   });
-  it('R: call the bank tomorrow, 10 min is one step due tomorrow with an estimate of 10', () => {
-    expect(made('R: call the bank tomorrow, 10 min')).toEqual({ title: 'Call the bank', due: '2026-10-21', est: 10 });
+  it('R: call the bank tomorrow, 10 min is one step in tomorrow’s hand with an estimate of 10', () => {
+    expect(made('R: call the bank tomorrow, 10 min')).toEqual({ title: 'Call the bank', hand: '2026-10-21', est: 10 });
   });
   it('chorale tous les lundis 19h à Hill House 602 is the same in French', () => {
     expect(made('chorale tous les lundis 19h à Hill House 602')).toEqual({ title: 'Chorale, Hill House 602', template: true, weekdays: [1], at: '19:00' });
@@ -59,11 +60,9 @@ describe('dates', () => {
     ['email Alex tonight', '2026-10-20'],
     ['send photos friday', '2026-10-23'],
     ['envoyer les photos vendredi', '2026-10-23'],
-    ['envoyer les photos pour le vendredi', '2026-10-23'],
     ['send photos on tuesday', '2026-10-27'],
     ['send photos next monday', '2026-10-26'],
     ['envoyer photos lundi prochain', '2026-10-26'],
-    ['send photos by fri', '2026-10-23'],
     ['send photos on sun', '2026-10-25'],
     ['pay rent 26/10', '2026-10-26'],
     ['pay rent 5/11', '2026-11-05'],
@@ -81,8 +80,16 @@ describe('dates', () => {
     ['call the bank in 3 days', '2026-10-23'],
     ['appeler la banque dans 2 semaines', '2026-11-03'],
     ['appeler la banque dans 2 mois', '2026-12-20'],
-  ])('%s → due %s', (text, due) => {
-    expect(made(text).due).toBe(due);
+  ])('%s → the hand of %s', (text, day) => {
+    expect(made(text)).toMatchObject({ hand: day });
+    expect(made(text)).not.toHaveProperty('due');
+  });
+  it.each([
+    ['envoyer les photos pour le vendredi', '2026-10-23'],
+    ['send photos by fri', '2026-10-23'],
+  ])('%s → due %s, and in no hand', (text, due) => {
+    expect(made(text)).toMatchObject({ due });
+    expect(made(text)).not.toHaveProperty('hand');
   });
   it('takes the date out of the title', () => {
     expect(made('send the photos on tuesday').title).toBe('Send the photos');
@@ -95,11 +102,11 @@ describe('dates', () => {
   });
   it('reads a weekday the same way across the clock change', () => {
     const c = { ...ctx, today: '2026-10-24' }; // Saturday; the clocks go back overnight
-    expect(made('call the bank tomorrow', c).due).toBe('2026-10-25');
-    expect(made('call the bank monday', c).due).toBe('2026-10-26');
-    expect(made('call the bank in 2 days', c).due).toBe('2026-10-26');
-    expect(made('call the bank in 1 month', c).due).toBe('2026-11-24');
-    expect(made('call the bank saturday', c).due).toBe('2026-10-31');
+    expect(made('call the bank tomorrow', c).hand).toBe('2026-10-25');
+    expect(made('call the bank monday', c).hand).toBe('2026-10-26');
+    expect(made('call the bank in 2 days', c).hand).toBe('2026-10-26');
+    expect(made('call the bank in 1 month', c).hand).toBe('2026-11-24');
+    expect(made('call the bank saturday', c).hand).toBe('2026-10-31');
   });
 });
 
@@ -189,7 +196,7 @@ describe('times and lengths', () => {
 describe('places', () => {
   it('a place the person has becomes where', () => {
     expect(made('reply to the landlord at home')).toEqual({ title: 'Reply to the landlord', where: 'pl1' });
-    expect(made('return books at the city library tomorrow')).toEqual({ title: 'Return books', where: 'pl2', due: '2026-10-21' });
+    expect(made('return books at the city library tomorrow')).toEqual({ title: 'Return books', where: 'pl2', hand: '2026-10-21' });
     expect(made('rendre les livres à la city library')).toEqual({ title: 'Rendre les livres', where: 'pl2' });
   });
   it('another place stays in the title, after a time', () => {
@@ -261,13 +268,13 @@ describe('plain lines and prefixes', () => {
     expect(made('R : call mum')).toEqual({ title: 'Call mum' });
     expect(made('add buy milk')).toEqual({ title: 'Buy milk' });
     expect(made('ajouter: acheter du lait')).toEqual({ title: 'Acheter du lait' });
-    expect(made('remind me to call mum tomorrow')).toEqual({ title: 'Call mum', due: '2026-10-21' });
-    expect(made('rappelle-moi de payer le loyer vendredi')).toEqual({ title: 'Payer le loyer', due: '2026-10-23' });
+    expect(made('remind me to call mum tomorrow')).toEqual({ title: 'Call mum', hand: '2026-10-21' });
+    expect(made('rappelle-moi de payer le loyer vendredi')).toEqual({ title: 'Payer le loyer', hand: '2026-10-23' });
   });
   it('lets go of a word left hanging', () => {
     expect(made('send the photos by tomorrow')).toEqual({ title: 'Send the photos', due: '2026-10-21' });
     expect(made('envoyer les photos pour demain')).toEqual({ title: 'Envoyer les photos', due: '2026-10-21' });
-    expect(made('tomorrow: call the bank')).toEqual({ title: 'Call the bank', due: '2026-10-21' });
+    expect(made('tomorrow: call the bank')).toEqual({ title: 'Call the bank', hand: '2026-10-21' });
   });
   it('a title of more than eight words is still a card, marked long (with an AI on, Home asks it instead); past thirty words it opens the sheet', () => {
     const eight = 'one two three four five six seven eight';
@@ -276,15 +283,16 @@ describe('plain lines and prefixes', () => {
     expect(made(eight)).toEqual({ title: 'One two three four five six seven eight' });
     const r = run('Open Doctolib and book the dentist for a cleaning appointment in the spring');
     expect(r).toMatchObject({ kind: 'changes', intent: 'add', long: true, title: 'Open Doctolib and book the dentist for a cleaning appointment in the spring' });
-    expect(made('Open Doctolib and book the dentist for a cleaning appointment tomorrow')).toEqual({ title: 'Open Doctolib and book the dentist for a cleaning appointment', due: '2026-10-21' });
+    expect(made('Open Doctolib and book the dentist for a cleaning appointment tomorrow')).toEqual({ title: 'Open Doctolib and book the dentist for a cleaning appointment', hand: '2026-10-21' });
     // "Next month" is a day now: the first of it.
-    expect(made('Open Doctolib and book the dentist for a cleaning appointment next month')).toEqual({ title: 'Open Doctolib and book the dentist for a cleaning appointment', due: '2026-11-01' });
+    expect(made('Open Doctolib and book the dentist for a cleaning appointment next month')).toEqual({ title: 'Open Doctolib and book the dentist for a cleaning appointment', hand: '2026-11-01' });
     const para = Array.from({ length: 31 }, (_, i) => 'word' + i).join(' ');
     expect(run(para)).toMatchObject({ kind: 'unknown', reason: 'long' });
   });
   it('only a time or a date opens the sheet with no title', () => {
     expect(run('19:00')).toEqual({ kind: 'sheet', prefill: { title: '', at: '19:00', due: '2026-10-20' } });
-    expect(run('tomorrow')).toEqual({ kind: 'sheet', prefill: { title: '', due: '2026-10-21' } });
+    expect(run('tomorrow')).toEqual({ kind: 'sheet', prefill: { title: '' }, hand: '2026-10-21' });
+    expect(run('by tomorrow')).toEqual({ kind: 'sheet', prefill: { title: '', due: '2026-10-21' } });
   });
 });
 
@@ -309,14 +317,19 @@ describe('done, move and drop', () => {
     expect(op('drop the dentist')).toEqual({ op: 'task.drop', id: 't1' });
   });
   it('move', () => {
-    expect(op('move rent to Friday')).toEqual({ op: 'task.update', id: 't2', set: { due: '2026-10-23' } });
-    expect(op('reporter rent à vendredi')).toEqual({ op: 'task.update', id: 't2', set: { due: '2026-10-23' } });
-    expect(op('déplacer rent au 26/10')).toEqual({ op: 'task.update', id: 't2', set: { due: '2026-10-26' } });
-    expect(op('rent → friday')).toEqual({ op: 'task.update', id: 't2', set: { due: '2026-10-23' } });
-    expect(op('rent -> demain')).toEqual({ op: 'task.update', id: 't2', set: { due: '2026-10-21' } });
+    // Into that day's hand: the card has no date of its own.
+    const to = (id: string, date: string) => ({ op: 'day.update', date, add: [id] });
+    expect(op('move rent to Friday')).toEqual(to('t2', '2026-10-23'));
+    expect(op('reporter rent à vendredi')).toEqual(to('t2', '2026-10-23'));
+    expect(op('déplacer rent au 26/10')).toEqual(to('t2', '2026-10-26'));
+    expect(op('rent → friday')).toEqual(to('t2', '2026-10-23'));
+    expect(op('rent -> demain')).toEqual(to('t2', '2026-10-21'));
+    expect(op('push call the agency to the day after tomorrow')).toEqual(to('t4', '2026-10-22'));
+    expect(op('postpone call the agency to monday')).toEqual(to('t4', '2026-10-26'));
     expect(op('move rent to tomorrow 10:00')).toEqual({ op: 'task.update', id: 't2', set: { due: '2026-10-21', at: '10:00' } });
-    expect(op('push call the agency to the day after tomorrow')).toEqual({ op: 'task.update', id: 't4', set: { due: '2026-10-22' } });
-    expect(op('postpone call the agency to monday')).toEqual({ op: 'task.update', id: 't4', set: { due: '2026-10-26' } });
+    // A card with a date changes its date.
+    const dated = parseHome('move rent to Friday', { ...ctx, tasks: ctx.tasks.map(t => ({ ...t, due: '2026-10-21' })) });
+    expect(dated.kind === 'changes' && dated.cs.changes).toEqual([{ op: 'task.update', id: 't2', set: { due: '2026-10-23' } }]);
   });
   it('a move to something that is not a day is just a line', () => {
     expect(made('move boxes to the garage')).toEqual({ title: 'Move boxes to the garage' });
@@ -436,18 +449,24 @@ describe('what planChanges does with it', () => {
   };
 
   it.each([
-    'choir every Monday 19:00 at Hill House 602', 'R: call the bank tomorrow, 10 min', 'chorale tous les lundis 19h à Hill House 602',
-    'dentist 14:30 at home', 'call the bank', 'done call the dentist', 'move rent to Friday', 'drop the games', 'read 1h tomorrow',
+    'choir every Monday 19:00 at Hill House 602', 'R: call the bank by tomorrow, 10 min', 'chorale tous les lundis 19h à Hill House 602',
+    'dentist 14:30 at home', 'call the bank', 'done call the dentist', 'move rent to Friday', 'drop the games', 'read 1h',
   ])('accepts %s as exactly one change', text => {
     const { p } = plan(text);
     expect(p.items).toHaveLength(1);
     expect(p.skipped).toBe(0);
   });
-  it('an add, a done and a move are low-risk; a drop is not', () => {
-    expect(plan('call the bank tomorrow').low).toBe(true);
+  it('a card for a day is the card and its place in that day’s hand: two changes, which nothing but Home applies at once', () => {
+    const { p, low } = plan('call the bank tomorrow');
+    expect(p.items.map(i => i.target)).toEqual(['task', 'day']);
+    expect(p.items[1]!.ops).toEqual([{ t: 'day', k: '2026-10-21', patch: { plan: [expect.stringContaining('c1')] } }]);
+    expect(low).toBe(false);
+    expect(plan('move rent to Friday').low).toBe(false);
+  });
+  it('an add, a done and a move of a time are low-risk; a drop is not', () => {
+    expect(plan('call the bank by tomorrow').low).toBe(true);
     expect(plan('choir every Monday 19:00').low).toBe(true);
     expect(plan('done call the dentist').low).toBe(true);
-    expect(plan('move rent to Friday').low).toBe(true);
     expect(plan('move rent to Friday 10:00').low).toBe(true);
     expect(plan('drop the games').low).toBe(false);
   });

@@ -18,11 +18,13 @@ const period = z.strictObject({ day: z.iso.date(), at: time, dur: z.int().min(5)
 const card = z.strictObject({
   title: z.string().trim().min(1).max(240),
   appointment: period.optional(), slot: period.optional(),
+  /** The day to do it, with no clock time: that day's hand. */
+  day: z.iso.date().optional(),
   due: z.iso.date().optional(), dueAt: time.optional(),
   est: z.int().min(1).max(600).optional(),
 });
 export const captureSchema = z.strictObject({ cards: z.array(card).max(80) }).refine(({ cards }) => cards.every(c =>
-  (!c.dueAt || c.due) && !(c.appointment && (c.slot || c.due || c.dueAt))));
+  (!c.dueAt || c.due) && !(c.day && (c.appointment || c.slot)) && !(c.appointment && (c.slot || c.due || c.dueAt))));
 export type Captured = z.infer<typeof captureSchema>;
 export const captureRequestSchema = z.strictObject({ text: z.string().trim().min(1).max(CAPTURE_LIMIT), day: z.iso.date(), now: time });
 
@@ -44,12 +46,12 @@ Now: ${cal[0]!.replace(' (today)', '')}, ${now}. Calendar: ${cal.join(', ')}. Ta
 Reply with JSON only: {"cards":[{"title":text,"kind":"task"|"appointment"|"work","day":"YYYY-MM-DD","at":"HH:MM","minutes":number,"due":"YYYY-MM-DD","dueAt":"HH:MM"}]}. Leave out what the notes do not say. Never invent a time.
 - appointment: something with other people or a fixed event at a clock time (meeting, dentist, train, class, concert). day and at.
 - work: the person sets aside a clock time to do a task. day and at.
-- task: anything else. If it has a day, or must be finished by then, put it in due (dueAt only if a clock time is given).
+- task: anything else. A day to do it goes in day. A day it must be finished by (by, before, for, due) goes in due (dueAt only if a clock time is given).
 - minutes: how long it takes, as a number. "14h-15h30" is 90.
-- One task with both a work time and a deadline is one card: kind work, with due.
+- One task with both a day or a work time and a deadline is one card, with day and due.
 - A day that tells what already happened gives no date.
 Example: "Write notes Tuesday 10-11, send by Friday noon. Lunch with Bo Monday 12:30, buy stamps tomorrow, call Eve 10 min" with Monday 2026-01-05 next:
-{"cards":[{"title":"Write notes","kind":"work","day":"2026-01-06","at":"10:00","minutes":60,"due":"2026-01-09","dueAt":"12:00"},{"title":"Lunch with Bo","kind":"appointment","day":"2026-01-05","at":"12:30"},{"title":"Buy stamps","kind":"task","due":"2026-01-04"},{"title":"Call Eve","kind":"task","minutes":10}]}`;
+{"cards":[{"title":"Write notes","kind":"work","day":"2026-01-06","at":"10:00","minutes":60,"due":"2026-01-09","dueAt":"12:00"},{"title":"Lunch with Bo","kind":"appointment","day":"2026-01-05","at":"12:30"},{"title":"Buy stamps","kind":"task","day":"2026-01-04"},{"title":"Call Eve","kind":"task","minutes":10}]}`;
 }
 
 const text = (x: unknown) => (typeof x === 'string' ? x : '');
@@ -75,19 +77,27 @@ export function readCapture(json: unknown): Captured | null {
       // A card holds an appointment or a deadline, not both.
       return c.kind === 'appointment' && !deadline ? { title: c.title, appointment: when } : present({ title: c.title, slot: when, ...due });
     }
-    return present({ title: c.title, ...(deadline ? due : { due: day }), est: minutesOf(c.minutes, 1, 600) });
+    return present({ title: c.title, day, ...(deadline ? due : {}), est: minutesOf(c.minutes, 1, 600) });
   });
   const r = captureSchema.safeParse({ cards });
   return r.success ? r.data : null;
 }
 
+/** The cards as creates, then each day's hand once, as Home's parser has them (`parseHome`). */
 export function captureChanges({ cards }: Captured): ChangeSet {
-  return { v: 1, note: '', bad: 0, changes: cards.map(({ title, appointment, slot, ...rest }) => ({
-    op: 'task.create',
-    set: {
-      title, ...rest,
-      ...(appointment ? { due: appointment.day, at: appointment.at, dur: appointment.dur } : {}),
-      ...(slot ? { slot: { ...slot, dur: slot.dur ?? 30 } } : {}),
-    },
-  })) };
+  const hands = new Map<string, string[]>();
+  const changes: ChangeSet['changes'] = cards.map(({ title, appointment, slot, day, ...rest }, i) => {
+    const ref = 'c' + (i + 1);
+    if (day) hands.set(day, [...(hands.get(day) ?? []), ref]);
+    return {
+      op: 'task.create', ...(day ? { ref } : {}),
+      set: {
+        title, ...rest,
+        ...(appointment ? { due: appointment.day, at: appointment.at, dur: appointment.dur } : {}),
+        ...(slot ? { slot: { ...slot, dur: slot.dur ?? 30 } } : {}),
+      },
+    };
+  });
+  for (const [date, add] of hands) changes.push({ op: 'day.update', date, add });
+  return { v: 1, note: '', bad: 0, changes };
 }

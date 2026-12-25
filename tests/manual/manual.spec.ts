@@ -301,6 +301,7 @@ for (const lang of LANGS) for (const theme of THEMES) {
       await page.getByTestId('home-input').fill(lang === 'fr' ? 'appeler la banque demain' : 'call the bank tomorrow');
       await page.getByTestId('home-send').click();
       await expect(page.getByTestId('home-line')).toBeVisible();
+      await expect(page.locator('.toast')).toHaveCount(0); // what an earlier picture's step said has gone
       await shot(page, 'home');
 
       // The close of the day (celebrations are off, so it is the summary): the pillars played, the bar that moved, tomorrow's first step.

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createDoc, db, exchanges, sessions, settings, start, tasks, update } from './store';
+import { createDoc, db, days, exchanges, sessions, settings, start, tasks, update } from './store';
 import { withDefaults } from '../data/settings';
 import { setKey } from '../ai/ask';
 import { setLocal } from '../data/db';
@@ -30,6 +30,7 @@ afterEach(async () => {
   for (const x of [...exchanges.value.values()]) await db.table_('exchanges').delete(x.id);
   for (const x of [...tasks.value.values()]) await db.table_('tasks').delete(x.id);
   for (const x of [...sessions.value.values()]) await db.table_('sessions').delete(x.id);
+  for (const x of [...days.value.values()]) await db.table_('days').delete(x.id);
   await settle();
 });
 
@@ -191,13 +192,43 @@ describe('a line typed on Home', () => {
   });
 
   it('a move to a date is low-risk and applies at once', async () => {
-    await step('a', 'Pay the rent');
+    await step('a', 'Pay the rent', { due: '2030-12-30' });
     await settle();
     await submitHome('move pay the rent to 2031-01-05');
     await settle();
     // (an ISO date reads as a date)
     expect(tasks.value.get('a')!.due).toBe('2031-01-05');
     expect(receiptLine(only())).toBe('Moved “Pay the rent”');
+  });
+
+  const hand = (k: string) => (days.value.get(k)?.plan ?? []).map(id => tasks.value.get(id)?.title).filter(Boolean);
+  it('a card for a day goes in that day’s hand at once, one change; Undo takes back the card and its place in the hand', async () => {
+    expect(await submitHome('buy bread 2031-01-05')).toBe(true);
+    await settle();
+    const c = [...tasks.value.values()][0]!;
+    expect(c).toMatchObject({ title: 'Buy bread', due: null });
+    expect(hand('2031-01-05')).toEqual(['Buy bread']);
+    expect(only().turns).toMatchObject([{ kind: 'add', n: 1 }]);
+    expect(homeLine.value).toEqual({ kind: 'created', title: 'Buy bread', id: c.id, n: 1 });
+    await undoExchange(only().id);
+    await settle();
+    expect(tasks.value.size).toBe(0);
+    expect(days.value.get('2031-01-05')!.plan).toEqual([]);
+  });
+  it('and so does the Undo of a move, when another card has joined that hand since', async () => {
+    await step('a', 'Sort the photos');
+    await step('b', 'Water the plants');
+    await settle();
+    await submitHome('move sort the photos to 2031-01-05');
+    await settle();
+    expect(hand('2031-01-05')).toEqual(['Sort the photos']);
+    expect(receiptLine(only())).toBe('Moved “Sort the photos”');
+    await update('days', '2031-01-05', { plan: ['a', 'b'] });
+    await settle();
+    await undoExchange(only().id);
+    await settle();
+    expect(hand('2031-01-05')).toEqual(['Water the plants']);
+    expect(tasks.value.get('a')).toMatchObject({ status: 'open' });
   });
 
   it('a drop opens the review and writes nothing until it is applied', async () => {
@@ -270,7 +301,7 @@ describe('Undo long after', () => {
     await submitHome('call the bank');
     await settle();
     const id = [...tasks.value.values()].find(x => x.title === 'Call the bank')!.id;
-    await submitHome('move call the bank to friday');
+    await submitHome('move call the bank to friday 10:00');
     await settle();
     expect(tasks.value.get(id)!.due).toBeTruthy();
     expect(only().changes).toHaveLength(2);

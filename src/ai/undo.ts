@@ -7,6 +7,7 @@ import { isMetaKey } from '../data/doc';
 import { parse } from '../data/hlc';
 import { DEFAULT_SETTINGS } from '../data/settings';
 import { copyId } from '../domain/standing';
+import { putInHand } from '../domain/hands';
 
 type Fields = Record<string, unknown>;
 /** A stored document as the log needs it: its fields, and the clock of each. */
@@ -35,7 +36,8 @@ export class UndoLog {
   private stamp(u: UndoDoc, at: string | undefined) { if (at && (!u.at || at > u.at)) u.at = at; }
 
   created(c: Collection, id: string, doc?: Doc): void {
-    const u = this.mark(c, id, { c, id, created: true });
+    // A day made with a hand keeps what was put in it, for an Undo after the hand has changed (`handWithout`).
+    const u = this.mark(c, id, { c, id, created: true, ...(c === 'days' && Array.isArray(doc?.plan) ? { fields: { plan: { was: [], now: doc.plan } } } : {}) });
     if (doc) for (const h of Object.values(doc._hlc)) this.stamp(u, h);
   }
   removed(c: Collection, id: string): void { this.mark(c, id, { c, id, removed: true }); }
@@ -83,6 +85,12 @@ type Live = Fields & { _hlc?: Record<string, string> };
 const emptied = (c: Collection, k: string, v: unknown): unknown => (c === 'meta' ? (DEFAULT_SETTINGS as unknown as Fields)[k] ?? null : Array.isArray(v) ? [] : null);
 const standsForItself = (c: Collection) => c === 'days' || c === 'meta';
 
+/** A hand changed since the change-set: only the cards it put there come out, and the rest stays. Null when none of them is in it any more. */
+function handWithout(d: UndoDoc, hand: unknown): string[] | null {
+  const put = new Set(d.c === 'days' ? putInHand(d) : []);
+  return Array.isArray(hand) && hand.some(id => put.has(id)) ? hand.filter(id => !put.has(id)) : null;
+}
+
 /** A day of a series called off by making its copy dropped (`skippedCopy`). The copy's id is the day's too: undone, it is the day's open card, not a tombstone. */
 const calledOff = (d: UndoDoc, cur: Fields, made: ReadonlySet<string>) =>
   d.c === 'tasks' && cur.status === 'dropped' && typeof cur.from === 'string' && d.id === copyId(cur.from, String(cur.due)) && !made.has('tasks/' + cur.from);
@@ -103,7 +111,7 @@ function since(at: string | undefined, cur: Live): string[] {
  * tombstone); each step is planned on what the steps before it leave. Something created is tombstoned
  * (never hard-deleted), but only if nothing was written to it since and nothing else refers to it:
  * otherwise it stays, and the fields written since count as kept. A field is put back only if it
- * still holds what the change-set wrote. A timer the change-set stopped is started again only within
+ * still holds what the change-set wrote; a day's hand changed since loses only the cards the change-set put in it. A timer the change-set stopped is started again only within
  * FRESH_MS of it; after that `started` stays empty and the session that saved the timer's time stays.
  * A document removed by the change-set stays removed: a tombstone has no way back. That is why a day, the settings
  * and a called-off day of a series, which are written again under the same id, are never tombstoned (`emptied`, `calledOff`).
@@ -124,7 +132,7 @@ export function undoWrites(docs: UndoDoc[], get: (c: Collection, id: string) => 
     if (d.created) {
       if (!cur) continue;
       if (d.c === 'sessions' && timed.has(String(cur.taskId))) continue;
-      const later = since(lastAt.get(key), cur);
+      let later = since(lastAt.get(key), cur);
       if (standsForItself(d.c)) {
         const node = d.at && parse(d.at).node; // a field from another device, merged in since, is not this change-set's
         const patch: Fields = {};
@@ -134,6 +142,8 @@ export function undoWrites(docs: UndoDoc[], get: (c: Collection, id: string) => 
           if (node && by && parse(by).node !== node) continue;
           if (!same(v, emptied(d.c, k, v))) patch[k] = emptied(d.c, k, v);
         }
+        const hand = later.includes('plan') ? handWithout(d, cur.plan) : null;
+        if (hand) { patch.plan = hand; later = later.filter(k => k !== 'plan'); }
         const any = Object.keys(patch).length > 0;
         if (any) view.set(key, { ...cur, ...patch });
         if (any || later.length) out.push({ c: d.c, id: d.id, ...(any ? { patch } : {}), ...(later.length ? { kept: later } : {}) });
@@ -148,7 +158,8 @@ export function undoWrites(docs: UndoDoc[], get: (c: Collection, id: string) => 
     const kept: string[] = [];
     for (const [k, f] of Object.entries(d.fields)) {
       if (k === 'started' && f.was != null && timed.has(d.id)) continue;
-      if (same(cur[k], f.now)) patch[k] = f.was; else kept.push(k);
+      const hand = k === 'plan' && !same(cur[k], f.now) ? handWithout(d, cur[k]) : null;
+      if (hand) patch[k] = hand; else if (same(cur[k], f.now)) patch[k] = f.was; else kept.push(k);
     }
     if (Object.keys(patch).length) view.set(key, { ...cur, ...patch }); // its clocks stay: the write is the undo's own
     if (Object.keys(patch).length || kept.length) out.push({ c: d.c, id: d.id, ...(Object.keys(patch).length ? { patch } : {}), ...(kept.length ? { kept } : {}) });

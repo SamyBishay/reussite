@@ -16,9 +16,12 @@ import { rankOf } from './sheetBase';
 import { openTask } from './taskSheet';
 
 // ---------- moving a step ----------
-/** Matrix (every move but the Calendar's): to another quadrant, or to another day or off today. Calendar: plan it on a day, or make a day its due date. */
-export function openMove(id: string, mode: 'matrix' | 'calendar' = 'matrix') {
-  openSheet(<MoveSheet key={'move' + id + mode} id={id} mode={mode} />);
+/**
+ * Matrix (every move but the Calendar's): to another quadrant, or to another day or off today. Calendar: plan it on a day, or make a day its due date.
+ * `hand`: the day whose hand Home's box has just put the card in, to correct. Due on… then takes it off that hand: the day was a deadline.
+ */
+export function openMove(id: string, mode: 'matrix' | 'calendar' = 'matrix', hand?: string) {
+  openSheet(<MoveSheet key={'move' + id + mode} id={id} mode={mode} hand={hand} />);
 }
 /** Drop on a quadrant: the move sets the two ticks, at once. */
 export function moveToQuadrant(id: string, q: Quadrant) {
@@ -27,7 +30,7 @@ export function moveToQuadrant(id: string, q: Quadrant) {
   void patchTask(id, moveTo(q).patch);
   toast(t('movedTo', { q: quadName(q) }));
 }
-function MoveSheet({ id, mode }: { id: string; mode: 'matrix' | 'calendar' }) {
+function MoveSheet({ id, mode, hand }: { id: string; mode: 'matrix' | 'calendar'; hand?: string }) {
   const tk = T(id);
   const [cal, setCal] = useState<'plan' | 'due' | 'done' | null>(null);
   if (!tk) return null;
@@ -38,11 +41,11 @@ function MoveSheet({ id, mode }: { id: string; mode: 'matrix' | 'calendar' }) {
       <div>
         <h3>{cal === 'plan' ? t('planItOn') : cal === 'due' ? t('dueOnTitle') : t('doneOnTitle')}</h3>
         <p class="hint">{tk.title}</p>
-        <DayPick value={null} onPick={d => {
+        <DayPick value={hand ?? null} onPick={d => {
           if (!d) return;
           closeSheet();
           if (cal === 'plan') { void planOn(id, d); toast(t('plannedOn', { date: fmtDate(d) })); }
-          else if (cal === 'due') { void dueOn(id, d); toast(t('dueSet', { date: fmtDate(d) })); }
+          else if (cal === 'due') { void dueOn(id, d).then(() => (hand ? removeToday(id, hand) : undefined)); toast(t('dueSet', { date: fmtDate(d) })); }
           else void moveDone(id, d > k ? k : d);
         }} />
       </div>

@@ -1,6 +1,6 @@
 // Home's logic (brief §5): what happens to a line typed or dictated. The local parser reads it first
-// (src/domain/parse.ts); one low-risk change applies at once with a receipt and Undo, anything else
-// opens the review; a question asks in the card; what the parser can't read goes to the AI with memory when
+// (src/domain/parse.ts); one card made, moved or annotated in the person's own words, or one low-risk change, applies at once
+// with a receipt and Undo, anything else opens the review; a question asks in the card; what the parser can't read goes to the AI with memory when
 // one is set up (`routeUnknown`), else to the task sheet. Every applied change-set lands in an exchange, which
 // keeps its Undo records, so Undo works from Home and from History, on any device.
 import { signal, computed } from '@preact/signals';
@@ -211,7 +211,7 @@ function parseContext(): ParseContext {
     zone: hereZone.value,
     places: [...places.value.values()].map(p => ({ id: p.id, name: p.name })),
     // Something waited for is not a step to name ("done X"): it is answered with "It happened".
-    tasks: [...tasks.value.values()].filter(x => x.kind !== 'event').map(x => ({ id: x.id, title: x.title, status: x.status, template: x.template, note: x.note ?? '', running: !!x.started, at: x.at, slot: x.slot, dueAt: x.dueAt })),
+    tasks: [...tasks.value.values()].filter(x => x.kind !== 'event').map(x => ({ id: x.id, title: x.title, status: x.status, template: x.template, note: x.note ?? '', running: !!x.started, at: x.at, slot: x.slot, due: x.due, dueAt: x.dueAt })),
     notes: [...memory.value.values()].filter(n => !n.private).flatMap(n => [n.name, ...n.aliases]),
     // What a new card's suit, project and first move are guessed from (src/domain/guess.ts, firstMove.ts): the open projects, the suits as the
     // person named them, the suits their own cards went to, and the first move's sentence in the app's language.
@@ -255,17 +255,23 @@ export async function submitHome(raw: string): Promise<boolean> {
     case 'changes': {
       // A long sentence is a card as it stands; with an AI on, the AI reads it instead, as it always did.
       const first = p.cs.changes[0];
-      if (p.long && aiOn.value && first?.op === 'task.create') return askHome(text, first.set as Partial<Task>);
+      if (p.long && aiOn.value && first?.op === 'task.create') return askHome(text, { prefill: first.set as Partial<Task>, hand: handOf(p.cs) });
       if (p.clarify && !(await clarifyTimes(p.cs, p.clarify))) return false;
-      // A note the person wrote on their own card goes in at once, like a new card: they are its words.
-      return run(text, p.cs, turnOf(p.intent), p.title, p.intent === 'note');
+      return run(text, p.cs, turnOf(p.intent), p.title, atOnce(p.intent));
     }
     case 'act': return act(text, p);
     case 'pick': homeCard.value = { kind: 'pick', text, intent: p.intent, candidates: p.candidates, at: Date.now() }; return true;
-    case 'sheet': openNewTask(p.prefill); return true;
+    case 'sheet': openRead(p); return true;
     case 'unknown': return routeUnknown(text, p);
   }
 }
+
+/** What was read of a line the sheet opens with: a card's fields, and the day whose hand it goes in once saved. */
+type Read = { prefill: Partial<Task>; hand?: string };
+const openRead = (r: Read) => openNewTask(r.prefill, undefined, undefined, r.hand);
+const handOf = (cs: ChangeSet) => cs.changes.flatMap(c => (c.op === 'day.update' ? [c.date] : []))[0];
+/** One card of the person's, in their own words: made, moved, or given a note. It goes in at once, with the hand of the day it was said for. */
+const atOnce = (i: Intent) => i === 'add' || i === 'move' || i === 'note';
 
 /** The timer, said in words: start a card (it joins today's hand, and Today shows it running), pause the one that runs, or log time spent on a card. */
 async function act(text: string, p: Extract<HomeParse, { kind: 'act' }>): Promise<boolean> {
@@ -299,7 +305,7 @@ export async function choose(card: Extract<HomeCard, { kind: 'pick' }>, pick: Na
   const p = parseHome(card.text, { ...ctx, only: pick.id });
   homeCard.value = null;
   if (p.kind === 'act') return act(card.text, p);
-  return p.kind === 'changes' ? run(card.text, p.cs, turnOf(p.intent), p.title, p.intent === 'note') : false;
+  return p.kind === 'changes' ? run(card.text, p.cs, turnOf(p.intent), p.title, atOnce(p.intent)) : false;
 }
 
 /**
@@ -308,8 +314,8 @@ export async function choose(card: Extract<HomeCard, { kind: 'pick' }>, pick: Na
  */
 export async function routeUnknown(text: string, p: Extract<HomeParse, { kind: 'unknown' }>): Promise<boolean> {
   if (p.reason === 'empty') return false;
-  if (!aiOn.value) { openNewTask(p.prefill); return true; }
-  return askHome(text, p.prefill);
+  if (!aiOn.value) { openRead(p); return true; }
+  return askHome(text, p);
 }
 
 /**
@@ -318,7 +324,7 @@ export async function routeUnknown(text: string, p: Extract<HomeParse, { kind: '
  * answer for the card (an "outside" reply is just that answer: the AI said it only helps with the list). A failure is
  * one plain sentence and a button to the sheet; nothing is written.
  */
-async function askHome(text: string, prefill: Partial<Task>): Promise<boolean> {
+async function askHome(text: string, read: Read): Promise<boolean> {
   const turns = (await continuing())?.turns ?? [];
   const { system, user, notes } = homePrompt(text, turns);
   const asking = { kind: 'answer' as const, text: t('homeAsking'), at: Date.now(), asking: true as const };
@@ -328,7 +334,7 @@ async function askHome(text: string, prefill: Partial<Task>): Promise<boolean> {
   if (r.ok) return run(text, r.cs, 'changes', '');
   if (r.error === 'cancelled') return false;
   if (r.error !== 'empty') {
-    showAnswer(r.message, { label: t('homeAddAsStep'), run: () => { dismissCard(); openNewTask(prefill); } });
+    showAnswer(r.message, { label: t('homeAddAsStep'), run: () => { dismissCard(); openRead(read); } });
     return true;
   }
   showAnswer(r.message);
@@ -342,10 +348,10 @@ export function showAnswer(text: string, action?: { label: string; run: () => vo
 }
 
 /**
- * Apply a change-set the person's words (or an AI's reply) made: one low-risk change goes in at once, with a
+ * Apply a change-set the person's words (or an AI's reply) made: one low-risk change, or what `now` says (`atOnce`), goes in at once, with a
  * receipt and Undo; anything else opens the review, with its Undo recorded and its receipt written once applied.
  */
-export async function run(text: string, cs: ChangeSet, turn: TurnKind, title: string, atOnce = false, reviewed?: () => void): Promise<boolean> {
+export async function run(text: string, cs: ChangeSet, turn: TurnKind, title: string, now = false, reviewed?: () => void): Promise<boolean> {
   const plan = planChanges(cs, snapshot(), gen);
   if (!plan.items.length) { toast(cs.note || t('chgNoneLeft')); return false; }
   const first = cs.changes[0];
@@ -367,10 +373,11 @@ export async function run(text: string, cs: ChangeSet, turn: TurnKind, title: st
     const fed = done ? T(done) : undefined, a = fed && visitPromptFor(fed, addresses.value);
     if (fed && a && addressesOn()) flows.visit(a, { stepId: fed.id, day: fed.doneDay ?? today.value });
   };
-  if (!reviewed && (atOnce || isLowRisk(cs, plan))) {
+  if (!reviewed && (now || isLowRisk(cs, plan))) {
     const writer = appWriter(await cause());
     const { result: n, undo } = await recordWrites(() => applyPlanned(plan, () => true, writer));
-    if (n) await record(n, undo); else toast(t('chgNothing'));
+    // A card and its place in a hand are one thing done.
+    if (n) await record(now ? 1 : n, undo); else toast(t('chgNothing'));
     return true;
   }
   if (!reviewed) homeCard.value = { kind: 'review', cs, text, turn, title, at: Date.now() };

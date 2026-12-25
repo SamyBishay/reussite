@@ -18,7 +18,7 @@ function stub(answers: unknown[], vars: Partial<Env> = {}) {
   const AI = { run: async (model: string, input: unknown) => { calls.push({ model, input }); const a = answers[Math.min(calls.length, answers.length) - 1]; if (a instanceof Error) throw a; return a; } };
   return { calls, env: { ...(env as unknown as Env), AI: AI as unknown as Ai, ...vars } };
 }
-const request = (body: unknown, o: { ip?: string; origin?: string | null } = {}) => new Request(BASE + CAPTURE_PATH, {
+const request = (body: unknown, o: { ip?: string; origin?: string | null; hands?: boolean } = {}) => new Request(BASE + CAPTURE_PATH + (o.hands ? '?hands' : ''), {
   method: 'POST', body: JSON.stringify(body),
   headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': o.ip ?? 'ip-' + Math.random(), ...(o.origin === null ? {} : { Origin: o.origin ?? APP }) },
 });
@@ -39,6 +39,12 @@ describe('Split into cards', () => {
     expect(JSON.stringify(kept)).not.toMatch(/Dentist|203\.0/);
     for (const origin of [null, 'https://elsewhere.example']) expect((await ask(s, note, { origin })).status).toBe(403);
     expect(s.calls).toHaveLength(1);
+  });
+
+  it('gives a day to do a card as that, and as its deadline to an app from before, which would refuse the whole answer', async () => {
+    const s = stub([reply([{ title: 'Buy stamps', kind: 'task', day: '2026-11-20' }, { title: 'Report', kind: 'task', day: '2026-11-19', due: '2026-11-20' }])]);
+    expect((await ask(s, note, { hands: true })).body.cards).toEqual([{ title: 'Buy stamps', day: '2026-11-20' }, { title: 'Report', day: '2026-11-19', due: '2026-11-20' }]);
+    expect((await ask(s, note)).body.cards).toEqual([{ title: 'Buy stamps', due: '2026-11-20' }, { title: 'Report', due: '2026-11-20' }]);
   });
 
   it('cannot be used as a chatbot: the prompt is the relay’s, and a body with anything else is refused', async () => {

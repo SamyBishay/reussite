@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { en } from '../i18n/en';
 import { fr } from '../i18n/fr';
 import { translate } from '../i18n/core';
-import { GREETING_KEYS, eligibleLines, greeting, greetingLine, partOfDay, pickGreeting, seedOf, type GreetingInput, type LineInput } from './greeting';
+import type { Exchange } from '../data/schema';
+import { GREETING_KEYS, eligibleLines, fromTheBox, greeting, greetingLine, partOfDay, pickGreeting, seedOf, type GreetingInput, type LineInput } from './greeting';
 
-const base = (o: Partial<GreetingInput> = {}): GreetingInput => ({ closed: false, planned: 2, running: false, hasFirst: true, ...o });
+const base = (o: Partial<GreetingInput> = {}): GreetingInput => ({ closed: false, planned: 2, dealt: true, running: false, hasFirst: true, ...o });
 
 describe('the card under the greeting', () => {
   it('shows nothing while a step runs, or while a plan is open with something left to start', () => {
@@ -17,10 +18,33 @@ describe('the card under the greeting', () => {
     expect(greeting(base({ planned: 0, hasFirst: true }))).toEqual({ kind: 'plan' });
     expect(greeting(base({ hasFirst: false, planned: 3 }))).toEqual({ kind: 'allDone' });
   });
+  it('a hand that only Home’s box filled has not been dealt: Plan the day stays, whatever is in it or played', () => {
+    expect(greeting(base({ dealt: false }))).toEqual({ kind: 'plan' });
+    expect(greeting(base({ dealt: false, hasFirst: false }))).toEqual({ kind: 'plan' });
+    expect(greeting(base({ dealt: false, running: true }))).toBeNull();
+  });
   it('a closed day shows nothing: tomorrow and Start here are not Home’s', () => {
     expect(greeting(base({ closed: true }))).toBeNull();
     expect(greeting(base({ closed: true, planned: 0, hasFirst: false }))).toBeNull();
     expect(greeting(base({ closed: true, hasFirst: false }))).toBeNull();
+  });
+});
+
+describe('the cards Home’s box put in a hand', () => {
+  const K = '2026-11-14', task = (id: string) => ({ c: 'tasks' as const, id, created: true as const });
+  const hand = (now: string[], was: string[] = [], id = K) => ({ c: 'days' as const, id, fields: { plan: { was, now } } });
+  const ex = (undo: Exchange['undo'], o: Partial<Exchange> = {}) => ({ src: 'home' as const, changes: Object.keys(undo), undone: [], undo, ...o });
+  const of = (e: ReturnType<typeof ex>, card: Parameters<typeof fromTheBox>[2] = () => undefined) => [...fromTheBox([e], K, card)];
+  it('a card typed for the day, one moved to it, an appointment typed on it', () => {
+    expect(of(ex({ a: [task('t1'), hand(['t0', 't1'], ['t0'])] }))).toEqual(['t1']);
+    expect(of(ex({ a: [hand(['t2'])] }))).toEqual(['t2']);
+    expect(of(ex({ a: [task('t3'), task('t4')] }), id => ({ at: id === 't3' ? '14:00' : null, due: K }))).toEqual(['t3']);
+  });
+  it('not another day’s, one undone, one from outside Home, nor a hand of three an AI dealt from the deck', () => {
+    expect(of(ex({ a: [task('t1'), hand(['t1'], [], '2026-11-15')] }))).toEqual([]);
+    expect(of(ex({ a: [task('t1'), hand(['t1'])] }, { undone: ['a'] }))).toEqual([]);
+    expect(of(ex({ a: [task('t1'), hand(['t1'])] }, { src: 'inbox' }))).toEqual([]);
+    expect(of(ex({ a: [task('t1'), hand(['t1', 'x', 'y', 'z'])] }))).toEqual(['t1']);
   });
 });
 

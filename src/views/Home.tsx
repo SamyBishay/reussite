@@ -8,7 +8,7 @@ import { T, dayDoc, lineInputNow } from '../app/model';
 import { timingSummary } from '../app/Timing';
 import { openSlot } from '../app/SlotUi';
 import { openDue } from '../app/due';
-import { openTask } from '../app/sheets';
+import { openMove, openTask } from '../app/sheets';
 import { shownGreetings, rememberGreeting } from '../app/greetingShown';
 import { openSheet, closeSheet } from '../app/ui';
 import { openPlaces } from '../app/PlacesSheet';
@@ -95,9 +95,9 @@ function Line() {
       <span class="receipt-content">
         <span data-testid="home-line">
         <button type="button" class="linklike homeline" onClick={open} data-testid="home-line-open">{text}</button></span>
-        {timing.map(({ role, text }) =>
+        {timing.map(({ role, text, day }) =>
           <button type="button" class={'time-summary ' + role} data-testid={'time-' + role}
-            onClick={role === 'workSlot' ? () => openSlot(l.id!) : role === 'deadline' ? () => openDue(l.id!) : open}>
+            onClick={role === 'hand' ? () => openMove(l.id!, 'calendar', day) : role === 'workSlot' ? () => openSlot(l.id!) : role === 'deadline' ? () => openDue(l.id!) : open}>
             <b>{t(role)}</b> {text}
           </button>)}
       </span>

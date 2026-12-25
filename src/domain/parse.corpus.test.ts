@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { ChangeSet } from '../ai/changeset';
+import type { Slot } from '../data/schema';
 import { parseHome, type HomeParse } from './parse';
 import { CORPUS, CORPUS_CTX, type Card, type Want } from './parse.corpus';
 
@@ -12,12 +14,23 @@ function shapeOf(p: HomeParse): Want {
   if (p.kind === 'unknown') return { unknown: p.reason };
   if (p.kind === 'act') return p.act === 'pause' ? { timer: 'pause' } : p.act === 'start' ? { timer: 'start', id: p.id! } : { spent: p.id!, min: p.min! };
   const asks = new Set(p.clarify);
-  const each = p.cs.changes.map((ch, i): Want => {
+  // The hand a new card goes in is part of the card; a card moved to a day's hand is a change of its own.
+  const refs = new Set(p.cs.changes.flatMap(ch => (ch.op === 'task.create' && ch.ref ? [ch.ref] : [])));
+  const handOf = (ref: string | undefined) => p.cs.changes.flatMap(ch => (ref && ch.op === 'day.update' && ch.add?.includes(ref) ? [ch.date] : []))[0];
+  const each = p.cs.changes.flatMap((ch, i): Want[] => {
+    if (ch.op === 'day.update') return (ch.add ?? []).filter(id => !refs.has(id)).map(id => ({ move: id, hand: ch.date }));
+    return [one(ch, i)];
+  });
+  if (each.length === 1) return each[0]!;
+  return each.every(w => 'add' in w) ? { add: each.flatMap(w => (w as { add: Card[] }).add) } : { all: each };
+
+  function one(ch: ChangeSet['changes'][number], i: number): Want {
     if (ch.op === 'task.done') return { done: ch.id, ...(ch.day ? { day: ch.day } : {}) };
     if (ch.op === 'task.drop') return { drop: ch.id };
     if (ch.op === 'task.update') {
       const set = ch.set as Set;
       if (typeof set.note === 'string') { const old = noteOf(ch.id); return { note: ch.id, text: set.note.slice(old.length).replace(/^\n+/, '') }; }
+      if (set.slot) return { move: ch.id, slot: set.slot as Slot };
       return { move: ch.id, due: String(set.due), ...(set.at ? { at: String(set.at) } : {}) };
     }
     if (ch.op !== 'task.create') throw new Error('unexpected ' + ch.op);
@@ -26,6 +39,8 @@ function shapeOf(p: HomeParse): Want {
     const card: Card = { t: String(set.title) };
     for (const k of ['due', 'dueAt', 'at', 'where', 'nudge'] as const) if (set[k]) card[k] = String(set[k]);
     for (const k of ['dur', 'est'] as const) if (set[k]) card[k] = Number(set[k]);
+    const hand = handOf(ch.ref);
+    if (hand) card.hand = hand;
     if (set.slot) card.slot = set.slot as Card['slot'];
     if (set.urgent) card.urgent = true;
     if (set.important) card.important = true;
@@ -35,9 +50,7 @@ function shapeOf(p: HomeParse): Want {
     card.first = (set.starter as Card['first']) ?? null;
     card.asks = asks.has(i);
     return { add: [card] };
-  });
-  if (each.length === 1) return each[0]!;
-  return each.every(w => 'add' in w) ? { add: each.flatMap(w => (w as { add: Card[] }).add) } : { all: each };
+  }
 }
 
 /** The corpus says a card's suit, project, first move and question only where the line is about them: elsewhere they are not compared. */

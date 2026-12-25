@@ -3,12 +3,12 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { settings, projects, today, places, toast, stays, here } from './store';
 import { T, stored, zoneOfCard, localTimes, addressesOn, placesOn, addressesIn, peopleIn, addressById, personById, rawPlan, dayCards, isWaiting, dayDoc, whereOf, spentOf, byOrder, sessionsOf, personal, isOpen, isEvent, slotStateOf, type T as Tk } from './model';
 import { tasks, storedTasks, zones } from './store';
-import { patchTask, stopTimer, addByHand, removeToday, cloneTemplate, reopen, skipThisTime, skipStanding, stopRepeating, addPlace, moveDone, syncDueRules, createTask, newTaskDoc, leaveLists, settle } from './actions';
+import { patchTask, stopTimer, addByHand, removeToday, cloneTemplate, reopen, skipThisTime, skipStanding, stopRepeating, addPlace, moveDone, syncDueRules, createTask, newTaskDoc, leaveLists, settle, planOn } from './actions';
 import { openHappened } from './EventUi';
 import { DropButton } from './ConfirmButton';
 import { Clock } from './Clock';
 import { closeSheet, openSheet, Title, suitName, GoLink, basisLine, learningLine } from './ui';
-import { SlotFields, SlotLog, slotFromForm, slotText } from './SlotUi';
+import { SlotFields, SlotLog, deadlineWhen, slotFromForm, slotText } from './SlotUi';
 import { readSlot, writeSlot } from '../domain/slots';
 import { More } from './More';
 import { t, fmtMin, fmtDate, lang, type Key } from '../i18n';
@@ -68,11 +68,12 @@ export function openTask(id: string, moveMode: 'matrix' | 'calendar' = 'matrix',
 }
 /**
  * A new step in the task sheet, filled from `prefill`. Nothing is written until Save; then `onSaved` gets the new id. `pickOn` (Today's round plus,
- * with the day shown): the sheet also offers that day's From your deck and Leisure & people, which used to be buttons on Today.
+ * with the day shown): the sheet also offers that day's From your deck and Leisure & people, which used to be buttons on Today. `hand`: the day a line
+ * on Home gave the card, whose hand it goes in once saved, unless it was given a time of its own.
  */
-export function openNewTask(prefill: Partial<Task> = {}, onSaved?: (id: string) => void, pickOn?: string) {
+export function openNewTask(prefill: Partial<Task> = {}, onSaved?: (id: string) => void, pickOn?: string, hand?: string) {
   const { title = '', suit = null, project = null, ...extra } = prefill;
-  openSheet(<TaskForm key={'new' + Date.now()} tk={{ ...newTaskDoc(title, suit, project, extra), id: '' }} draft onSaved={onSaved} pickOn={pickOn} />);
+  openSheet(<TaskForm key={'new' + Date.now()} tk={{ ...newTaskDoc(title, suit, project, extra), id: '' }} draft onSaved={onSaved} pickOn={pickOn} hand={hand} />);
 }
 
 const REPEAT_KINDS = ['never', 'day', 'week', 'month', 'custom'] as const;
@@ -200,7 +201,7 @@ function ZoneField({ value, where, onChange }: { value: string; where: string; o
 }
 
 /** The sheet's body. A `draft` is a step not yet written: the same form, and Save creates it. */
-function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = false, pickOn }: { tk: Tk; draft?: boolean; onSaved?: (id: string) => void; moveMode?: 'matrix' | 'calendar'; first?: boolean; pickOn?: string }) {
+function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = false, pickOn, hand }: { tk: Tk; draft?: boolean; onSaved?: (id: string) => void; moveMode?: 'matrix' | 'calendar'; first?: boolean; pickOn?: string; hand?: string }) {
   const id = tk.id;
   const [estV, setEstV] = useState(tk.est ? String(tk.est) : '');
   const [where, setWhere] = useState(whereOf(tk));
@@ -294,7 +295,7 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
     closeSheet();
     if (draft) {
       const { id: _none, ...fields } = { ...tk, ...p };
-      void createTask(fields).then(async nid => { if (fields.slot) await settle([nid], new Map(), 'createTask'); if (fields.dueRule) void syncDueRules(fields.dueRule.beforeEndOf); onSaved?.(nid); });
+      void createTask(fields).then(async nid => { if (fields.slot) await settle([nid], new Map(), 'createTask'); else if (hand && !fields.at && !fields.template && fields.kind !== 'event') await planOn(nid, hand); if (fields.dueRule) void syncDueRules(fields.dueRule.beforeEndOf); onSaved?.(nid); });
       toast(t('saved'));
     } else if (Object.keys(p).length) {
       void patchTask(id, p).then(async () => { if (p.slot) await settle([id], new Map(), 'patchTask'); if (p.dueRule) void syncDueRules(p.dueRule.beforeEndOf); });
@@ -443,6 +444,7 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
           {pickOn === today.value && dayCards(pickOn).some(x => !isWaiting(x)) && !dayDoc(pickOn)?.checkin && <button class="btn small ghost" type="button" data-testid="add-from-deal" onClick={() => { closeSheet(); flows.planDay(); }}>{t('planTheDay')}</button>}
         </div>
       )}
+      {draft && hand && !ev && !atV && !slotPreview && <p class="hint" data-testid="into-hand"><b>{t('hand')}</b> {deadlineWhen(hand)}</p>}
       <label class="field"><span>{t('stepField')}</span><input type="text" name="title" defaultValue={tk.title} required onInput={e => setTitleV((e.target as HTMLInputElement).value)} /></label>
       {ev && (
         <>

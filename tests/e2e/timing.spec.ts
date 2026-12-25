@@ -96,7 +96,7 @@ test.describe('assisted capture', () => {
   test.use(NO_SERVICE_WORKER);
   test('needs no key, only sends on request, shows the first request, reviews even one, preserves the source and keeps the full AI off', async ({ page }) => {
     const requests: any[] = [];
-    await page.route('http://localhost:8787/v1/capture', async route => {
+    await page.route('http://localhost:8787/v1/capture?hands', async route => {
       const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'Content-Type', 'access-control-allow-methods': 'POST, OPTIONS' };
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       requests.push(route.request().postDataJSON());

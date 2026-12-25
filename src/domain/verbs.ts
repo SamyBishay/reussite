@@ -104,6 +104,10 @@ const CLAUSE = /^(?:(?:i|we|you|he|she|they|it|there)(?!\p{L})|(?:\S+\s+){1,5}?(
 /** Only at the very start of a line: "add milk". */
 const BARE = new RegExp(POLITE + "(?:add(?!\\s+to\\s)|ajoute[rz]?(?!\\s+(?:a|au|aux|dans|sur)\\s)|new step|todo|to-do|to do|remind me to|rappelle[- ]moi de|rappelle[- ]moi)\\s*[:\\-]?\\s+", 'u');
 
+/** "Add … to my list", "mets … sur ma liste": what opens a line that names the list after the thing, and that name. "The cards" and "the deck" may be someone's slides. */
+export const PUT = /^\s*(?:[-*•·–—]\s+)?(?:r\s*:\s*)?(?:(?:and|also|then|now|please|et|aussi)\s+)*(?:add|put|ajoute[rz]?|mets|mettre|mettez)\s+(?=\S)/u;
+export const ON_LIST = /\s+(?:to|on|in|a|dans|sur)\s+(?:reussite|(?:my|our|ma|mes|notre)\s+(?:to-?do\s+)?(?:list|deck|cards|tasks|liste|cartes|taches)|(?:the|la)\s+(?:to-?do\s+)?(?:list|liste))(?!\p{L})/gu;
+
 /** The "to" or "that" that links what was said to the list with the thing: "[to] call the vet", "[that] I need to water". */
 export function linkLength(s: string): number {
   const f = fold(s), to = /^(?:(?:to|de|pour)\s+|d')/u.exec(f)?.[0].length, that = /^that\s+/u.exec(f)?.[0].length;

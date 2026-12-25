@@ -6,7 +6,7 @@
 import type { ChangeSet } from '../ai/changeset';
 import type { SuitId, Task, Slot } from '../data/schema';
 import { findProject, guessSuit, type SuitHistory } from './guess';
-import { CARD, CREATE, linkLength, openingLength, opensAnew, opensWithVerb, toListLength } from './verbs';
+import { CARD, CREATE, linkLength, openingLength, opensAnew, opensWithVerb, toListLength, ON_LIST, PUT } from './verbs';
 import { APPOINTMENT, byTimetable, haveLength, timeRole, WORK } from './timeWords';
 import { addDays, type DayKey } from './dates';
 import { findByName, fold, norm, type Named } from './names';
@@ -1089,6 +1089,22 @@ function gist(text: string, today: DayKey): { f: string; when: boolean; last: bo
   const w = new Work(stripLead(text)), time = takeTime(w), day = takeDate(w, today);
   return { f: fold(stripLead(tidy(w, false))), when: !!(time || day), last: new RegExp(HOLE + '\\s*$', 'u').test(w.s) };
 }
+/**
+ * "Add milk to my list for tomorrow", "mets du pain sur ma liste": the list named after the thing is not about it, and only the thing and its
+ * day are left. What follows the name must be a day, a time or another thing: "put Tom on the list of guests" is another list.
+ */
+function offTheList(line: string, today: DayKey): string {
+  const f = fold(line), at = PUT.exec(f)?.[0].length ?? 0;
+  if (!at || LISTED.test(f.slice(0, toListLength(line, true)))) return line; // "add these two cards to my list; …" announces what follows
+  for (const m of f.matchAll(ON_LIST)) {
+    if (m.index < at) continue;
+    const thing = 'add ' + line.slice(at, m.index), rest = line.slice(m.index + m[0].length); // read on as "add milk", "add a card to call Anna"
+    if (!gist(rest, today).f) return thing + rest.replace(/^\s+(?:for|pour)(?=\s)/iu, ''); // "for tomorrow" is the card's day, not a deadline
+    const next = /^[^\S\n]*(?:[,;:.!\n]\s*(?:(?:and|et|then|puis)\s+)?|(?:and|et|then|puis)\s+)/u.exec(fold(rest));
+    if (next) return thing + '; ' + rest.slice(next[0].length);
+  }
+  return line;
+}
 /** Something to do, or an appointment. */
 const isThing = (f: string): boolean => !/^note(?!\p{L})/u.test(f) && (APPOINTMENT.test(f) || WORK.test(f) || SLOT_LEAD.test(f) || opensWithVerb(f));
 
@@ -1125,8 +1141,9 @@ function pieces(text: string, today: DayKey): string[] {
  * for, or a standing obligation; done; move to a day; drop; a line for a card's note); `act` is the timer. A line that holds several things is read one thing
  * at a time, and is one change-set if every one of them was read.
  */
-export function parseHome(input: string, ctx: ParseContext): HomeParse {
-  const ps = pieces(input.normalize('NFC'), ctx.today);
+export function parseHome(line: string, ctx: ParseContext): HomeParse {
+  const input = offTheList(line.normalize('NFC'), ctx.today);
+  const ps = pieces(input, ctx.today);
   if (ps.length < 2) return parseOne(input.replace(/^[\s;]+|[\s;]+$/gu, ''), ctx);
   const each = ps.map((x, i) => parseOne(x, ctx, 'c' + (i + 1)));
   // The cards in the order they were said, then each day's hand once: a second write of the same day would replace the first.
@@ -1140,5 +1157,5 @@ export function parseHome(input: string, ctx: ParseContext): HomeParse {
     for (const [date, add] of hands) changes.push({ op: 'day.update', date, add });
     return { kind: 'changes', cs: csOf(changes), intent: 'several', title: '', ...(clarify.length ? { clarify } : {}) };
   }
-  return { kind: 'unknown', reason: 'several', prefill: draft(stripLead(input.normalize('NFC'))) };
+  return { kind: 'unknown', reason: 'several', prefill: draft(stripLead(input)) };
 }

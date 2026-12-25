@@ -189,6 +189,37 @@ export const CORPUS: Case[] = [
     ['dentist a week on monday', add({ t: 'Dentist', due: '2026-11-23' })],
     ['renew the pass next month', add({ t: 'Renew the pass', due: '2026-12-01' })],
     ['renouveler le pass le mois prochain', add({ t: 'Renouveler le pass', due: '2026-12-01' })],
+    // A day of the month alone: the next such day, when the line ends there or goes on with a time or a small word.
+    ['the recital is on the 26th', add({ t: 'The recital', due: '2026-11-26' })],
+    ['pay the invoice before the 3rd', add({ t: 'Pay the invoice', due: '2026-12-03' })],
+    ['bring the form on the sixteenth', add({ t: 'Bring the form', due: '2026-11-16' })],
+    ['on the 26th I need to return the keys', add({ t: 'Return the keys', due: '2026-11-26' })],
+    ['réunion le 24 à 11h20', add({ t: 'Réunion', due: '2026-11-24', at: '11:20' })],
+    ['rendre les clés le 1er', add({ t: 'Rendre les clés', due: '2026-12-01' })],
+    ['plant the bulbs on the second of december', add({ t: 'Plant the bulbs', due: '2026-12-02' })],
+    ['finish the 2nd draft', add({ t: 'Finish the 2nd draft' })],
+    ['third dose on the 3rd floor', add({ t: 'Third dose on the 3rd floor' })],
+    ['measure the windows on the 2nd and 3rd floors', add({ t: 'Measure the windows on the 2nd and 3rd floors' })],
+    ['le 2 pièces rue Pasteur', add({ t: 'Le 2 pièces rue Pasteur' })],
+    ['read chapter on the first emperor', add({ t: 'Read chapter on the first emperor' })],
+    // A weekday beside a date goes with it; when they disagree it stays, so that the mismatch shows.
+    ['friday november 27th lunch at noon', add({ t: 'Lunch', due: '2026-11-27', at: '12:00', asks: false })],
+    ['vendredi 27 novembre concert à 20h', add({ t: 'Concert', due: '2026-11-27', at: '20:00', asks: false })],
+    ['visite vendredi 27 à 15h', add({ t: 'Visite', due: '2026-11-27', at: '15:00' })],
+    ['send the form by friday the 27th', add({ t: 'Send the form', due: '2026-11-27' })],
+    ['friday november 28th fair', add({ t: 'Friday fair', due: '2026-11-28' })],
+    // Whose day it is: the day at the start, and part of the title further on.
+    ["tonight's concert at 9 pm", add({ t: 'Concert', due: '2026-11-14', at: '21:00', asks: false })],
+    ["print the slides for tomorrow's class", add({ t: "Print the slides for tomorrow's class", due: '2026-11-15' })],
+    ["review monday's notes", add({ t: "Review monday's notes" })],
+    // Two steps from today.
+    ['Tom works after tomorrow', add({ t: 'Tom works', due: '2026-11-16' })],
+    ['the day after tomorrow call Anna', add({ t: 'Call Anna', due: '2026-11-16' })],
+    ['class at midday on Thursday in two weeks', add({ t: 'Class', due: '2026-11-26', at: '12:00' })],
+    ['appeler Anna jeudi dans deux semaines', add({ t: 'Appeler Anna', due: '2026-11-26' })],
+    ['call Anna wednesday next week', add({ t: 'Call Anna', due: '2026-11-18' })],
+    ['appeler Anna mercredi de la semaine prochaine', add({ t: 'Appeler Anna', due: '2026-11-18' })],
+    ['mow the lawn friday morning', add({ t: 'Mow the lawn', due: '2026-11-20' })],
   ]),
 
   ...c('time', [
@@ -252,6 +283,32 @@ export const CORPUS: Case[] = [
     ['taxi friday 3:30 am', add({ t: 'Taxi', due: '2026-11-20', at: '03:30' })],
     ['taxi vendredi à 03h30', add({ t: 'Taxi', due: '2026-11-20', at: '03:30' })],
     ['walk 2h30', add({ t: 'Walk', est: 150 })],
+  ]),
+
+  // A bare hour before a small word, an end with no half of the day, a time only guessed at, a time from now.
+  ...c('hour', [
+    ['open the stall at 10 with Anna tomorrow', add({ t: 'Open the stall with Anna', due: '2026-11-15', at: '10:00', asks: true })],
+    ['réunion lundi à 9 avec Anna', add({ t: 'Réunion avec Anna', due: '2026-11-16', at: '09:00' })],
+    ['dentist thursday morning at 8', add({ t: 'Dentist', due: '2026-11-19', at: '08:00' })],
+    ['call Anna at 3 in the afternoon', add({ t: 'Call Anna', due: '2026-11-14', at: '15:00' })],
+    ['swimming 4:45 to 6 on friday', add({ t: 'Swimming', due: '2026-11-20', at: '16:45', dur: 75, asks: true })],
+    ['rowing 2 till 4 pm sunday', add({ t: 'Rowing', due: '2026-11-15', at: '14:00', dur: 120, asks: true })],
+    ['meeting friday 9 to 11 pm', add({ t: 'Meeting', due: '2026-11-20', at: '21:00', dur: 120 })],
+    ['meeting friday 10:30 to 2', add({ t: 'Meeting', due: '2026-11-20', at: '10:30', dur: 210 })],
+    ['night train friday 23:50 to 1:20', add({ t: 'Night train', due: '2026-11-20', at: '23:50', dur: 90 })],
+    ['conference friday 8:00 to 21:00', add({ t: 'Conference', due: '2026-11-20', at: '08:00' })],
+    ['dentist friday 4pm maybe', add({ t: 'Dentist', due: '2026-11-20', at: '16:00' })],
+    ['drinks tonight at like 10', add({ t: 'Drinks', due: '2026-11-14', at: '22:00' })],
+    ['dentist friday around 5 or 6pm', add({ t: 'Dentist', due: '2026-11-20', at: '17:00' })],
+    ['dentiste vendredi vers 15h je crois', add({ t: 'Dentiste', due: '2026-11-20', at: '15:00' })],
+    ['call Anna in an hour', add({ t: 'Call Anna', due: '2026-11-14', at: '11:00', asks: true })],
+    ['Tom leaves in an hour', add({ t: 'Tom leaves', due: '2026-11-14', at: '11:00', asks: false })],
+    ['appeler Anna dans 20 minutes', add({ t: 'Appeler Anna', due: '2026-11-14', at: '10:20', asks: true })],
+    ['noon on thursday for the audition', add({ t: 'The audition', due: '2026-11-19', at: '12:00', asks: false })],
+    ["we're having brunch sunday at 11", add({ t: "We're having brunch", due: '2026-11-15', at: '11:00', asks: false })],
+    ['book club, friday, november 27th. 6 to 8 pm at Gino', add({ t: 'Book club, Gino', due: '2026-11-27', at: '18:00', dur: 120 })],
+    ['open between 10 and 4', add({ t: 'Open between 10 and 4' })],
+    ['read chapter 2 to 4', add({ t: 'Read chapter 2 to 4' })],
   ]),
 
   // What a time means: an appointment when the words say so, wherever they stand; a work verb makes it work time; else the line asks.
@@ -435,6 +492,7 @@ export const CORPUS: Case[] = [
     ['report tomorrow instead', { move: 't-report', due: '2026-11-15' }],
     ['les impôts plutôt vendredi', { move: 't-impots', due: '2026-11-20' }],
     ['move the report to next week', { move: 't-report', due: '2026-11-16' }],
+    ['move the report to the 26th', { move: 't-report', due: '2026-11-26' }],
     ['move call to monday', { pick: ['t-dentist', 't-agency'] }],
   ]),
 
@@ -632,8 +690,8 @@ export const CORPUS: Case[] = [
     ['call the bank tomorrow pay the rent friday', add({ t: 'Call the bank pay the rent friday', due: '2026-11-15' })],
     // "And" between two things to do makes two cards, even when the second leans on the first without a pronoun.
     ['pick up the parcel and bring the receipt', add({ t: 'Pick up the parcel' }, { t: 'Bring the receipt' })],
-    // A day in the middle of a sentence is the card's day, even when it tells what happened ("blocked on Thursday"), and leaves a hole in the title.
-    ['call the bank about the card they blocked on Thursday evening when I was at the shop', add({ t: 'Call the bank about the card they blocked evening when I was at the shop', due: '2026-11-19' })],
+    // A day in the middle of a sentence is the card's day, even when it tells what happened ("blocked on Thursday"), and leaves the title.
+    ['call the bank about the card they blocked on Thursday evening when I was at the shop', add({ t: 'Call the bank about the card they blocked when I was at the shop', due: '2026-11-19' })],
   ]),
 
   ...c('other', [

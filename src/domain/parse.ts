@@ -11,7 +11,7 @@ import { APPOINTMENT, haveLength, timeRole, WORK } from './timeWords';
 import { addDays, type DayKey } from './dates';
 import { findByName, fold, norm, type Named } from './names';
 import { isoDow, type Repeat } from './repeat';
-import { atOnDay } from './zone';
+import { atOnDay, wallOf } from './zone';
 
 export interface ParseContext {
   today: DayKey;
@@ -66,10 +66,12 @@ const HOLE = '\u205f';
 class Work {
   s: string;
   f: string;
-  constructor(text: string) { this.s = text.normalize('NFC').replaceAll(HOLE, ' '); this.f = foldLine(this.s); }
+  /** `anchored`: only what stands at the very start is found and cut (`dayAt`). */
+  constructor(text: string, readonly anchored = false) { this.s = text.normalize('NFC').replaceAll(HOLE, ' '); this.f = foldLine(this.s); }
   /** The first match of `re` (on the folded text), cut out. */
   take(re: RegExp): RegExpExecArray | null {
     const m = re.exec(this.f);
+    if (m && this.anchored && m.index > 0) return null;
     if (m) { this.was = [this.s, this.f]; this.put(m.index, m[0].length, HOLE); }
     return m;
   }
@@ -80,7 +82,8 @@ class Work {
 }
 
 const NOT_WORD = '(?<![\\p{L}\\p{N}])';
-const END = '(?![\\p{L}\\p{N}])';
+/** Where a word ends. "Monday's" is not "Monday": whose notes they are is part of the title. */
+const END = "(?![\\p{L}\\p{N}]|'s(?!\\p{L}))";
 
 // ---------- weekdays and months ----------
 const WD = '(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)';
@@ -126,9 +129,17 @@ const clock = (h: number, m: number, ap?: string): string | null => {
   if (ap) { if (h < 1 || h > 12) return null; return hm(ap === 'a' ? h % 12 : (h % 12) + 12, m); }
   return h > 23 ? null : hm(h, m);
 };
+const mins = (at: string) => Number(at.slice(0, 2)) * 60 + Number(at.slice(3));
+const ofMins = (n: number) => hm(Math.floor((n + 1440) % 1440 / 60), (n + 1440) % 60);
 /** Words that make "Nh" a duration ("for 2h"), and words that make it a time ("at 5h"). */
 const FOR_RE = /(?<!\p{L})(?:for|pendant|during|about|around|environ|approx\.?|approximately|takes?|prend|~)\s*$/u;
 const AT_RE = /(?<!\p{L})(?:at|a|vers|around|@|from|de|des)\s*$/u;
+/** A word before a time that goes with it, the last one of a run ("at like", "maybe around"). */
+const LEADS_TIME = /(?:^|[\s,;(])(at|a|vers|@|from|de|des|around|about|roughly|like|maybe|probably|environ|peut-etre)\s*$/u;
+/** What may follow a time and says nothing more: how sure it is, or the half of the day already read. */
+const TRAILS_TIME = new RegExp("^\\s*,?\\s*(?:maybe|or so|or (?:earlier|later)|sharp|pile|i (?:think|guess|believe)|peut-etre|je (?:crois|pense)|(?:in the (?:morning|afternoon|evening)|at night|du matin|du soir|de l'apres-midi))" + END, 'u');
+/** A bare hour counts when the line ends there, or goes on with a comma, a day, a length or a small word: "at 3 with Anna", never "at 3 shops". */
+const HOUR_NEXT = '(?=\\s*$|\\s*[,;)]|\\s+(?:for|to|till|until|or|ou|by|due|pour|avant|pendant|on|today|tomorrow|tonight|demain|ce\\s+soir|in|with|before|after|so|then|i|i\'m|we|we\'re|because|if|when|avec|chez|dans|apres|et(?!\\s+\\d)|and(?!\\s+\\d)|je|on|' + WD + ')' + END + ')';
 
 const HOUR_WORD: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const HOUR_W = '(\\d{1,2}|' + Object.keys(HOUR_WORD).join('|') + ')';
@@ -140,21 +151,26 @@ const PARTS: ['morning' | 'afternoon' | 'night', RegExp][] = [
   ['night', new RegExp(NOT_WORD + '(?:tonight|night|soir|nuit)' + END, 'u')],
 ];
 
-interface Tm { at: string; start: number; end: number; midnight?: boolean }
+/** `half`: how the half of the day was known: written ("4 pm"), or only read from the hour ("at 4", "4:30"); neither for the 24-hour clock. */
+interface Tm { at: string; start: number; end: number; midnight?: boolean; half?: 'written' | 'read' }
 /** Every clock time in `f`, in order. Folded text in, positions in it out; `s` tells "à" from "a". */
 function timesIn(f: string, s: string): Tm[] {
   const out: Tm[] = [];
-  const add = (m: RegExpExecArray, at: string | null, midnight = false) => {
-    if (!at) return;
+  /** "à", never the article "a". */
+  const isAt = (i: number) => f[i] !== 'a' || s[i]!.toLowerCase() === 'à';
+  const put = (start: number, end: number, at: string | null, how: Partial<Tm> = {}) => {
     // A span another reading already took (the earlier reading is the more exact one).
-    if (out.some(o => m.index < o.end && m.index + m[0].length > o.start)) return;
-    // A word before it ("at", "à", "vers") goes with it.
-    const before = f.slice(0, m.index);
-    const pre = /(?:at|a|vers|@|from|de|des)\s*$/u.exec(before);
-    const aOk = !pre || pre[0].trimEnd() !== 'a' || s[m.index - pre[0].length] === 'à' || s[m.index - pre[0].length] === 'À';
-    const start = pre && aOk && (m.index - pre[0].length === 0 || /[\s,;(]/.test(f[m.index - pre[0].length - 1] ?? ' ')) ? m.index - pre[0].length : m.index;
-    out.push({ at, start, end: m.index + m[0].length, ...(midnight ? { midnight } : {}) });
+    if (!at || out.some(o => start < o.end && end > o.start)) return;
+    // The words before it ("at", "à", "vers", "around") go with it.
+    let from = start;
+    for (let m; (m = LEADS_TIME.exec(f.slice(0, from)));) {
+      const i = m.index + m[0].indexOf(m[1]!);
+      if (m[1] === 'a' && !isAt(i)) break;
+      from = i;
+    }
+    out.push({ at, start: from, end, ...how });
   };
+  const add = (m: RegExpExecArray, at: string | null, how: Partial<Tm> = {}) => put(m.index, m.index + m[0].length, at, how);
   // An hour said with no "am", "pm" or 24-hour figure ("at 3", "3:30", "half past two", "à 8 heures"): the line's own words decide
   // (morning, afternoon, tonight), else one to six are the afternoon and seven to eleven the morning. The night's own hours,
   // twelve to four, stay the night's ("2:00 tonight").
@@ -166,12 +182,19 @@ function timesIn(f: string, s: string): Tm[] {
     if (h === 12) return 12;
     return part === 'morning' ? h : part === 'afternoon' || h <= 6 ? h + 12 : h;
   };
+  const shift = (h: number | null, min: number): string | null => (h === null ? null : ofMins(h * 60 + min));
+  const read = (h: number): Partial<Tm> => (h >= 1 && h <= 12 ? { half: 'read' } : {});
+  const addSaid = (m: RegExpExecArray, h: number, min = 0) => add(m, shift(spoken(h), min), read(h));
   /** The same for figures, unless they are written on the 24-hour clock: "03:30". */
-  const figures = (h: string, min: number): string | null => (min > 59 ? null : h.startsWith('0') ? clock(Number(h), min) : shift(spoken(Number(h)), min));
-  const shift = (h: number | null, min: number): string | null => (h === null ? null : hm(Math.floor(((h * 60 + min + 1440) % 1440) / 60), (h * 60 + min + 1440) % 60));
+  const addFigures = (m: RegExpExecArray, h: string, min: number) => {
+    if (min > 59) return;
+    if (h.startsWith('0')) add(m, clock(Number(h), min)); else addSaid(m, Number(h), min);
+  };
   const num = (w: string): number => HOUR_WORD[w] ?? Number(w);
-  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2}):(\\d{2})(?:\\s?' + AMPM + ')?' + END, 'gu'))) add(m, m[3] ? clock(Number(m[1]), Number(m[2]), m[3]) : figures(m[1]!, Number(m[2])));
-  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})\\s?' + AMPM + END, 'gu'))) add(m, clock(Number(m[1]), 0, m[2]));
+  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2}):(\\d{2})(?:\\s?' + AMPM + ')?' + END, 'gu'))) {
+    if (m[3]) add(m, clock(Number(m[1]), Number(m[2]), m[3]), { half: 'written' }); else addFigures(m, m[1]!, Number(m[2]));
+  }
+  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})\\s?' + AMPM + END, 'gu'))) add(m, clock(Number(m[1]), 0, m[2]), { half: 'written' });
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})\\s?h(?:\\s?(\\d{2}))?' + END, 'gu'))) {
     const n = Number(m[1]), min = m[2] ? Number(m[2]) : 0;
     const before = f.slice(0, m.index);
@@ -181,50 +204,67 @@ function timesIn(f: string, s: string): Tm[] {
     if (n < 5 && !marked) continue;
     if (m[2] && /^\s*(?:min|mn|minute)/u.test(f.slice(m.index + m[0].length))) continue;
     // "6h" alone is the 24-hour clock's; "à 6h" and "6h30" are read as said.
-    add(m, marked || m[2] || part ? figures(m[1]!, min) : clock(n, min));
+    if (marked || m[2] || part) addFigures(m, m[1]!, min); else add(m, clock(n, min));
   }
-  for (const m of f.matchAll(new RegExp(NOT_WORD + '(?:noon|midi)(?:\\s+et\\s+(demie?|quart))?(?![\\p{L}\\p{N}-])', 'gu'))) add(m, m[1] ? (m[1] === 'quart' ? '12:15' : '12:30') : '12:00');
-  for (const m of f.matchAll(new RegExp(NOT_WORD + '(?:midnight|minuit)' + END, 'gu'))) add(m, '00:00', true);
+  for (const m of f.matchAll(new RegExp(NOT_WORD + '(?:noon|mid-?day|midi)(?:\\s+et\\s+(demie?|quart))?(?![\\p{L}\\p{N}-])', 'gu'))) add(m, m[1] ? (m[1] === 'quart' ? '12:15' : '12:30') : '12:00');
+  for (const m of f.matchAll(new RegExp(NOT_WORD + '(?:midnight|minuit)' + END, 'gu'))) add(m, '00:00', { midnight: true });
   // "half past two", "quarter to five", "3 o'clock".
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(half|quarter)\\s+(past|to)\\s+' + HOUR_W + END, 'gu'))) {
     if (m[1] === 'half' && m[2] === 'to') continue;
-    add(m, shift(spoken(num(m[3]!)), (m[2] === 'to' ? -1 : 1) * (m[1] === 'half' ? 30 : 15)));
+    addSaid(m, num(m[3]!), (m[2] === 'to' ? -1 : 1) * (m[1] === 'half' ? 30 : 15));
   }
-  for (const m of f.matchAll(new RegExp(NOT_WORD + HOUR_W + "\\s?o'?clock" + END, 'gu'))) add(m, shift(spoken(num(m[1]!)), 0));
+  for (const m of f.matchAll(new RegExp(NOT_WORD + HOUR_W + "\\s?o'?clock" + END, 'gu'))) addSaid(m, num(m[1]!));
   // "à 15 heures", "à 15 heures 30", "à 3 heures et demie", "à 5 heures moins le quart": a time only after "à" or "vers" (else it is a length).
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})\\s?heures?(?:\\s?(\\d{2})(?!\\s?(?:min|mn)))?(?:\\s+(et\\s+demie?|et\\s+quart|moins\\s+le\\s+quart))?' + END, 'gu'))) {
     const before = f.slice(0, m.index);
     if (FOR_RE.test(before) || !AT_RE.test(before)) continue;
     const extra = m[3] ? (m[3].startsWith('moins') ? -15 : m[3].endsWith('quart') ? 15 : 30) : 0;
-    add(m, shift(spoken(Number(m[1])), (m[2] ? Number(m[2]) : 0) + extra));
+    addSaid(m, Number(m[1]), (m[2] ? Number(m[2]) : 0) + extra);
   }
   // Two whole hours after a weekday or an explicit start, never a date or an arbitrary pair of numbers.
-  const pair = new RegExp('(?:^|\\s)(?:' + WD + '|today|tomorrow|demain|from|de|at|a)\\s+(\\d{1,2})\\s*(?:[-–—]|to)\\s*(\\d{1,2})(?=am\\b|pm\\b|$|[,;\\s])', 'gu');
+  const pair = new RegExp('(?:^|\\s)(?:' + WD + '|today|tomorrow|demain|from|de|at|a)\\s+(\\d{1,2})\\s*(?:[-–—]|to|till|until)\\s*(\\d{1,2})(?=\\s?am\\b|\\s?pm\\b|$|[,;\\s])', 'gu');
   for (const m of f.matchAll(pair)) {
     const start = m.index + m[0].search(/\d/u);
     const pairHours = f.slice(start, m.index + m[0].length).matchAll(/\d+/gu);
-    for (const h of pairHours) { h.index += start; add(h, shift(spoken(Number(h[0])), 0)); }
+    for (const h of pairHours) { h.index += start; addSaid(h, Number(h[0])); }
   }
-  // A bare hour after "at" or "à", when the line ends there or goes on with a day, a length or a comma: "dentist friday at 3", "drinks tonight at 8".
-  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})(?=\\s*$|\\s*[,;)]|\\s+(?:for|to|by|due|pour|avant|pendant|on|today|tomorrow|tonight|demain|ce\\s+soir|' + WD + ')' + END + ')', 'gu'))) {
-    const before = f.slice(0, m.index), pre = /(?:^|\s)(at|a|@|by|before|due|avant|d'ici|no later than)\s+$/u.exec(before);
-    if (!pre || (pre[1] === 'a' && s[m.index - pre[0].trimStart().length] !== 'à' && s[m.index - pre[0].trimStart().length] !== 'À')) continue;
-    const h = Number(m[1]);
-    if (h < 1 || h > 23) continue;
-    add(m, shift(spoken(h), 0));
+  // A bare hour after "at" or "à": "dentist friday at 3", "drinks tonight at like 8".
+  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})' + HOUR_NEXT, 'gu'))) {
+    const before = f.slice(0, m.index), pre = /(?:^|\s)(at|a|@|around|vers|by|before|due|avant|d'ici|no later than)(?:\s+(?:like|around|about|vers))?\s+$/u.exec(before);
+    if (!pre || BEING_AT.test(before) || (pre[1] === 'a' && !isAt(m.index - pre[0].trimStart().length))) continue;
+    if (Number(m[1]) >= 1) addSaid(m, Number(m[1]));
+  }
+  // A bare hour that ends or begins a range, or is the other of two, beside a time already read: "4:45 to 6", "2 till 4 pm", "5 or 6pm".
+  for (const t of [...out]) {
+    const next = new RegExp('^\\s*(?:-|–|—|to|till|until|a|or|ou)\\s*(\\d{1,2})' + HOUR_NEXT, 'u').exec(f.slice(t.end));
+    if (next) { const m = /\d+/u.exec(next[0])!; m.index += t.end; addSaid(m, Number(m[0])); }
+    const prev = /(?<![\p{L}\p{N}:.,-])(\d{1,2})\s*(?:-|–|—|to|till|until|or|ou)\s*$/u.exec(f.slice(0, t.start));
+    if (prev) { const m = /\d+/u.exec(prev[0])!; m.index += prev.index; addSaid(m, Number(m[0])); }
   }
   return out.sort((a, b) => a.start - b.start);
 }
-const mins = (at: string) => Number(at.slice(0, 2)) * 60 + Number(at.slice(3));
+/** "Look at 3 with Anna": three of them, not three o'clock. */
+const BEING_AT = /(?<!\p{L})look(?:ing)?\s+at\s+$/u;
 
-const RANGE = /^\s*(?:(?:-|\u2013|\u2014|to|until|a|au)\s*)?$/u;
-/** The first time, joined to the next when the two make a range ("14h-15h30", "14h à 15h30"): when it ends, and how long it lasts. */
-function rangeOf(f: string, ts: Tm[]): { end: number; dur?: number } | null {
+const RANGE = /^\s*(?:(?:-|\u2013|\u2014|to|till|until|a|au)\s*)?$/u;
+const EITHER = /^\s*(?:or|ou)\s*$/u;
+/**
+ * The first time, joined to the next when the two make a range ("14h-15h30", "4:45 to 6"): when it starts and ends, and how long it lasts.
+ * A half of the day that was only read follows the other time's: the end is the next time the clock reads that ("10:30 to 2"), the start the
+ * last before a written end ("9 to 11 pm"). "5 or 6pm" is the first of the two, in the half of the second.
+ */
+function rangeOf(f: string, ts: Tm[]): { at: string; end: number; dur?: number } | null {
   const [a, b] = ts;
-  if (!a || !b || !RANGE.test(f.slice(a.end, b.start))) return null;
-  const d = (mins(b.at) - mins(a.at) + 1440) % 1440;
-  return { end: b.end, dur: d >= 5 && d <= 720 ? d : undefined };
+  if (!a || !b) return null;
+  const between = f.slice(a.end, b.start), either = EITHER.test(between);
+  if (!either && !RANGE.test(between)) return null;
+  const turn = b.half === 'read' || (a.half === 'read' && b.half === 'written') ? 720 : 1440;
+  const d = ((mins(b.at) - mins(a.at)) % turn + turn) % turn;
+  const at = a.half === 'read' && b.half === 'written' ? ofMins(mins(b.at) - d) : a.at;
+  return { at, end: b.end, dur: !either && d >= 5 && d <= 720 ? d : undefined };
 }
+/** The end of a time with what trails it ("4pm maybe", "at 3 in the afternoon"). */
+const trail = (f: string, end: number): number => end + (TRAILS_TIME.exec(f.slice(end))?.[0].length ?? 0);
 
 /** The first clock time in `text` ("19:00", "19h", "7:30 pm", "à 19h30", "noon"), and a range's length ("14h-15h30"); an `Nh` under five is a length, not a time. */
 export function findTime(text: string): Found | null {
@@ -233,7 +273,7 @@ export function findTime(text: string): Found | null {
   const a = ts[0];
   if (!a) return null;
   const r = rangeOf(f, ts);
-  return { at: a.at, dur: r?.dur, start: a.start, end: r?.end ?? a.end };
+  return { at: r?.at ?? a.at, dur: r?.dur, start: a.start, end: r?.end ?? a.end };
 }
 
 // ---------- the pieces of a line ----------
@@ -305,102 +345,171 @@ function takeTime(w: Work): { at: string; dur?: number } | null {
   const a = ts[0];
   if (!a) return null;
   const r = rangeOf(w.f, ts);
-  w.put(a.start, (r?.end ?? a.end) - a.start, HOLE);
-  return { at: a.at, dur: r?.dur };
+  w.put(a.start, trail(w.f, r?.end ?? a.end) - a.start, HOLE);
+  return { at: r?.at ?? a.at, dur: r?.dur };
+}
+
+/** "In an hour", "dans 20 minutes": the clock then. */
+const SOON = new RegExp(NOT_WORD + "(?:in|dans)\\s+(?:(half\\s+an\\s+hour|une\\s+demi[- ]heure)|(an|one|une|two|deux|three|trois|\\d{1,3})\\s?(h|hours?|heures?|min(?:ute)?s?|mn))" + END, 'u');
+function takeSoon(w: Work, ctx: ParseContext): { at: string } | null {
+  if (ctx.now === undefined) return null;
+  const m = w.take(SOON);
+  if (!m) return null;
+  return { at: wallOf(ctx.now + 60_000 * (m[1] ? 30 : countOf(m[2]!) * (m[3]!.startsWith('h') ? 60 : 1)), ctx.zone) };
 }
 
 // ---- a deadline's time ("by 17:00", "before 5pm", "avant 17h", "pour le 26/10 à 17h"): the time of a deadline, not an appointment ----
 /** The words that make what follows a deadline. "pour" alone is one only when a time or a date follows it. */
 const DEADLINE_WORD = "(?:no later than|by|before|deadline(?:\\s+is)?|due(?:\\s+(?:by|on|at))?|a (?:rendre|remettre|deposer)(?:\\s+(?:avant|pour))?|au plus tard|echeance|avant|d'ici|jusqu'a|pour)";
-/** A day as it can stand between the deadline word and its time ("by Friday 17:00"): the words takeDate reads, without a deadline word before them. */
-const DAY_WORDS = '(?:(?:the|le)\\s+)?(?:today|tomorrow|tmrw|demain|aujourd\'hui|' + WD + '|' + WDA + '|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:st|nd|rd|th|er)?\\s+(?:of\\s+|de\\s+)?' + MONTHS + '|' + MONTHS + '\\s+\\d{1,2}(?:st|nd|rd|th)?)';
-const DAY_PHRASE = '(?:(?:next|this|on|le|the)\\s+)?' + DAY_WORDS + END;
-const DEADLINE_BEFORE = new RegExp(NOT_WORD + DEADLINE_WORD + '[:\\s]+(?:(' + DAY_PHRASE + ')\\s*,?\\s*)?(?:(?:at|a|vers|by|avant)\\s+)?$', 'u');
+const DEADLINE = new RegExp(NOT_WORD + DEADLINE_WORD + '[:\\s]+', 'gu');
+/** What may stand between a deadline's day and its time ("by Friday at 17:00"). */
+const TO_TIME = /^\s*,?\s*(?:(?:at|a|vers|by|avant)\s+)?$/u;
 const DEADLINE_AFTER = /^\s*(?:at the latest|latest|au plus tard)\b/u;
-const DEADLINE_DAY = new RegExp(NOT_WORD + DEADLINE_WORD + '[:\\s]+(' + DAY_PHRASE + ')', 'u');
-const DAY_AFTER = new RegExp('^\\s+(' + DAY_PHRASE + ')', 'u');
-const DAY_BEFORE = new RegExp(NOT_WORD + '(' + DAY_PHRASE + ')\\s*$', 'u');
+
+/** A day written at the very start of `text`, and how many characters it takes. */
+function dayAt(text: string, today: DayKey): { day: DayKey; len: number } | null {
+  const lead = /^\s*/u.exec(text)![0].length, w = new Work(text.slice(lead), true);
+  const day = takeDate(w, today);
+  return day ? { day, len: text.length - w.s.length + 1 } : null; // one HOLE stands for it
+}
 
 /** Bind a deadline to its own day before parsing the remaining work period. Only cut the matched
  * span, so a second day cannot leak into the title or take the place of the deadline. */
 function takeDeadline(w: Work, today: DayKey): { day?: DayKey; time?: string } | null {
-  for (const tm of timesIn(w.f, w.s)) {
-    const before = w.f.slice(0, tm.start), after = w.f.slice(tm.end);
-    const prefix = DEADLINE_BEFORE.exec(before), suffix = DEADLINE_AFTER.exec(after);
-    if (!prefix && !suffix) continue;
-    const left = !prefix && suffix ? DAY_BEFORE.exec(before) : null;
-    const right = !prefix?.[1] && !suffix ? DAY_AFTER.exec(after) : null;
-    const phrase = prefix?.[1] ?? left?.[1] ?? right?.[1];
-    const day = phrase && takeDate(new Work(phrase), today);
-    if (phrase && !day) continue;
-    const start = prefix?.index ?? left?.index ?? tm.start;
-    w.put(start, tm.end - start + (right?.[0].length ?? suffix?.[0].length ?? 0), HOLE);
-    return { ...(day ? { day } : {}), time: tm.midnight ? '23:59' : tm.at };
+  const times = timesIn(w.f, w.s), timeOf = (tm: Tm) => (tm.midnight ? '23:59' : tm.at);
+  // "By Friday 17:00", "before 5pm Friday", "due 26/10 at 9:30", "by the end of the month".
+  for (const m of w.f.matchAll(DEADLINE)) {
+    const from = m.index + m[0].length;
+    let d = dayAt(w.s.slice(from), today);
+    const at = from + (d?.len ?? 0), tm = times.find(x => x.end > at && TO_TIME.test(w.f.slice(at, Math.max(at, x.start))));
+    if (!tm && !d) continue;
+    let end = tm?.end ?? at;
+    if (tm && !d && (d = dayAt(w.s.slice(tm.end), today))) end += d.len;
+    w.put(m.index, end - m.index, HOLE);
+    return { ...(d ? { day: d.day } : {}), ...(tm ? { time: timeOf(tm) } : {}) };
   }
-  const m = DEADLINE_DAY.exec(w.f);
-  if (m) {
-    const day = takeDate(new Work(m[1]!), today);
-    if (day) { w.put(m.index, m[0].length, HOLE); return { day }; }
+  // "Friday 17:00 latest", "vendredi à 17h au plus tard": the day right before the time.
+  for (const tm of times) {
+    const suffix = DEADLINE_AFTER.exec(w.f.slice(tm.end));
+    if (!suffix) continue;
+    const before = w.s.slice(0, tm.start), starts = [...before.matchAll(/(?<=^|\s)\S/gu)].map(m => m.index).slice(-5);
+    const start = starts.find(i => dayAt(before.slice(i).trimEnd(), today)?.len === before.slice(i).trimEnd().length);
+    const day = start === undefined ? undefined : dayAt(before.slice(start), today)!.day, i = start ?? tm.start;
+    w.put(i, tm.end + suffix[0].length - i, HOLE);
+    return { ...(day ? { day } : {}), time: timeOf(tm) };
   }
   return null;
 }
 
 const COUNT_WORD: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, quinze: 15 };
+const COUNT = '(\\d+|' + Object.keys(COUNT_WORD).join('|') + ')';
+const countOf = (w: string): number => COUNT_WORD[w] ?? Number(w);
+const ONES = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
+const ORDINALS = [...ONES, 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth', ...ONES.map(x => 'twenty-' + x), 'thirtieth', 'thirty-first'];
+const ORDINAL = '(?:' + ORDINALS.join('|').replaceAll('-', '[- ]') + ')';
+
 // A word before a date that goes with it ("for Friday", "pour le 26/10", "by tomorrow").
 const PRE = '(?:(?:pour|avant|jusqu\'a|jusqu\'au|d\'ici|by|before|until|for|on|next|this|ce|cette|le|la|the)\\s+){0,2}';
 const MORN = '(?:\\s+(?:morning|evening|afternoon|night|matin|soir|apres-midi|apres midi))?';
 const ORD = '(?:st|nd|rd|th|er|e)?';
-/** A day in the line: today/tomorrow, a weekday (the next one, never today), 26/10, 26 oct, ISO, in 3 days. */
+/** A weekday beside a date ("friday november 27th", "vendredi 27/11"). */
+const BESIDE = '(?:(?<wd>' + WD + '|' + WDA + '),?\\s+(?:(?:the|le)\\s+)?)?';
+/** What may follow a day of the month that stands alone: the end, a time, or a small word. Never a thing: "the 3rd floor", "le 2 pièces". */
+const NTH_NEXT = "(?=\\s*$|\\s*[,;:)]|\\s+(?:(?:at|a|vers|from|de)\\s+\\d|\\d{1,2}(?::|h|\\s?[ap]m)|(?:with|before|after|so|then|i|i'm|we|we're|to|for|from|in|if|when|because|avec|chez|pour|avant|apres|je|on|and(?!\\s+(?:the\\s+)?(?:\\d|" + ORDINAL + '))|et(?!\\s+(?:le\\s+)?\\d))' + END + '))';
+/** "On the 26th", "before the third", "le 24", "friday the 27th"; and "vendredi 27", which is a date only when the two agree. */
+const NTH = [
+  '(?:(?:on|by|before|until|for|due)\\s+(?:the\\s+)?' + BESIDE + '|(?<=(?:is|are)\\s+)the\\s+|(?<wd2>' + WD + '),?\\s+(?:the\\s+)?)(?<d>\\d{1,2})(?:st|nd|rd|th)',
+  '(?:on|by|before|until|due)\\s+the\\s+(?<d>' + ORDINAL + ')',
+  "(?:(?:avant|pour|d'ici)\\s+)?(?:le\\s+|(?:jusqu'|d'ici\\s+)au\\s+)" + BESIDE + '(?<d>\\d{1,2})(?:er)?',
+  PRE + '(?<wd>' + WD + ')\\s+(?<d>\\d{1,2})',
+].map(re => new RegExp(NOT_WORD + re + NTH_NEXT, 'u'));
+/** "26" or "sixteenth" as a number. */
+const dayNo = (d: string): number => (/^\d/.test(d) ? Number(d) : ORDINALS.indexOf(d.replace(' ', '-')) + 1);
+/** The next day of the month `d`, today included. */
+function nextNth(today: DayKey, d: number): DayKey | null {
+  for (let i = 0; i < 12; i++) {
+    const month = addMonths(today.slice(0, 8) + '01', i), k = key(year(month), Number(month.slice(5, 7)), d);
+    if (k && k >= today) return k;
+  }
+  return null;
+}
+
+type Groups = Record<string, string | undefined>;
+/** A day in the line: today/tomorrow, a weekday (the next one, never today), 26/10, 26 oct, ISO, the 26th, in 3 days. */
 function takeDate(w: Work, today: DayKey): DayKey | null {
   let m: RegExpExecArray | null;
-  const tryRe = (re: RegExp) => (m = w.take(re));
-  if (tryRe(new RegExp(NOT_WORD + '(\\d{4})-(\\d{2})-(\\d{2})' + END, 'u'))) { const k = key(Number(m![1]), Number(m![2]), Number(m![3])); if (k) return k; w.undo(); }
-  if (tryRe(new RegExp(NOT_WORD + PRE + '(?:the\\s+)?day\\s+after\\s+tomorrow' + END, 'u')) || tryRe(new RegExp(NOT_WORD + PRE + 'apres[- ]demain' + MORN + END, 'u'))) return addDays(today, 2);
-  if (tryRe(new RegExp(NOT_WORD + PRE + '(?:tomorrow|tmrw|demain)' + MORN + END, 'u'))) return addDays(today, 1);
-  if (tryRe(new RegExp(NOT_WORD + PRE + "(?:today|aujourd'hui|tonight|ce\\s+soir|cette\\s+nuit|ce\\s+matin|cet\\s+apres-midi|this\\s+(?:morning|evening|afternoon))" + END, 'u'))) return today;
-  if (tryRe(new RegExp(NOT_WORD + '(?:in|dans)\\s+(\\d+|' + Object.keys(COUNT_WORD).join('|') + ')\\s+(days?|jours?|weeks?|semaines?|months?|mois)' + END, 'u'))) {
-    const n = COUNT_WORD[m![1]!] ?? Number(m![1]), u = m![2]!;
+  const tryRe = (re: string) => (m = w.take(new RegExp(NOT_WORD + re + END, 'u')));
+  const dow = isoDow(today);
+  /** A date with its weekday beside it. When the two disagree the weekday stays in the title, so that the person sees it. */
+  const dated = (date: string, read: (g: Groups) => DayKey | null): DayKey | null => {
+    if (!tryRe(PRE + BESIDE + date)) return null;
+    const k = read(m!.groups!), wd = m!.groups!.wd;
+    if (k && (!wd || dowOf(wd) === isoDow(k))) return k;
+    w.undo();
+    return k && tryRe(PRE + date) ? k : null;
+  };
+  // "Tonight's concert": the day that opens the line as whose it is, is its day.
+  if ((m = w.take(new RegExp('^\\s*(today|tonight|tomorrow|' + WD + ")'s\\s+(?=\\p{L})", 'u')))) return m[1] === 'tomorrow' ? addDays(today, 1) : m[1]!.startsWith('to') ? today : nextWeekday(today, dowOf(m[1]!));
+  const iso = dated('(?<y>\\d{4})-(?<mo>\\d{2})-(?<d>\\d{2})', g => key(Number(g.y), Number(g.mo), Number(g.d)));
+  if (iso) return iso;
+  // "Thursday in two weeks": the Thursday nearest to that day.
+  if (tryRe(PRE + '(' + WD + ')' + MORN + '\\s+(?:in|dans)\\s+' + COUNT + '\\s+(days?|jours?|weeks?|semaines?)')) {
+    const near = addDays(today, countOf(m![2]!) * (/^[ws]/.test(m![3]!) ? 7 : 1));
+    return addDays(near, ((dowOf(m![1]!) - isoDow(near) + 10) % 7) - 3);
+  }
+  if (tryRe(PRE + '(?:(?:the\\s+)?day\\s+)?after\\s+tomorrow' + MORN) || tryRe(PRE + 'apres[- ]demain' + MORN)) return addDays(today, 2);
+  if (tryRe(PRE + '(?:tomorrow|tmrw|demain)' + MORN)) return addDays(today, 1);
+  if (tryRe(PRE + "(?:today|aujourd'hui|tonight|ce\\s+soir|cette\\s+nuit|ce\\s+matin|cet\\s+apres-midi|this\\s+(?:morning|evening|afternoon))")) return today;
+  if (tryRe('(?:in|dans)\\s+' + COUNT + '\\s+(days?|jours?|weeks?|semaines?|months?|mois)')) {
+    const n = countOf(m![1]!), u = m![2]!;
     // "Dans huit jours" is a week and "dans quinze jours" two, as French counts them.
     if (u.startsWith('j') && (m![1] === 'huit' || m![1] === 'quinze')) return addDays(today, m![1] === 'huit' ? 7 : 14);
     return u.startsWith('d') || u.startsWith('j') ? addDays(today, n) : u.startsWith('w') || u.startsWith('s') ? addDays(today, 7 * n) : addMonths(today, n);
   }
-  const dow = isoDow(today);
   // The weekend is its Saturday, or today once it has begun; "next weekend" said during one is the one after.
-  if (tryRe(new RegExp(NOT_WORD + PRE + 'week-?end(?:\\s+prochain)?' + END, 'u'))) {
+  if (tryRe(PRE + 'week-?end(?:\\s+prochain)?')) {
     const after = /next|prochain/.test(m![0]);
     return dow >= 6 ? (after ? addDays(today, 13 - dow) : today) : addDays(today, 6 - dow);
   }
-  // Next week is its Monday, next month its first day.
-  if (tryRe(new RegExp(NOT_WORD + '(?:next\\s+week|(?:la\\s+)?semaine\\s+prochaine)' + END, 'u'))) return addDays(today, 8 - dow);
-  if (tryRe(new RegExp(NOT_WORD + '(?:next\\s+month|(?:le\\s+)?mois\\s+prochain)' + END, 'u'))) return addMonths(today.slice(0, 8) + '01', 1);
+  // A day of next week; next week alone is its Monday, next month its first day.
+  if (tryRe(PRE + '(' + WD + ')' + MORN + '\\s+(?:of\\s+)?(?:next\\s+week|(?:de\\s+)?(?:la\\s+)?semaine\\s+prochaine)')) return addDays(today, 7 - dow + dowOf(m![1]!));
+  if (tryRe('(?:next\\s+week|(?:la\\s+)?semaine\\s+prochaine)')) return addDays(today, 8 - dow);
+  if (tryRe('(?:next\\s+month|(?:le\\s+)?mois\\s+prochain)')) return addMonths(today.slice(0, 8) + '01', 1);
   // The end of the week is its Friday (its Sunday once Friday has gone), of the month its last day, of the year 31 December.
-  if (tryRe(new RegExp(NOT_WORD + PRE + "(?:end\\s+of\\s+(?:the\\s+)?|fin\\s+(?:de\\s+la\\s+|du\\s+|de\\s+l'|de\\s+)?)(week|month|year|semaine|mois|annee)" + END, 'u'))) {
+  if (tryRe(PRE + "(?:end\\s+of\\s+(?:the\\s+)?|fin\\s+(?:de\\s+la\\s+|du\\s+|de\\s+l'|de\\s+)?)(week|month|year|semaine|mois|annee)")) {
     const u = m![1]!;
     if (u === 'week' || u === 'semaine') return dow <= 5 ? addDays(today, 5 - dow) : addDays(today, 7 - dow);
     if (u === 'month' || u === 'mois') return today.slice(0, 8) + pad(daysIn(year(today), Number(today.slice(5, 7))));
     return year(today) + '-12-31';
   }
   // "A week on Monday", "lundi en huit": the one after the next; "lundi en quinze", the one after that.
-  if (tryRe(new RegExp(NOT_WORD + 'a\\s+week\\s+(?:on|from)\\s+(' + WD + ')' + END, 'u'))) return addDays(nextWeekday(today, dowOf(m![1]!)), 7);
-  if (tryRe(new RegExp(NOT_WORD + PRE + '(' + WD + ')\\s+en\\s+(huit|quinze)' + END, 'u'))) return addDays(nextWeekday(today, dowOf(m![1]!)), m![2] === 'huit' ? 7 : 14);
-  if (tryRe(new RegExp(NOT_WORD + PRE + '(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?' + END, 'u')) || tryRe(new RegExp(NOT_WORD + PRE + '(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})?' + END, 'u'))) {
-    let a = Number(m![1]), b = Number(m![2]);
-    if (a <= 12 && b > 12) [a, b] = [b, a]; // 10/26: month first, only when that is the one way it reads
-    const y = fullYear(m![3]);
-    const k = y ? key(y, b, a) : upcoming(today, b, a);
-    if (k) return k;
-    w.undo();
-  }
-  if (tryRe(new RegExp(NOT_WORD + PRE + '(\\d{1,2})' + ORD + "\\s+(?:of\\s+|de\\s+|d')?(" + MONTHS + ')(?:\\s+(\\d{4}))?' + END, 'u')) || tryRe(new RegExp(NOT_WORD + PRE + '(' + MONTHS + ')\\s+(\\d{1,2})' + ORD + '(?:,?\\s+(\\d{4}))?' + END, 'u'))) {
-    const named = /^\d/.test(m![1]!);
-    const d = Number(named ? m![1] : m![2]), mo = monthOf(named ? m![2]! : m![1]!);
-    const k = m![3] ? key(Number(m![3]), mo, d) : upcoming(today, mo, d);
-    if (k) return k;
+  if (tryRe('a\\s+week\\s+(?:on|from)\\s+(' + WD + ')')) return addDays(nextWeekday(today, dowOf(m![1]!)), 7);
+  if (tryRe(PRE + '(' + WD + ')\\s+en\\s+(huit|quinze)')) return addDays(nextWeekday(today, dowOf(m![1]!)), m![2] === 'huit' ? 7 : 14);
+  const figures = (g: Groups) => {
+    let d = Number(g.d), mo = Number(g.mo);
+    if (d <= 12 && mo > 12) [d, mo] = [mo, d]; // 10/26: month first, only when that is the one way it reads
+    const y = fullYear(g.y);
+    return y ? key(y, mo, d) : upcoming(today, mo, d);
+  };
+  const named = (g: Groups) => (g.y ? key(Number(g.y), monthOf(g.mo!), dayNo(g.d!)) : upcoming(today, monthOf(g.mo!), dayNo(g.d!)));
+  const k = dated('(?<d>\\d{1,2})/(?<mo>\\d{1,2})(?:/(?<y>\\d{2,4}))?', figures)
+    ?? dated('(?<d>\\d{1,2})\\.(?<mo>\\d{1,2})\\.(?<y>\\d{2,4})?', figures)
+    ?? dated('(?<d>\\d{1,2})' + ORD + "\\s+(?:of\\s+|de\\s+|d')?(?<mo>" + MONTHS + ')(?:\\s+(?<y>\\d{4}))?', named)
+    ?? dated('(?<d>' + ORDINAL + ')\\s+(?:of\\s+)?(?<mo>' + MONTHS + ')', named)
+    ?? dated('(?<mo>' + MONTHS + ')\\s+(?<d>\\d{1,2})' + ORD + '(?:,?\\s+(?<y>\\d{4}))?', named);
+  if (k) return k;
+  // A day of the month alone.
+  for (const re of NTH) {
+    if (!(m = w.take(re))) continue;
+    const { d, wd, wd2 } = m.groups!, day = nextNth(today, dayNo(d!)), beside = wd ?? wd2;
+    if (day && (!beside || dowOf(beside) === isoDow(day))) return day;
     w.undo();
   }
   // A weekday by its full name, or short ("fri") after a word that says it is a day.
-  if (tryRe(new RegExp(NOT_WORD + PRE + '(' + WD + ')(?:\\s+(?:prochain|next))?' + END, 'u')) || tryRe(new RegExp(NOT_WORD + '(?:(?:on|by|before|until|for|next|this|le|ce)\\s+)(' + WDA + ')' + END, 'u'))) return nextWeekday(today, dowOf(m![1]!));
-  return null;
+  if (tryRe(PRE + '(' + WD + ')(?:\\s+(?:prochain|next|this\\s+week|cette\\s+semaine))?' + MORN) || tryRe('(?:(?:on|by|before|until|for|next|this|le|ce)\\s+)(' + WDA + ')' + MORN)) return nextWeekday(today, dowOf(m![1]!));
+  // Whose it is, further on ("the slides for tomorrow's class"): the day, and the words stay.
+  const whose = w.anchored ? null : new RegExp(NOT_WORD + "(today|tonight|tomorrow)'s(?!\\p{L})", 'u').exec(w.f);
+  return whose && (whose[1] === 'tomorrow' ? addDays(today, 1) : today);
 }
 
 // The last day of a repeat: "every Monday 19:00 until 31 Dec", "jusqu'au 31 décembre". Only read in a line that repeats, and only when the date follows the word.
@@ -452,7 +561,7 @@ function tidy(w: Work, hasTime: boolean): string {
     const m = /(?<=\s)(at|a)\s+(?=\S)/u.exec(w.f);
     if (m && (m[1] === 'at' || w.s[m.index] === 'à' || w.s[m.index] === 'À') && !ARTICLE.test(w.f.slice(m.index + m[0].length)) && w.f.slice(0, m.index).trim() && !BEING.test(w.f.slice(0, m.index))) w.put(m.index, m[0].length, ', ');
   }
-  let s = w.s.replace(/[(\[]\s*[)\]]/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,;:.])/g, '$1').replace(/([,;:])\s*(?:[,;:]\s*)+/g, '$1 ').trim();
+  let s = w.s.replace(/[(\[]\s*[)\]]/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,;:.])/g, '$1').replace(/([,;:])\s*(?:[,;:.]\s*)+/g, '$1 ').trim();
   for (;;) {
     const next = s.replace(/^[\s,;:.\-–—]+/, '').replace(/[\s,;:.\-–—]+$/, '').replace(/[\s,]+$/, '');
     const f = foldLine(next);
@@ -491,7 +600,7 @@ function extract(text: string, ctx: ParseContext): Parts {
   const recur = takeRecurrence(w);
   const deadline = recur ? null : takeDeadline(w, ctx.today);
   const labeled = !recur && !deadline && w.take(/^(?:deadline|echeance)\s*:\s*/u);
-  const time = takeTime(w);
+  const time: { at: string; dur?: number } | null = takeTime(w) ?? (recur ? null : takeSoon(w, ctx));
   const explicit = !recur && time && w.take(SLOT_LEAD);
   const len = takeDuration(w, !!explicit);
   const until = recur ? takeUntil(w, ctx.today) : null;
@@ -499,6 +608,7 @@ function extract(text: string, ctx: ParseContext): Parts {
   const where = takePlace(w, ctx.places);
   if (explicit) w.take(/^[\s:]*(?:(?:for|to|pour|de|du temps pour)\s+)+/u);
   if (time && deadline) w.take(/,\s*work on it\s*$/u);
+  if (time && !explicit) w.take(new RegExp('^(?=\\s*' + HOLE + ')[\\s,:]*(?:for|pour)\\s+(?=\\S)', 'u')); // "noon on thursday for the audition"
   const is = (time || day || deadline) && takeIs(w);
   const rest = tidy(w, !!time), lead = rest.slice(0, openingLength(rest)), bare = rest.slice(lead.length);
   // "I have a call with Anna" at a time, or an event on a day: the event is the title.
@@ -556,7 +666,7 @@ const NOT_THEN = new RegExp(NOT_WORD + "(?:le\\s+" + WD + "(?!\\s+(?:\\d|prochai
 function happens(text: string, verb: string, ctx: ParseContext): boolean {
   const w = new Work(text);
   if (!/^(?:is|works|est|travaille)$/.test(verb) || NOT_THEN.test(w.f) || takeRecurrence(w)) return false;
-  return !!takeTime(w) || !!takeDate(w, ctx.today);
+  return !!takeTime(w) || !!takeSoon(w, ctx) || !!takeDate(w, ctx.today);
 }
 
 const BULLET = /^\s*(?:[-*•·–—]\s+|\d{1,2}[.)]\s+|\[[ xX]?\]\s*)/u;
@@ -634,7 +744,7 @@ const upper = (s: string): string => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 /** A date (and maybe a time) and nothing else: where a step moves to. */
 function whenOnly(text: string, ctx: ParseContext): { due: DayKey; at?: string } | null {
-  const w = new Work(text);
+  const w = new Work(text.replace(/^(?=the\s+\d)/iu, 'on ')); // "to the 26th"
   const at = takeTime(w);
   const due = takeDate(w, ctx.today);
   return due && !tidy(w, false) ? { due, ...(at ? { at: at.at } : {}) } : null;

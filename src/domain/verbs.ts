@@ -78,7 +78,7 @@ function startsWithVerb(f: string): boolean {
   if (words.length < 2) return false;
   const w = words[0]!;
   if (EN.has(w) || FR.has(w)) return true;
-  return w.length >= 5 && /(?:er|ir|re|oir)$/.test(w) && !NOT_FR.has(w);
+  return w.length >= 5 && /(?<!')(?:er|ir|re|oir)$/.test(w) && !NOT_FR.has(w); // never "we're"
 }
 
 /** True when `f`, past what is said before it, opens with a verb and something follows: a thing to do that stands by itself. */

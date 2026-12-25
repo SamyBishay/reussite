@@ -22,7 +22,7 @@ Marquez une note **Privée : jamais envoyée à une IA**. Aucune IA ne la voit
 
 ## Oublier
 
-**Oublier** supprime pour de vrai. Les mots disparaissent, y compris de votre historique et de votre copie synchronisée. On ne peut pas revenir en arrière.
+**Oublier** supprime pour de vrai. Les mots disparaissent, y compris de votre historique, et de vos autres appareils quand ils se synchronisent. On ne peut pas revenir en arrière. Avec la synchronisation, la trace brouillée des changements passés les garde encore une semaine environ sur le relais : voir [Confidentialité](privacy.md).
 
 ## Importer et exporter
 

@@ -22,7 +22,7 @@ Mark a note **Private: never sent to an AI**. Then no AI sees it: not the AI in 
 
 ## Forget
 
-**Forget** really deletes. The words are gone, including from your history and your synced copy. It can't be undone.
+**Forget** really deletes. The words are gone, including from your history, and from your other devices when they sync. It can't be undone. With sync, the relay's scrambled record of past changes holds them for about a week more: see [Privacy](privacy.md).
 
 ## Import and export
 

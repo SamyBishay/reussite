@@ -404,3 +404,32 @@ for (const [width, french] of [[320, false], [375, false], [430, false], [320, t
     await noSideways(page, 'settings with categories');
   });
 }
+
+test('Save in an address or a person keeps what changed elsewhere while the sheet was open', async ({ page, context }) => {
+  await addByPaste(page, GOOGLE);
+  await openAddresses(page);
+  await page.getByTestId('person-new').click();
+  await sheet(page).getByTestId('person-name').fill('Nora');
+  await sheet(page).getByTestId('person-save').click();
+  await expect(sheet(page)).toBeHidden();
+  // A second window stands for another device: what it writes reaches this one while the sheet is open.
+  const other = await context.newPage();
+  await openAddresses(other);
+  for (const x of [
+    { open: 'address-open', name: 'addr-name', note: 'addr-note', save: 'addr-save', table: 'addresses', to: 'Chez Louise, the bakery' },
+    { open: 'person-open-sheet', name: 'person-name', note: 'person-note', save: 'person-save', table: 'people', to: 'Nora the plumber' },
+  ]) {
+    await page.getByTestId(x.open).click();
+    await expect(sheet(page).getByTestId(x.name)).toBeVisible();
+    await other.getByTestId(x.open).click();
+    await sheet(other).getByTestId(x.name).fill(x.to);
+    await sheet(other).getByTestId(x.save).click();
+    await expect(sheet(other)).toBeHidden();
+    await expect(page.getByTestId(x.open)).toHaveText(x.to);
+    await expandSheet(page);
+    await sheet(page).getByTestId(x.note).fill('Closed on Monday');
+    await sheet(page).getByTestId(x.save).click();
+    await expect(sheet(page)).toBeHidden();
+    expect((await store(page, x.table))[0]).toMatchObject({ name: x.to, note: 'Closed on Monday' });
+  }
+});

@@ -9,7 +9,8 @@ import { DropButton } from './ConfirmButton';
 import { Clock } from './Clock';
 import { closeSheet, openSheet, Title, suitName, GoLink, basisLine, learningLine } from './ui';
 import { SlotFields, SlotLog, deadlineWhen, slotFromForm, slotText } from './SlotUi';
-import { readSlot, writeSlot } from '../domain/slots';
+import { readSlot, sameSlot, writeSlot } from '../domain/slots';
+import { wasEdited } from '../domain/edited';
 import { More } from './More';
 import { t, fmtMin, fmtDate, lang, type Key } from '../i18n';
 import { nextComing } from '../domain/standing';
@@ -203,6 +204,8 @@ function ZoneField({ value, where, onChange }: { value: string; where: string; o
 /** The sheet's body. A `draft` is a step not yet written: the same form, and Save creates it. */
 function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = false, pickOn, hand }: { tk: Tk; draft?: boolean; onSaved?: (id: string) => void; moveMode?: 'matrix' | 'calendar'; first?: boolean; pickOn?: string; hand?: string }) {
   const id = tk.id;
+  // `tk` follows the store; this is the card as the sheet opened with it, for Save (src/domain/edited.ts).
+  const [opened] = useState(tk);
   const [estV, setEstV] = useState(tk.est ? String(tk.est) : '');
   const [where, setWhere] = useState(whereOf(tk));
   const [after, setAfter] = useState<string[]>(Array.isArray(tk.after) ? tk.after : tk.after ? [String(tk.after)] : []);
@@ -309,38 +312,38 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
     const v = (n: string) => el(n)?.value ?? '';
     const c = (n: string) => !!el(n)?.checked;
     const p: Partial<Task> = {};
-    const setIf = <K extends keyof Task>(k: K, val: Task[K], cur: unknown) => { if (JSON.stringify(val ?? null) !== JSON.stringify(cur ?? null)) p[k] = val; };
+    const setIf = <K extends keyof Task>(k: K, val: Task[K], read: (x: Tk) => unknown = x => x[k]) => { if (wasEdited(val, read(opened), read(tk))) p[k] = val; };
     const title = v('title').trim();
-    if (title) setIf('title', title, tk.title);
-    setIf('starter', v('starter').trim() || null, tk.starter);
+    if (title) setIf('title', title);
+    setIf('starter', v('starter').trim() || null);
     // The short name calendars show; empty clears it (one is then derived from the title).
-    if (v('label').trim() !== (tk.label ?? '').trim()) p.label = v('label').trim();
-    setIf('urgent', c('urgent'), !!tk.urgent);
-    setIf('important', c('important'), !!tk.important);
+    setIf('label', v('label').trim(), x => (x.label ?? '').trim());
+    setIf('urgent', c('urgent'), x => !!x.urgent);
+    setIf('important', c('important'), x => !!x.important);
     if (!rule) {
       if (!ev && v('dueAt') && !v('due')) { setErr(t('timeNeedsDay')); return; }
-      setIf('due', v('due') || null, tk.due);
+      setIf('due', v('due') || null);
       // The deadline's time goes with its date: none without one.
-      setIf('dueAt', v('due') && v('dueAt') ? v('dueAt') : null, tk.dueAt ?? null);
+      setIf('dueAt', v('due') && v('dueAt') ? v('dueAt') : null);
     }
     // The one slot, with its log: the sheet's Save is the person's confirm, so a new slot after the old one passed is a re-slot.
     if (!ev && el('slotAt')) {
       const was = readSlot(tk.slot), to = slotFromForm(v);
       const why = was && !draft && isOpen(tk) && slotStateOf(was) === 'passed' ? 'reslotted' : was ? 'moved' : 'set';
-      Object.assign(p, writeSlot(tk, to, 'me', why, new Date().toISOString()));
+      if (!sameSlot(readSlot(opened.slot), to)) Object.assign(p, writeSlot(tk, to, 'me', why, new Date().toISOString()));
     }
-    setIf('suit', v('suit') as Task['suit'], tk.suit);
-    if (where !== whereOf(tk)) p.where = where;
-    if (v('project')) setIf('project', v('project'), tk.project);
+    setIf('suit', v('suit') as Task['suit']);
+    setIf('where', where, whereOf);
+    if (v('project')) setIf('project', v('project'));
     if (feedOn) {
-      setIf('addressId', feed.startsWith('a:') ? feed.slice(2) : null, tk.addressId);
-      setIf('personId', feed.startsWith('p:') ? feed.slice(2) : null, tk.personId);
+      setIf('addressId', feed.startsWith('a:') ? feed.slice(2) : null);
+      setIf('personId', feed.startsWith('p:') ? feed.slice(2) : null);
     }
-    if (el('offer')) setIf('offer', (v('offer') || null) as Task['offer'], tk.offer);
-    setIf('note', v('note'), tk.note || '');
-    if (el('kind')) setIf('kind', v('kind') as Task['kind'], tk.kind);
-    if (el('template')) setIf('template', c('template'), !!tk.template);
-    if (el('app')) setIf('app', v('app').trim() || null, tk.app);
+    if (el('offer')) setIf('offer', (v('offer') || null) as Task['offer']);
+    setIf('note', v('note'), x => x.note || '');
+    if (el('kind')) setIf('kind', v('kind') as Task['kind']);
+    if (el('template')) setIf('template', c('template'), x => !!x.template);
+    if (el('app')) setIf('app', v('app').trim() || null);
     if (el('link')) {
       const link = v('link').trim() || null;
       if (link && !isAllowedLink(link)) {
@@ -351,30 +354,32 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
         field.focus();
         return;
       }
-      setIf('link', link, tk.link);
+      setIf('link', link);
     }
-    if (el('prompt')) setIf('prompt', v('prompt').trim() || null, tk.prompt);
+    if (el('prompt')) setIf('prompt', v('prompt').trim() || null);
     // Picked by hand: kept as picked, "Wherever I am" too (a new time would else take the zone of its day).
     if (zoneV !== null && (atV || dueV) && (zoneV || null) !== (tk.timeZone ?? null)) p.timeZone = zoneV || null;
     else if (zoneV === '') p.timeZone = null;
     if (el('at')) {
-      setIf('at', v('at') || null, tk.at);
+      setIf('at', v('at') || null);
       // Length and lead are only asked once there is a time; without one they are left as they were.
-      if (atV) setIf('dur', endV && endV !== atV ? minutesBetween(atV, endV) : null, tk.dur);
+      if (atV) setIf('dur', endV && endV !== atV ? minutesBetween(atV, endV) : null);
       // Empty = the default from Settings; 0 = notified at the time itself.
-      if (el('lead')) setIf('lead', v('lead').trim() === '' ? null : Math.max(0, Math.min(240, Math.round(Number(v('lead')) || 0))), tk.lead);
-      setIf('weekdays', tk.template && weekdays.length ? [...weekdays].sort() : null, tk.weekdays);
-      if (tk.template) setIf('until', /^\d{4}-\d{2}-\d{2}$/.test(untilV) ? untilV : null, tk.until ?? null);
+      if (el('lead')) setIf('lead', v('lead').trim() === '' ? null : Math.max(0, Math.min(240, Math.round(Number(v('lead')) || 0))));
+      setIf('weekdays', tk.template && weekdays.length ? [...weekdays].sort() : null);
+      if (tk.template) setIf('until', /^\d{4}-\d{2}-\d{2}$/.test(untilV) ? untilV : null);
     }
     if (asksGoal) {
-      setIf('advances', advV, tk.advances);
-      if (el('advanceBy')) { const n = Number(v('advanceBy').replace(',', '.')); setIf('advanceBy', n > 0 ? n : null, tk.advanceBy); }
+      setIf('advances', advV);
+      if (el('advanceBy')) { const n = Number(v('advanceBy').replace(',', '.')); setIf('advanceBy', n > 0 ? n : null); }
     }
-    setIf('repeat', repeat, tk.repeat);
-    setIf('after', after.length ? after : null, Array.isArray(tk.after) ? tk.after : tk.after ? [tk.after] : null);
-    setIf('dueRule', rule, tk.dueRule);
-    if (rule) { const s = stays.value.get(rule.beforeEndOf); if (s) setIf('due', dueBeforeEnd(s, rule.daysBefore), tk.due); }
-    if (ev) {
+    setIf('repeat', repeat);
+    setIf('after', after.length ? after : null, x => (Array.isArray(x.after) ? x.after : x.after ? [x.after] : null));
+    setIf('dueRule', rule);
+    // The date follows the rule the card will have, which may have changed elsewhere.
+    const inForce = rule && (p.dueRule ?? tk.dueRule), s = inForce && stays.value.get(inForce.beforeEndOf);
+    if (inForce && s && dueBeforeEnd(s, inForce.daysBefore) !== tk.due) p.due = dueBeforeEnd(s, inForce.daysBefore);
+    if (ev && (wasEvent || p.kind === 'event')) {
       // Something waited for has no estimate, starter, time, due date, quadrant or repeat: set to nothing (kept values are entered again if it turns back into a step).
       const nothing = toEventFields() as Record<string, unknown>;
       for (const k of Object.keys(nothing)) {
@@ -383,11 +388,11 @@ function TaskForm({ tk, draft = false, onSaved, moveMode = 'matrix', first = fal
         if ((was ?? false) !== (now ?? false) && !(now === false && was == null) && !(now == null && was === false)) (p as Record<string, unknown>)[k] = now;
         else delete (p as Record<string, unknown>)[k];
       }
-      setIf('nudge', v('nudge') || null, tk.nudge);
+      setIf('nudge', v('nudge') || null);
       if (!wasEvent && !draft) { if (tk.started) void stopTimer(tk, 'later'); void leaveLists(id); }
     }
     const est = Number(v('est')) || null;
-    if (est !== (tk.est || null)) {
+    if (wasEdited(est, opened.est || null, tk.est || null)) {
       p.est = est;
       p.estBy = est ? 'me' : null;
       // Once a session exists the first estimate is frozen: was it a slip? (brief §5)

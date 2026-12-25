@@ -20,6 +20,7 @@
 - **Deal the day** stays behind the bell when the only cards in today's hand are the ones you typed on Home.
 - **Undo** takes a card back out of a day's hand even when you have added others to that day since.
 - A pasted line with thousands of spaces no longer freezes Home's box.
+- **Save** on a card, an address or a person writes only what you changed there. If your phone or an AI app had changed the same card while it was open, Save used to put the old day, time, place or estimate back, everywhere.
 - A slot whose time has passed asks nothing: the card stays in today's hand, and in Start here, like any other.
 - A slot and the hand agree. Give a card a slot and it is in that day's hand; take it off that hand and the slot comes off.
 - With the connector, your AI chat app can read a change log: what was written lately, when, by which device and action, with no text of yours in it.

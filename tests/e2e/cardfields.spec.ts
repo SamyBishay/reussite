@@ -1,7 +1,7 @@
 // The card sheet's three fields (plan 10 Nov): Due / Pour le (a date and an optional time), At / À (a time and a length: an appointment) and
 // Slot / Créneau (time set aside to work on it). Each writes its own fields and nothing else. At 320×568 and 390×844, in English and French.
 import { test, expect, type Page } from '@playwright/test';
-import { expandSettings, noSideways, PHONES, LANGS } from './helpers';
+import { expandSettings, expandSheet, noSideways, PHONES, LANGS } from './helpers';
 
 const NOW = new Date(2026, 10, 10, 8, 0, 0), TODAY = '2026-11-10';
 const step = (title: string, o: Record<string, unknown> = {}) => ({
@@ -79,3 +79,33 @@ for (const language of LANGS) {
     });
   }
 }
+
+test('Save writes what was changed in this sheet, and keeps what changed elsewhere while it was open', async ({ page, context }) => {
+  await page.clock.setFixedTime(NOW);
+  await page.goto('/#settings');
+  await expandSettings(page);
+  await page.getByTestId('open-import').click();
+  await page.getByTestId('import-file').setInputFiles({ name: 'export.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(world('en'))) });
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByTestId('sheet')).toBeHidden();
+  await page.getByTestId('tab-today').click();
+  await page.goto('/#task/rep');
+  const here = page.getByTestId('sheet');
+  await expect(here.getByTestId('task-sheet')).toBeVisible();
+  // A second window stands for another device: what it writes reaches this one while the card is open.
+  const other = await context.newPage(), there = other.getByTestId('sheet');
+  await other.goto('/#task/rep');
+  await expect(there.getByTestId('task-sheet')).toBeVisible();
+  await expandSheet(other);
+  await there.locator('input[name=due]').fill('2026-11-12');
+  await there.getByTestId('due-at').fill('17:00');
+  await there.locator('input[name=est]').fill('45');
+  await there.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(there).toBeHidden();
+  await expect(page.locator('[data-task=rep]').first()).toContainText('45 min');
+  await here.getByTestId('note').fill('Ask Nora first');
+  await here.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(here).toBeHidden();
+  await expect.poll(async () => (await doc(page, 'rep')).note).toBe('Ask Nora first');
+  expect(await doc(page, 'rep')).toMatchObject({ due: '2026-11-12', dueAt: '17:00', est: 45 });
+});

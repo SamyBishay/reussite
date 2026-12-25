@@ -9,12 +9,13 @@ import { createAddress, editAddress, removeAddress, recordVisit, editVisit, crea
 import { openSheet, closeSheet, ExtLink, Title } from './ui';
 import { PlaceSelect, openTask, placeName } from './sheets';
 import { ConfirmButton } from './ConfirmButton';
+import { edited } from '../domain/edited';
 import { stepsOfPerson } from '../domain/people';
 import { t, fmtDate, type Key } from '../i18n';
 import { isAllowedLink } from '../domain/links';
 import { readShared, urlIn } from '../domain/mapsLink';
 import { reachKind, reachLink, reachOptions } from '../domain/reach';
-import { VERDICTS, type Address, type Verdict, type Visit } from '../data/schema';
+import { VERDICTS, type Address, type Person, type Verdict, type Visit } from '../data/schema';
 
 const val = (e: Event) => (e.target as HTMLInputElement).value;
 export const VERDICT_KEY: Record<Verdict, Key> = { again: 'verdictAgain', maybe: 'verdictMaybe', 'not-again': 'verdictNotAgain' };
@@ -44,7 +45,7 @@ export function openAddress(id: string) {
 }
 
 function AddressSheet({ id, place }: { id: string | null; place: string }) {
-  const cur = addressById(id);
+  const cur = addressById(id), [opened] = useState(cur);
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState(cur?.name ?? '');
   const [cat, setCat] = useState(cur?.category ?? lastCategory());
@@ -92,8 +93,7 @@ function AddressSheet({ id, place }: { id: string | null; place: string }) {
     if (link && !isAllowedLink(link)) { setErr(t('linkRefused')); return; }
     const fields = { name: n, category: cat, placeId: where, mapsUrl: link || null, street: street.trim() || null, state, note };
     if (cur) {
-      const p: Partial<Address> = {};
-      for (const k of Object.keys(fields) as (keyof typeof fields)[]) if ((fields[k] ?? null) !== ((cur[k] as unknown) ?? null)) (p as Record<string, unknown>)[k] = fields[k];
+      const p = edited<Address>(fields, opened ?? cur, cur);
       // Saving an address an AI suggested confirms it: from then on it is the person's own.
       if (cur.by === 'ai') p.by = 'me';
       if (Object.keys(p).length) await editAddress(cur.id, p);
@@ -279,7 +279,7 @@ function PersonPage({ id }: { id: string }) {
 }
 
 function PersonSheet({ id, place }: { id: string | null; place: string }) {
-  const cur = personById(id);
+  const cur = personById(id), [opened] = useState(cur);
   const [name, setName] = useState(cur?.name ?? '');
   const [where, setWhere] = useState(cur?.placeId ?? place);
   const [reach, setReach] = useState(cur?.reach ?? '');
@@ -297,8 +297,7 @@ function PersonSheet({ id, place }: { id: string | null; place: string }) {
     if (r && !link) { setErr(options.length ? t('reachChoose') : t('linkRefused')); return; }
     const fields = { name: n, placeId: where, reach: link, note, lastSeen: seen || null };
     if (cur) {
-      const p: Record<string, unknown> = {};
-      for (const k of Object.keys(fields) as (keyof typeof fields)[]) if ((fields[k] ?? null) !== (cur[k] ?? null)) p[k] = fields[k];
+      const p = edited<Person>(fields, opened ?? cur, cur);
       if (Object.keys(p).length) await editPerson(cur.id, p);
     } else await createPerson(fields);
     closeSheet();

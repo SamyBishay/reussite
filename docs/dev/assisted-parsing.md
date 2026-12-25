@@ -30,7 +30,7 @@ There are no accounts, so someone determined can use up a day's allowance. They 
 
 ## Quality
 
-`scripts/bench-capture.mjs` sends 47 invented notes in English and French, short, dictated and long, through the real route. On 23 December 2026: 47 answered, 44 of the 46 scored had every day, time and length right, 1.5 s for the middle one and 13 s for the longest (18 cards). The prompt was written against 36 of these; the other notes were added after. It is a small set, not a measure of accuracy on real notes. Wrong: "by Tuesday" after a later date, and a deadline copied to a neighbouring card.
+`scripts/bench-capture.mjs` sends 52 invented notes in English and French, short, dictated and long, through the real route. On 25 December 2026: 52 answered, 47 of the 51 scored had every day, time and length right (43 of the 46 notes of 23 December, when it was 44), 1.3 s for the middle one and 36 s for the longest (18 cards, most likely tried twice: 12 s the run before). The prompt was written against 36 of these; the other notes were added after. It is a small set, not a measure of accuracy on real notes. Wrong: "by Tuesday" after a later date, a deadline copied to a neighbouring card, "pay the rent friday" taken for a deadline, and "finir le dossier lundi, à rendre jeudi" without its Monday.
 
 What was tried, on the same notes:
 
@@ -38,8 +38,9 @@ What was tried, on the same notes:
 - **A JSON grammar** (`response_format`): it refuses `format` with `pattern`, and without it mangled deadlines (`dueAt: "20:26"` for a day in 2026).
 - **The app's nested shapes in the prompt:** understood, but half the replies had the wrong form. A flat shape with an example fixed that.
 - **No calendar in the prompt:** weekdays a week off.
+- **"A day to do it goes in day", with no condition:** 35 of 46. A card with no day was given today, so it would have gone in today's hand. "If the notes give a day" put that right.
 
-Run it again after any change to the prompt or the model. It has not been run since the prompt told `day` and `due` apart (25 December 2026).
+Run it again after any change to the prompt or the model: the tests have a stand-in for the model, so a worse prompt passes them all.
 
 ## An app from before
 

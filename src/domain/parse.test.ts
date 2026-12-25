@@ -553,6 +553,9 @@ describe('what a time means', () => {
     const title = 'Dentist Thursday 10:00, due Friday 17:00';
     expect(run(title)).toMatchObject({ kind: 'sheet', prefill: { title } });
   });
+  it('reads a run of spaces as one: a pasted table with thousands of them does not hang the box', () => {
+    expect(run('Call   the bank' + ' '.repeat(20_000) + 'on friday' + '\t'.repeat(20_000) + 'at 3 pm')).toEqual(run('Call the bank on friday at 3 pm'));
+  });
   it('handles a long bilingual list without truncation or merging times', () => {
     const lines = Array.from({ length: 40 }, (_, i) => 'Write section ' + (i + 1) + ' Thursday at 14:00, due Friday at 17:00');
     const r = run([...lines, 'Dentiste demain à 9h'].join('\n'));

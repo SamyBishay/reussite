@@ -677,8 +677,12 @@ function extract(text: string, ctx: ParseContext): Parts {
   return p;
 }
 
+/** A run of spaces reads as one. The patterns try every way to share a run between them, so a pasted table with thousands of spaces would hang the app. */
+const oneSpace = (s: string): string => s.normalize('NFC').replace(/[^\S\r\n]{2,}/gu, ' ');
+
 /** The editor offers the same interpretation as Home without applying a command or rewriting the title. */
-export function timeHint(text: string, ctx: ParseContext) {
+export function timeHint(line: string, ctx: ParseContext) {
+  const text = oneSpace(line);
   if (!findTime(text)) return null;
   const p = extract(text, ctx);
   return p.conflict || p.recur ? null : p;
@@ -1142,7 +1146,7 @@ function pieces(text: string, today: DayKey): string[] {
  * at a time, and is one change-set if every one of them was read.
  */
 export function parseHome(line: string, ctx: ParseContext): HomeParse {
-  const input = offTheList(line.normalize('NFC'), ctx.today);
+  const input = offTheList(oneSpace(line), ctx.today);
   const ps = pieces(input, ctx.today);
   if (ps.length < 2) return parseOne(input.replace(/^[\s;]+|[\s;]+$/gu, ''), ctx);
   const each = ps.map((x, i) => parseOne(x, ctx, 'c' + (i + 1)));

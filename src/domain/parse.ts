@@ -6,7 +6,7 @@
 import type { ChangeSet } from '../ai/changeset';
 import type { SuitId, Task, Slot } from '../data/schema';
 import { findProject, guessSuit, type SuitHistory } from './guess';
-import { openingLength, opensWithVerb } from './verbs';
+import { linkLength, openingLength, opensWithVerb, toListLength } from './verbs';
 import { APPOINTMENT, haveLength, timeRole, WORK } from './timeWords';
 import { addDays, type DayKey } from './dates';
 import { findByName, fold, norm, type Named } from './names';
@@ -610,7 +610,7 @@ function extract(text: string, ctx: ParseContext): Parts {
   if (time && deadline) w.take(/,\s*work on it\s*$/u);
   if (time && !explicit) w.take(new RegExp('^(?=\\s*' + HOLE + ')[\\s,:]*(?:for|pour)\\s+(?=\\S)', 'u')); // "noon on thursday for the audition"
   const is = (time || day || deadline) && takeIs(w);
-  const rest = tidy(w, !!time), lead = rest.slice(0, openingLength(rest)), bare = rest.slice(lead.length);
+  const left = tidy(w, !!time), rest = left.slice(toListLength(left) || (time || day || deadline ? linkLength(left) : 0)), lead = rest.slice(0, openingLength(rest)), bare = rest.slice(lead.length);
   // "I have a call with Anna" at a time, or an event on a day: the event is the title.
   const have = time || day || deadline ? haveLength(fold(bare), !!time) : 0;
   const p: Parts = { title: upper(bare.slice(have)), said: words(lead) };
@@ -670,9 +670,11 @@ function happens(text: string, verb: string, ctx: ParseContext): boolean {
 }
 
 const BULLET = /^\s*(?:[-*•·–—]\s+|\d{1,2}[.)]\s+|\[[ xX]?\]\s*)/u;
-/** The text without a list's bullet or number, an "R:" prefix, or a leading "add"/"ajouter"/"remind me to". */
-const stripPrefix = (text: string): string =>
-  text.replace(BULLET, '').replace(/^\s*r\s*:\s*/i, '').replace(/^\s*(?:add|ajouter|ajoute|new step|todo|to-do|to do|remind me to|rappelle[- ]moi de|rappelle[- ]moi)\s*[:\-]?\s+/iu, '').trim();
+/** The text without a list's bullet or number, an "R:" prefix, or what is said to the list ("add", "remind me to", "create a task to"). */
+function stripPrefix(text: string): string {
+  const s = text.replace(BULLET, '').replace(/^\s*r\s*:\s*/i, '').trim();
+  return s.slice(toListLength(s, true)).trim();
+}
 /** And without what is said before the thing itself ("so I need to", "je dois"). */
 function stripLead(text: string): string {
   const s = stripPrefix(text);
@@ -1013,8 +1015,8 @@ function cut(s: string, re: RegExp): string[] {
  * "buy milk and eggs" and "call Anna and Tom" are one.
  */
 function pieces(text: string): string[] {
-  // "And then I need to…" opens the line: its "then" parts nothing.
-  return cut(text.slice(openingLength(text)), HARD).flatMap(part => {
+  // "And then I need to…" opens the line: its "then" parts nothing. Nor does the semicolon of "add these cards; …".
+  return cut(stripLead(text), HARD).flatMap(part => {
     // Dictation often supplies full stops. Leave notes, initials and dependent prose together.
     const sentences = cut(part, /(?<!\b[a-z])\.\s+(?=\p{L})/gu);
     return sentences.length > 1 && sentences.every(x => {

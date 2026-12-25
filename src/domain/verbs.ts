@@ -1,6 +1,7 @@
-// How a line opens. Two questions Home's parser asks: what is said before the thing itself ("so I also need to…", "n'oublie pas de…"),
-// which comes off the title, and whether what is left opens with a verb, as a thing to do does ("call the bank", "payer le loyer").
-// The second is asked before "A and B" or "A, B" is cut into two cards: both pieces must be things to do of their own, or the line
+// How a line opens. Three questions Home's parser asks: what is said to the list ("add a card to…", "ajoute à ma liste :"), what is
+// said before the thing itself ("so I also need to…", "n'oublie pas de…"), which both come off the title, and whether what is left opens
+// with a verb, as a thing to do does ("call the bank", "payer le loyer").
+// The last is asked before "A and B" or "A, B" is cut into two cards: both pieces must be things to do of their own, or the line
 // stays one card ("buy milk and eggs", "call Anna and Tom"). Pure; English and French; `f` is always folded text (`fold`).
 import { fold } from './names';
 
@@ -70,6 +71,45 @@ export function openingLength(s: string): number {
     else if (join && startsWithVerb(f.slice(at + join))) at += join;
     else return at;
   }
+}
+
+// ---- what is said to the list
+const POLITE = '^(?:(?:and|also|then|now|please|et|aussi)\\s+)*';
+const ADD = '(?:add|ajoute[rz]?)', CREATE = '(?:add|create|ajoute[rz]?|cree[rz]?)';
+const CARD = '(?:card|task|step|to-?do|reminder|carte|tache|etape|rappel)s?';
+/** The list by its name. */
+const LIST = '(?:to|on|in|a|dans|sur)\\s+(?:reussite|(?:my|the|our|ma|la|mes|notre)\\s+(?:to-?do\\s+)?(?:list|deck|cards|tasks|liste|cartes|taches))(?!\\p{L})';
+const ONE = '(?:(?:a|an|one|another|une|un)\\s+)?';
+const TO_LIST = new RegExp(POLITE + ADD + '\\s+' + LIST + '\\s*[:;,-]?\\s*', 'u');
+/** "New task: …", "add these two cards to my list; …". */
+const CARD_COLON = new RegExp(POLITE + '(?:' + CREATE + '\\s+(?:(?:a|an|one|another|these|the|following|some|few|more|two|three|four|\\d+|une?|ces|les|deux|trois|quatre|new|nouvelles?)\\s+)*|(?:new|nouvelles?)\\s+)' + CARD + '(?:\\s+suivantes?)?(?:\\s+' + LIST + ')?\\s*[:;]\\s*', 'u');
+/** Before a verb: "add a card to", "create a task where I", "new task". ("New card to replace the lost one" may be the bank's: a card needs "add" or a colon.) */
+const CARD_TO = new RegExp(POLITE + CREATE + '\\s+' + ONE + "(?:(?:new|nouvelle)\\s+)?" + CARD + "(?:\\s+" + LIST + ")?\\s+(?:(?:to|pour|de|where\\s+(?:i|we))\\s+|d')", 'u');
+const NEW_TASK = /^(?:new|nouvelle)\s+(?:task|step|to-?do|tache|etape)\s+(?:(?:to|pour|de)\s+|d')?/u;
+/** "Add a card for tomorrow to choose the paint", "ajoute une tâche pour vendredi : appeler Anna": the day is read next, and the "to" goes with it. */
+const CARD_FOR = new RegExp(POLITE + CREATE + '\\s+' + ONE + CARD + '\\s+(?=(?:for|on|pour)\\s+[^\\s:]+(?:\\s+[^\\s:]+){0,2}?(?:\\s*:\\s*|\\s+(?:to|de|pour)\\s+)(\\S.*)$)', 'u');
+const SAYING = new RegExp(POLITE + '(?:' + ADD + '|note[rz]?|remind\\s+me|rappelle[- ]moi)\\s+', 'u');
+/** After "add that": someone who does something, never a thing ("add that lamp to the order"). */
+const CLAUSE = /^(?:(?:i|we|you|he|she|they|it|there)(?!\p{L})|(?:\S+\s+){1,5}?(?:is|are|was|will|has|have|needs?|wants?|comes?|starts?|ends?)\s)/u;
+/** Only at the very start of a line: "add milk". */
+const BARE = new RegExp(POLITE + "(?:add(?!\\s+to\\s)|ajoute[rz]?(?!\\s+(?:a|au|aux|dans|sur)\\s)|new step|todo|to-do|to do|remind me to|rappelle[- ]moi de|rappelle[- ]moi)\\s*[:\\-]?\\s+", 'u');
+
+/** The "to" or "that" that links what was said to the list with the thing: "[to] call the vet", "[that] I need to water". */
+export function linkLength(s: string): number {
+  const f = fold(s), to = /^(?:(?:to|de|pour)\s+|d')/u.exec(f)?.[0].length, that = /^that\s+/u.exec(f)?.[0].length;
+  if (to && startsWithVerb(f.slice(to))) return to;
+  if (that && CLAUSE.test(f.slice(that))) return that;
+  return /^(?:que\s+|qu')/u.exec(f)?.[0].length ?? 0;
+}
+/** How many characters at the start of `s` speak to the list, not about the thing. `line`: `s` is the line from its start, where a plain "add" goes too. */
+export function toListLength(s: string, line = false): number {
+  const f = fold(s);
+  const before = (re: RegExp, ok: (rest: string) => boolean = () => true) => { const m = re.exec(f); return m && ok(m[1] ?? f.slice(m[0].length)) ? m[0].length : 0; };
+  // "The list of guests" is another list.
+  const named = before(TO_LIST, rest => !/^(?:(?:of|for|de|des|du|pour)\s|d')/u.test(rest) || linkLength(rest) > 0) || before(CARD_COLON);
+  if (named) return named + linkLength(s.slice(named));
+  const saying = before(SAYING), link = saying && linkLength(s.slice(saying));
+  return before(CARD_TO, startsWithVerb) || before(NEW_TASK, startsWithVerb) || before(CARD_FOR, startsWithVerb) || (link && saying + link) || (line ? before(BARE) : 0);
 }
 
 /** The first word is a verb and something follows it. */

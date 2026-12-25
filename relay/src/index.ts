@@ -8,7 +8,7 @@
 import { handleAuthorize } from './connector/authorize';
 import { handleConnector } from './connector/admin';
 import { mcpHandler } from './connector/mcp';
-import { oauthProvider } from './connector/oauth';
+import { oauthProvider, REGISTER_PATH } from './connector/oauth';
 import { CAPTURE_PATH } from '../../src/ai/capture';
 import { handleCapture } from './capture';
 import { corsHeaders, originAllowed } from './cors';
@@ -16,8 +16,9 @@ import type { Env } from './env';
 import { fail } from './http';
 import { handleFeed, serveFeed } from './feed';
 import { handleInbox } from './inbox';
+import { countSignIn } from './limits';
 import { handlePush, type Deps } from './push';
-import { handleSync } from './sync';
+import { handleSync, limited } from './sync';
 import { MAINTAIN_CRON, runMaintenance } from './connector/maintain';
 import { runTick } from './tick';
 
@@ -63,7 +64,14 @@ export async function handle(req: Request, env: Env, deps?: Deps): Promise<Respo
 const handlers = { apiHandler: mcpHandler, defaultHandler: { fetch: (req: Request, env: Env) => handle(req, env) } };
 
 export default {
-  fetch: (req: Request, env: Env, ctx: ExecutionContext) => oauthProvider(env, handlers).fetch(req, env, ctx),
+  fetch: async (req: Request, env: Env, ctx: ExecutionContext) => {
+    // The library answers this one itself, and writes to KV for anyone who asks: counted before it gets there.
+    if (req.method === 'POST' && new URL(req.url).pathname === REGISTER_PATH) {
+      const v = await countSignIn(req, env, Date.now());
+      if (v !== 'ok') return limited(v);
+    }
+    return oauthProvider(env, handlers).fetch(req, env, ctx);
+  },
   // Two crons (wrangler.jsonc, triggers.crons), told apart by the expression: every five minutes the connector's maintenance
   // (src/connector/maintain.ts), which never shares an invocation with the push tick; every minute the push tick.
   scheduled: (controller: ScheduledController, env: Env, ctx: ExecutionContext) => {

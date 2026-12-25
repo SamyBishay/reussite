@@ -10,7 +10,7 @@ import {
 } from '../../src/sync/protocol';
 import type { Env } from './env';
 import { fail, json, readJson } from './http';
-import { clientIp, countKey, inboxIpLimit, inboxSpaceLimit } from './limits';
+import { count, countAddress, inboxIpLimit, inboxSpaceLimit } from './limits';
 import { authorize, ipGate, limited } from './sync';
 
 export async function handleInbox(req: Request, env: Env, space: string, id?: string): Promise<Response> {
@@ -30,10 +30,11 @@ async function post(req: Request, env: Env, space: string): Promise<Response> {
   if (blob.length > max) return fail('too_large', 413);
 
   const now = Date.now();
-  if (!(await countKey(env, 'inbox-ip:' + clientIp(req), now, inboxIpLimit(env)))) return limited();
+  const v = await countAddress(req, env, 'inbox', now, inboxIpLimit(env));
+  if (v !== 'ok') return limited(v);
   // Only for spaces that exist, checked before counting the space so a made-up id costs no row.
   if (!(await env.DB.prepare('SELECT 1 AS x FROM spaces WHERE id = ?1').bind(space).first())) return fail('unknown_space', 404);
-  if (!(await countKey(env, 'inbox-space:' + space, now, inboxSpaceLimit(env)))) return limited();
+  if ((await count(env, 'inbox-space:' + space, now, inboxSpaceLimit(env))) !== 'ok') return limited();
 
   const keep = now - INBOX_KEEP_MS;
   await env.DB.prepare('DELETE FROM inbox WHERE space = ?1 AND at < ?2').bind(space, keep).run();

@@ -12,7 +12,7 @@ import { escapeText, fold, UID_DOMAIN } from '../../src/domain/ics';
 import { FEED_ID, FEED_STALE_MS, MAX_FEED_BYTES } from '../../src/feed/protocol';
 import type { Env } from './env';
 import { fail, json } from './http';
-import { clientIp, countIp, countKey, feedMissLimit, feedNewIpLimit, feedPutLimit } from './limits';
+import { count, countAddress, countIp, feedMissLimit, feedNewIpLimit, feedPutLimit } from './limits';
 import { limited, ipGate } from './sync';
 
 const BEARER = /^Bearer ([A-Za-z0-9_-]{20,64})$/;
@@ -38,14 +38,15 @@ async function put(req: Request, env: Env, fid: string): Promise<Response> {
   if (!fits(ics)) return fail('too_large', 413);
   if (!looksLikeCalendar(ics)) return fail('bad_request', 400);
 
-  const gate = await ipGate(req, env);
+  const gate = await ipGate(req, env, ics.length);
   if (gate) return gate;
   const hash = await hashAuthSecret(m[1]!);
   const now = Date.now();
   const known = await env.DB.prepare('SELECT auth_hash, alias FROM feeds WHERE fid = ?1').bind(fid).first<Row>();
   let stored: Pick<Row, 'auth_hash'> | null = known;
   if (!known) {
-    if (!(await countKey(env, 'feed-new:' + clientIp(req), now, feedNewIpLimit(env)))) return limited();
+    const v = await countAddress(req, env, 'feed-new', now, feedNewIpLimit(env));
+    if (v !== 'ok') return limited(v);
     // The first write sets the secret. If two race, the loser reads the winner's hash and is refused below.
     const r = await env.DB.batch<{ auth_hash: string }>([
       env.DB.prepare('INSERT OR IGNORE INTO feeds (fid, auth_hash, ics, updated) VALUES (?1, ?2, ?3, ?4)').bind(fid, hash, ics, now),
@@ -54,13 +55,13 @@ async function put(req: Request, env: Env, fid: string): Promise<Response> {
     stored = r[1]!.results[0] ?? null;
   }
   if (!stored || !timingSafeEqual(hash, stored.auth_hash)) {
-    await countIp(env, clientIp(req), now); // guessing costs the guesser
+    await countIp(req, env, now); // guessing costs the guesser
     return fail('forbidden', 403);
   }
   // An app from before shared feeds still writes its own: its address shows the list's feed now, so the write is let go.
   if (known?.alias) return json({ ok: true, alias: true });
   if (known) {
-    if (!(await countKey(env, 'feed-put:' + fid, now, feedPutLimit(env)))) return limited();
+    if ((await count(env, 'feed-put:' + fid, now, feedPutLimit(env))) !== 'ok') return limited();
     await env.DB.prepare('UPDATE feeds SET ics = ?2, updated = ?3 WHERE fid = ?1').bind(fid, ics, now).run();
   }
   return json({ ok: true }, known ? 200 : 201);
@@ -79,10 +80,10 @@ async function alias(req: Request, env: Env, fid: string): Promise<Response> {
   const known = await env.DB.prepare('SELECT auth_hash, alias FROM feeds WHERE fid = ?1').bind(fid).first<Row>();
   if (!known) return fail('not_found', 404); // deleted (regenerated or switched off): it must not come back
   if (!timingSafeEqual(await hashAuthSecret(m[1]!), known.auth_hash)) {
-    await countIp(env, clientIp(req), now);
+    await countIp(req, env, now);
     return fail('forbidden', 403);
   }
-  if (!(await countKey(env, 'feed-put:' + fid, now, feedPutLimit(env)))) return limited();
+  if ((await count(env, 'feed-put:' + fid, now, feedPutLimit(env))) !== 'ok') return limited();
   const target = await env.DB.prepare('SELECT alias FROM feeds WHERE fid = ?1').bind(to).first<{ alias: string | null }>();
   if (!target || target.alias) return fail('not_found', 404);
   await env.DB.batch([
@@ -100,7 +101,7 @@ async function remove(req: Request, env: Env, fid: string): Promise<Response> {
   const known = await env.DB.prepare('SELECT auth_hash FROM feeds WHERE fid = ?1').bind(fid).first<{ auth_hash: string }>();
   if (!known) return json({ ok: true, deleted: 0 }); // already gone is fine
   if (!timingSafeEqual(await hashAuthSecret(m[1]!), known.auth_hash)) {
-    await countIp(env, clientIp(req), Date.now());
+    await countIp(req, env, Date.now());
     return fail('forbidden', 403);
   }
   // The addresses that pointed at it go too: the person switched the calendar off, or asked for a new address.
@@ -183,7 +184,8 @@ export async function serveFeed(req: Request, env: Env, fid: string): Promise<Re
   }
   if (row?.alias) row = await env.DB.prepare('SELECT ics, updated, alias FROM feeds WHERE fid = ?1 AND alias IS NULL').bind(row.alias).first<Served>();
   if (!row) {
-    if (!(await countKey(env, 'feed-miss:' + clientIp(req), Date.now(), feedMissLimit(env)))) return limited();
+    const v = await countAddress(req, env, 'feed-miss', Date.now(), feedMissLimit(env));
+    if (v !== 'ok') return limited(v);
     return text(404);
   }
   const body = served(row.ics, row.updated, Date.now());

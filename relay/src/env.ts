@@ -23,23 +23,39 @@ export interface Env {
   VAPID_SUBJECT: string;
   /** Comma-separated hosts a push endpoint may have: `host`, `*.suffix` (one or more labels), with `:port` or `:*` for the local tests only. */
   PUSH_HOSTS: string;
-  /** Push, per minute: new devices per IP (default 5), register updates per device (10), schedule writes per device (10), test sends per device (3). */
+  // The limits below are explained where they are read, src/limits.ts. A day is a UTC day.
+  /** Push, per minute: new devices per IP (default 5; 50 a day), register updates per device (10), schedule writes per device (10), test sends per device (3). */
   RATE_PUSH_NEW_IP_PER_MIN?: string;
+  RATE_PUSH_NEW_IP_PER_DAY?: string;
   RATE_PUSH_UPDATE_PER_MIN?: string;
   RATE_PUSH_SCHEDULE_PER_MIN?: string;
   RATE_PUSH_SEND_PER_MIN?: string;
-  /** Calendar feed, per minute: new feeds per IP (default 5), writes per feed (20), unknown addresses asked for per IP (30). */
+  /** Calendar feed, per minute: new feeds per IP (default 5; 50 a day), writes per feed (20), unknown addresses asked for per IP (30; 2000 a day). */
   RATE_FEED_NEW_IP_PER_MIN?: string;
+  RATE_FEED_NEW_IP_PER_DAY?: string;
   RATE_FEED_PUT_PER_MIN?: string;
   RATE_FEED_MISS_PER_MIN?: string;
-  /** Writes per space per minute (default 60) and writes plus failed sign-ins per IP per minute (default 120). */
+  RATE_FEED_MISS_PER_DAY?: string;
+  /** Writes per space per minute (default 60), and writes plus failed sign-ins per IP, per minute (120) and per day (5000, a large body counting for more). */
   RATE_SPACE_PER_MIN?: string;
   RATE_IP_PER_MIN?: string;
-  /** Pairing-code attempts per IP per minute (default 10) and failed attempts overall per minute (default 60). */
+  RATE_IP_PER_DAY?: string;
+  /** New spaces per IP per day (default 20). */
+  RATE_SPACE_NEW_PER_DAY?: string;
+  /** The size of the database, in bytes, from which no new space is made (default 400000000; the free plan's own limit is 500 MB). */
+  NEW_SPACE_MAX_DB_BYTES?: string;
+  /** Pairing codes tried per IP, per minute (default 10) and per day (100), and overall per minute (60). */
   RATE_PAIR_IP_PER_MIN?: string;
+  RATE_PAIR_IP_PER_DAY?: string;
   RATE_PAIR_ALL_PER_MIN?: string;
-  /** Drop-page posts to an inbox per IP per minute (default 10) and per space per minute (default 20). */
+  /** Sign-in pages shown and apps registered, per IP (default 20 a minute, 100 a day) and overall (60 a minute, 400 a day). */
+  RATE_SIGNIN_IP_PER_MIN?: string;
+  RATE_SIGNIN_IP_PER_DAY?: string;
+  RATE_SIGNIN_ALL_PER_MIN?: string;
+  RATE_SIGNIN_ALL_PER_DAY?: string;
+  /** Drop-page posts to an inbox per IP (default 10 a minute, 200 a day) and per space per minute (default 20). */
   RATE_INBOX_IP_PER_MIN?: string;
+  RATE_INBOX_IP_PER_DAY?: string;
   RATE_INBOX_SPACE_PER_MIN?: string;
   /** Split into cards: requests per IP per minute (default 10) and per day (60), and neurons per UTC day for everyone (9000). */
   RATE_CAPTURE_IP_PER_MIN?: string;

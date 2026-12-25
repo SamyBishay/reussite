@@ -89,9 +89,12 @@ describe('who gets a token', () => {
     const html = await wrong.text();
     expect(html).toContain('wrong or has expired');
     expect(html).toContain('read and edit this deck');
-    // The code is still good afterwards, from a fresh page (the failed try used up nothing).
-    const again = await beginAuthorize(clientId);
-    expect((await submitAuthorize(again, code)).status).toBe(302);
+    // The code is still good afterwards, on the form that came back (the failed try used up nothing but its own form).
+    const handle = /name="handle" value="([^"]+)"/.exec(html)![1]!;
+    expect(handle).not.toBe(b.handle);
+    const cookie = wrong.headers.getSetCookie().map(c => c.split(';')[0]).filter(c => !c!.endsWith('=')).join('; ');
+    expect((await submitAuthorize(b, code)).status).toBe(400);
+    expect((await submitAuthorize({ ...b, handle, cookie }, code)).status).toBe(302);
   });
 
   it('a code works once', async () => {
@@ -156,6 +159,20 @@ describe('rate limits', () => {
     const more: number[] = [];
     for (const ip of ['guesser-2', 'guesser-3', 'guesser-4']) more.push((await submitAuthorize(await beginAuthorize(clientId), 'AAAA-AAAA', { ip, env: tight })).status);
     expect(more).toEqual([400, 400, 429]);
+  });
+
+  it('made-up forms, however many and from wherever, leave everyone\u2019s allowance alone', async () => {
+    const { code } = await paired();
+    const { clientId } = await register();
+    const good = await beginAuthorize(clientId);
+    const usual = { RATE_PAIR_IP_PER_MIN: '10', RATE_PAIR_ALL_PER_MIN: '60' };
+    const codes = new Map<number, number>();
+    for (let i = 0; i < 70; i++) { // seven addresses, ten forms each: none was ever given by the page
+      const r = await submitAuthorize({ ...good, handle: 'made-up-' + i, cookie: '' }, 'AAAA-AAAA', { ip: '198.51.100.' + (i % 7), env: usual });
+      codes.set(r.status, (codes.get(r.status) ?? 0) + 1);
+    }
+    expect([...codes]).toEqual([[400, 70]]);
+    expect((await submitAuthorize(good, code, { ip: '203.0.113.7', env: usual })).status).toBe(302);
   });
 
   it('a limited address cannot use a correct code either', async () => {

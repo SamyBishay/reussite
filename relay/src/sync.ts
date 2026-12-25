@@ -11,7 +11,7 @@ import {
 } from '../../src/sync/protocol';
 import type { Env } from './env';
 import { fail, json, readJson } from './http';
-import { clientIp, countIp, spaceLimit } from './limits';
+import { countAddress, countIp, newSpaceLimit, newSpaceRoom, retryAfter, spaceLimit, type Verdict } from './limits';
 import { cacheDrop } from './connector/cache';
 import { revokeConnector } from './connector/oauth';
 
@@ -42,18 +42,20 @@ export async function authorize(req: Request, env: Env, space: string, opts: { c
   const hash = await hashAuthSecret(m[1]!);
   const now = Date.now();
   const select = env.DB.prepare('SELECT auth_hash, head FROM spaces WHERE id = ?1').bind(space);
-  let row: { auth_hash: string; head: number } | null;
-  if (opts.create) {
+  const { results, meta } = await select.all<{ auth_hash: string; head: number }>();
+  let row = results[0] ?? null;
+  if (!row && opts.create) {
+    if ((meta.size_after ?? 0) >= newSpaceRoom(env)) return { ok: false, res: fail('storage_full', 507) };
+    const v = await countAddress(req, env, 'space-new', now, newSpaceLimit(env));
+    if (v !== 'ok') return { ok: false, res: limited(v) };
     const r = await env.DB.batch<{ auth_hash: string; head: number }>([
       env.DB.prepare('INSERT OR IGNORE INTO spaces (id, auth_hash, created, last_write) VALUES (?1, ?2, ?3, ?3)').bind(space, hash, now), select,
     ]);
     row = r[1]!.results[0] ?? null;
-  } else {
-    row = await select.first();
   }
   if (!row) return { ok: false, res: fail('unknown_space', 404) };
   if (!timingSafeEqual(hash, row.auth_hash)) {
-    await countIp(env, clientIp(req), now); // guessing costs the guesser
+    await countIp(req, env, now); // guessing costs the guesser
     return { ok: false, res: fail('forbidden', 403) };
   }
   return { ok: true, head: row.head };
@@ -68,11 +70,12 @@ export async function spaceSlot(env: Env, space: string, now: number, bump: numb
   return row ? row.head : null;
 }
 
-export const limited = () => fail('rate_limited', 429, { 'Retry-After': '60' });
+export const limited = (v: Verdict = 'minute') => fail('rate_limited', 429, { 'Retry-After': String(retryAfter(v, Date.now())) });
 
-/** Count the IP for a write; a response if it is over the limit. */
-export async function ipGate(req: Request, env: Env): Promise<Response | null> {
-  return (await countIp(env, clientIp(req), Date.now())) ? null : limited();
+/** Count the address for a write of `chars` characters; a response if it is over its limit. */
+export async function ipGate(req: Request, env: Env, chars = 0): Promise<Response | null> {
+  const v = await countIp(req, env, Date.now(), chars);
+  return v === 'ok' ? null : limited(v);
 }
 
 export async function handleSync(req: Request, env: Env, space: string, route: string, device?: string): Promise<Response> {
@@ -96,7 +99,7 @@ async function pushBatch(req: Request, env: Env, space: string): Promise<Respons
   if (typeof device !== 'string' || !DEVICE_ID.test(device) || typeof blob !== 'string' || blob.length < 40 || !isB64u(blob)) return fail('bad_request', 400);
   if (blob.length > max) return fail('too_large', 413);
 
-  const gate = await ipGate(req, env);
+  const gate = await ipGate(req, env, blob.length);
   if (gate) return gate;
   const auth = await authorize(req, env, space, { create: true });
   if (!auth.ok) return auth.res;
@@ -235,7 +238,7 @@ async function putSnapshot(req: Request, env: Env, space: string): Promise<Respo
   if (part === undefined && (cold !== undefined || coldUpto !== undefined)) return fail('bad_request', 400);
   if (blob.length > max || (cold && cold.blob.length > max)) return fail('too_large', 413);
 
-  const gate = await ipGate(req, env);
+  const gate = await ipGate(req, env, blob.length + (cold?.blob.length ?? 0));
   if (gate) return gate;
   const auth = await authorize(req, env, space);
   if (!auth.ok) return auth.res;
@@ -327,8 +330,10 @@ async function deleteSpace(req: Request, env: Env, space: string): Promise<Respo
   if (gate) return gate;
   const auth = await authorize(req, env, space);
   if (!auth.ok) return auth.res;
-  cacheDrop(space); // the connector's plaintext copy, if this isolate holds one
-  await revokeConnector(env, space); // sign-ins live in KV, outside the tables below
+  // The data and the wrapped key first, as switching the connector off does: from this moment nothing of the space can be read, and a grant
+  // left in KV opens nothing (every call asks for its activation in the table just cleared). KV being out of writes for the day must not stop it.
   await deleteSpaceData(env.DB, space);
+  cacheDrop(space); // the connector's plaintext copy, if this isolate holds one
+  await revokeConnector(env, space).catch(e => console.error('revoke after delete', (e as Error)?.name)); // left alone, a grant ends by itself after 90 days unused
   return json({ ok: true });
 }

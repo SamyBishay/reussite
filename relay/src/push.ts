@@ -12,7 +12,7 @@ import {
 } from '../../src/push/protocol';
 import type { Env } from './env';
 import { fail, json, readJson } from './http';
-import { clientIp, countIp, countKey, pushNewIpLimit, pushScheduleLimit, pushSendLimit, pushUpdateLimit } from './limits';
+import { count, countAddress, countIp, pushNewIpLimit, pushScheduleLimit, pushSendLimit, pushUpdateLimit } from './limits';
 import { limited, ipGate } from './sync';
 import { checkEndpoint, loadSigner, sendWebPush, VapidHeaders } from './webpush';
 
@@ -31,7 +31,7 @@ async function authorize(req: Request, env: Env, pid: string): Promise<Auth> {
   const row = await env.DB.prepare('SELECT auth_hash, endpoint FROM push_devices WHERE pid = ?1').bind(pid).first<Device>();
   if (!row) return { ok: false, res: fail('unknown_device', 404) };
   if (!timingSafeEqual(hash, row.auth_hash)) {
-    await countIp(env, clientIp(req), Date.now()); // guessing costs the guesser
+    await countIp(req, env, Date.now()); // guessing costs the guesser
     return { ok: false, res: fail('forbidden', 403) };
   }
   return { ok: true, device: row };
@@ -57,11 +57,14 @@ async function register(req: Request, env: Env, pid: string): Promise<Response> 
   if (!m) return fail('unauthorized', 401);
   const hash = await hashAuthSecret(m[1]!);
 
+  const gate = await ipGate(req, env);
+  if (gate) return gate;
   const now = Date.now();
   const known = await env.DB.prepare('SELECT auth_hash FROM push_devices WHERE pid = ?1').bind(pid).first<{ auth_hash: string }>();
   let stored = known;
   if (!known) {
-    if (!(await countKey(env, 'push-new:' + clientIp(req), now, pushNewIpLimit(env)))) return limited();
+    const v = await countAddress(req, env, 'push-new', now, pushNewIpLimit(env));
+    if (v !== 'ok') return limited(v);
     // The first write sets the secret. If two race, the loser reads the winner's hash and is refused below.
     const r = await env.DB.batch<{ auth_hash: string }>([
       env.DB.prepare('INSERT OR IGNORE INTO push_devices (pid, auth_hash, endpoint, created, updated) VALUES (?1, ?2, ?3, ?4, ?4)').bind(pid, hash, endpoint.href, now),
@@ -70,11 +73,11 @@ async function register(req: Request, env: Env, pid: string): Promise<Response> 
     stored = r[1]!.results[0] ?? null;
   }
   if (!stored || !timingSafeEqual(hash, stored.auth_hash)) {
-    await countIp(env, clientIp(req), now);
+    await countIp(req, env, now);
     return fail('forbidden', 403);
   }
   if (known) {
-    if (!(await countKey(env, 'push-upd:' + pid, now, pushUpdateLimit(env)))) return limited();
+    if ((await count(env, 'push-upd:' + pid, now, pushUpdateLimit(env))) !== 'ok') return limited();
     await env.DB.prepare('UPDATE push_devices SET endpoint = ?2, updated = ?3, fails = 0 WHERE pid = ?1').bind(pid, endpoint.href, now).run();
   }
   return json({ ok: true } satisfies PushOk, known ? 200 : 201);
@@ -111,11 +114,11 @@ async function schedule(req: Request, env: Env, pid: string): Promise<Response> 
   const ids = new Set([...items.map(i => i.id), ...keep]);
   if (ids.size > MAX_PUSH_ITEMS) return fail('too_large', 413);
 
-  const gate = await ipGate(req, env);
+  const gate = await ipGate(req, env, items.reduce((n, i) => n + i.blob.length, 0));
   if (gate) return gate;
   const auth = await authorize(req, env, pid);
   if (!auth.ok) return auth.res;
-  if (!(await countKey(env, 'push-sched:' + pid, now, pushScheduleLimit(env)))) return limited();
+  if ((await count(env, 'push-sched:' + pid, now, pushScheduleLimit(env))) !== 'ok') return limited();
 
   // One batch is one transaction: the device never holds a half-replaced schedule.
   const r = await env.DB.batch<{ n: number }>([
@@ -139,10 +142,12 @@ async function send(req: Request, env: Env, pid: string, deps: Deps): Promise<Re
   if (typeof blob !== 'string' || blob.length < 40 || !isB64u(blob)) return fail('bad_request', 400);
   if (blob.length > MAX_PUSH_BLOB_CHARS) return fail('too_large', 413);
 
+  const gate = await ipGate(req, env);
+  if (gate) return gate;
   const auth = await authorize(req, env, pid);
   if (!auth.ok) return auth.res;
   const now = Date.now();
-  if (!(await countKey(env, 'push-send:' + pid, now, pushSendLimit(env)))) return limited();
+  if ((await count(env, 'push-send:' + pid, now, pushSendLimit(env))) !== 'ok') return limited();
   const endpoint = checkEndpoint(auth.device.endpoint, env);
   if (!endpoint) return fail('bad_endpoint', 400);
   const signer = await loadSigner(env);

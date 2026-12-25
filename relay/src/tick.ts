@@ -108,5 +108,7 @@ export async function prune(env: Env, now: number): Promise<void> {
     // An alias lives as long as the feed it points at.
     env.DB.prepare('DELETE FROM feeds WHERE updated < ?1 AND (alias IS NULL OR alias NOT IN (SELECT fid FROM feeds WHERE updated >= ?1))').bind(now - FEED_KEEP_MS),
     env.DB.prepare('DELETE FROM capture_use WHERE day < ?1').bind(Math.floor(now / 86_400_000)),
+    // Yesterday's counters, and any from before 0013, whose window was a minute's number (and whose key held the address itself).
+    env.DB.prepare('DELETE FROM rate WHERE win < ?1 OR win > ?1 + 1').bind(Math.floor(now / 86_400_000)),
   ]);
 }

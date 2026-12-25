@@ -7,7 +7,7 @@
 // plus a cookie bound to this browser), so the form can't be forged or replayed.
 import { AuthorizationError, CimdFetchError, type AuthRequest, type ConsentDescription } from '@cloudflare/workers-oauth-provider';
 import type { Env } from '../env';
-import { clientIp, countIp, countKey, pairAllLimit, pairIpLimit } from '../limits';
+import { count, countAddress, countIp, countSignIn, pairAllLimit, pairIpLimit, retryAfter, type Verdict } from '../limits';
 import { spaceSlot } from '../sync';
 import { oauthApi } from './oauth';
 import { codeSpace, consumeCode } from './pairing';
@@ -26,6 +26,7 @@ const TEXT = {
     cancel: 'Cancel',
     wrong: 'That code is wrong or has expired. In Réussite, tap New code and type the new one.',
     tooMany: 'Too many tries. Wait a minute, then try again.',
+    tooManyToday: 'Too many sign-ins for today. Try again tomorrow.',
     expired: 'This sign-in page has expired. Start again from your AI app.',
     off: 'The connector was switched off. Switch it on again in Réussite.',
   },
@@ -41,6 +42,7 @@ const TEXT = {
     cancel: 'Annuler',
     wrong: 'Ce code est incorrect ou a expiré. Dans Réussite, touchez Nouveau code et tapez le nouveau.',
     tooMany: 'Trop d’essais. Attendez une minute, puis réessayez.',
+    tooManyToday: 'Trop de connexions pour aujourd’hui. Réessayez demain.',
     expired: 'Cette page de connexion a expiré. Recommencez depuis votre application d’IA.',
     off: 'Le connecteur a été désactivé. Réactivez-le dans Réussite.',
   },
@@ -109,22 +111,26 @@ ${error ? `<p id="err" class="err" role="alert">${esc(error)}</p>` : ''}
 </form>`;
 }
 
-/** The consent form for a validated request: describes the app, opens a consent transaction. */
-async function showForm(env: Env, lang: Lang, authRequest: AuthRequest, error?: string, status = 200): Promise<Response> {
+const plain = (lang: Lang, message: string, status = 400, extra?: Headers) => page(lang, `<h1>${esc(TEXT[lang].title)}</h1><p>${esc(message)}</p>`, status, extra);
+const refused = (lang: Lang, v: Verdict) => plain(lang, v === 'day' ? TEXT[lang].tooManyToday : TEXT[lang].tooMany, 429, new Headers({ 'Retry-After': String(retryAfter(v, Date.now())) }));
+
+/** The consent form for a validated request: describes the app, opens a consent transaction. That is a write to KV by someone who has shown nothing yet, so it is counted. */
+async function showForm(req: Request, env: Env, lang: Lang, authRequest: AuthRequest, again?: { error: string; status: number; headers: Headers }): Promise<Response> {
+  const v = await countSignIn(req, env, Date.now());
+  if (v !== 'ok') return refused(lang, v);
   const oauth = oauthApi(env);
   const d = await oauth.describeConsent(authRequest); // first: a failed lookup leaves nothing in KV
   const consent = await oauth.beginConsent(authRequest);
-  return page(lang, form(lang, d, consent.handle, error), status, consent.headers);
+  for (const c of again?.headers.getSetCookie() ?? []) consent.headers.append('Set-Cookie', c); // the used-up form's cookie goes
+  return page(lang, form(lang, d, consent.handle, again?.error), again?.status ?? 200, consent.headers);
 }
-
-const plain = (lang: Lang, message: string, status = 400) => page(lang, `<h1>${esc(TEXT[lang].title)}</h1><p>${esc(message)}</p>`, status);
 
 export async function handleAuthorize(req: Request, env: Env): Promise<Response> {
   const lang = pickLang(req.headers.get('Accept-Language'));
   const t = TEXT[lang];
   const oauth = oauthApi(env);
   try {
-    if (req.method === 'GET') return await showForm(env, lang, await oauth.parseAuthRequest(req));
+    if (req.method === 'GET') return await showForm(req, env, lang, await oauth.parseAuthRequest(req));
     if (req.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, POST' } });
 
     const data = await req.formData();
@@ -134,20 +140,22 @@ export async function handleAuthorize(req: Request, env: Env): Promise<Response>
       return new Response(null, { status: 302, headers: denied.headers });
     }
 
-    // Guessing costs: per IP, and overall (a code doesn't say which space it belongs to).
+    // Guessing costs: per address, and overall (a code doesn't say which space it belongs to). Three gates, in this order. The address's
+    // own first. Then the form: only one this page gave to this browser counts, once, so posting made-up forms never reaches the overall
+    // count, which would stop everyone's pairing. The overall count last. A try that fails gets a fresh form to try again on.
     const now = Date.now();
-    const ip = clientIp(req);
-    // The address's own gate first: an address that is over it must not use up the overall allowance, or one noisy source blocks everyone's pairing.
-    if (!(await countKey(env, 'pair-ip:' + ip, now, pairIpLimit(env)))) return plain(lang, t.tooMany, 429);
-    if (!(await countKey(env, 'pair-all', now, pairAllLimit(env)))) return plain(lang, t.tooMany, 429);
+    const v = await countAddress(req, env, 'pair', now, pairIpLimit(env));
+    if (v !== 'ok') return refused(lang, v);
+    const approved = await oauth.approveConsent(req, handle);
+    const again = (error: string, status: number) => showForm(req, env, lang, approved.request, { error, status, headers: approved.headers });
+    if ((await count(env, 'pair-all', now, pairAllLimit(env))) !== 'ok') return await again(t.tooMany, 429);
 
     const found = await codeSpace(env, String(data.get('code') ?? ''), now);
     if (!found) {
-      await countIp(env, ip, now); // failed sign-ins also draw on the IP's general budget
-      return await showForm(env, lang, await oauth.parseAuthRequest(req), t.wrong, 400);
+      await countIp(req, env, now); // failed sign-ins also draw on the address's general budget
+      return await again(t.wrong, 400);
     }
-    const approved = await oauth.approveConsent(req, handle);
-    if (!(await consumeCode(env, found.hash, now))) return plain(lang, t.wrong); // used by someone else a moment ago
+    if (!(await consumeCode(env, found.hash, now))) return await again(t.wrong, 400); // used by someone else a moment ago
     const on = await env.DB.prepare('SELECT activation FROM connector WHERE space = ?1').bind(found.space).first<{ activation: string }>();
     if (!on) return plain(lang, t.off);
     if ((await spaceSlot(env, found.space, now, 0)) === null) return plain(lang, t.tooMany, 429); // per-space limit

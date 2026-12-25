@@ -9,6 +9,7 @@ import type { Env } from '../env';
 const IDLE_SECONDS = 90 * 24 * 3600;
 
 export const MCP_PATH = '/mcp';
+export const REGISTER_PATH = '/oauth/register';
 
 export function providerOptions(env: Env, handlers: Pick<OAuthProviderOptions<Env>, 'apiHandler' | 'defaultHandler'>): OAuthProviderOptions<Env> {
   const base = env.RELAY_URL.replace(/\/+$/, '');
@@ -19,7 +20,7 @@ export function providerOptions(env: Env, handlers: Pick<OAuthProviderOptions<En
     tokenEndpoint: '/oauth/token',
     // Dynamic client registration: AI apps register themselves (Claude's callbacks are
     // https://claude.ai/api/mcp/auth_callback and https://claude.com/api/mcp/auth_callback).
-    clientRegistrationEndpoint: '/oauth/register',
+    clientRegistrationEndpoint: REGISTER_PATH,
     refreshTokenIdleTTL: IDLE_SECONDS,
     resourceMetadata: { resource: base + MCP_PATH, authorization_servers: [base], resource_name: 'Réussite' },
   };

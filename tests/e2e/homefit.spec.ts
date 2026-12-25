@@ -4,7 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { goTab, importSample, morningClock, noSideways, setLanguage } from './helpers';
 import { GREETING_KEYS } from '../../src/domain/greeting';
 
-const SIZES = [{ width: 390, height: 844 }, { width: 320, height: 568 }];
+const SIZES = [{ width: 375, height: 667 }, { width: 430, height: 932 }, { width: 390, height: 844 }, { width: 320, height: 568 }];
 const NOW = new Date(2026, 9, 26, 15, 0, 0);
 const step = (title: string, o: Record<string, unknown> = {}) => ({
   title, project: 'inbox', suit: 'S', kind: 'task', urgent: true, important: true, due: null, est: 20, estBy: 'samy', spent: 0, sessions: [], status: 'open',
@@ -135,18 +135,25 @@ for (const size of SIZES) {
       await expect(page.getByTestId('next-dismiss')).toBeVisible();
     });
 
-    // The longest motto, and the ones that end in Arabic. Every other line is marked as said today, so Home has to say this one.
+    // The longest motto, and translated sayings including Arabic. Every other line is marked as said today, so Home has to say this one.
     test('a long or mixed-direction motto fits Home', async ({ page }) => {
       await island(page);
       await page.clock.setFixedTime(NOW);
       await page.goto('/');
-      for (const [lang, key] of [['en', 'greetMotto18'], ['en', 'greetMotto11'], ['fr', 'greetMotto15']] as const) {
+      for (const [lang, key] of [['en', 'greetMotto1'], ['fr', 'greetMotto10'], ['en', 'greetMotto18'], ['en', 'greetMotto11'], ['fr', 'greetMotto15']] as const) {
         await setLanguage(page, lang);
         const others = Object.values(GREETING_KEYS).flat().filter(k => k !== key);
         await page.evaluate(shown => localStorage.setItem('reussite.greet.2026-10-26', JSON.stringify(shown)), others);
         await goTab(page, 'home');
         const line = page.getByTestId('greeting-hello');
         await expect(line).toHaveAttribute('data-key', key);
+        if (key !== 'greetMotto18') {
+          const original = line.locator('bdi'), translation = line.locator('small');
+          await expect(translation).toHaveCSS('font-style', 'italic');
+          await expect(original).toHaveCSS('direction', ['greetMotto11', 'greetMotto15'].includes(key) ? 'rtl' : 'ltr');
+          expect((await translation.boundingBox())!.y).toBeGreaterThan((await original.boundingBox())!.y);
+          expect(await translation.evaluate(el => parseFloat(getComputedStyle(el).fontSize) < parseFloat(getComputedStyle(el.parentElement!).fontSize))).toBe(true);
+        }
         await fits(page, `${lang} ${key}`);
         const [box, bar] = [(await line.boundingBox())!, (await page.getByTestId('home-input-bar').boundingBox())!];
         expect(box.y + box.height, `${lang} ${key}: the line runs under the input`).toBeLessThanOrEqual(bar.y + 1);

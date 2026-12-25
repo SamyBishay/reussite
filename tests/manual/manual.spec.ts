@@ -1,3 +1,4 @@
+import { GREETING_KEYS } from '../../src/domain/greeting';
 import { test, expect, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -297,6 +298,9 @@ for (const lang of LANGS) for (const theme of THEMES) {
       await shot(page, 'notifications');
 
       // Home last: the line it takes adds a step to the Inbox.
+      const motto = lang === 'fr' ? 'greetMotto15' : 'greetMotto1';
+      const shown = Object.values(GREETING_KEYS).flat().filter(key => key !== motto);
+      await page.evaluate(([date, keys]) => localStorage.setItem('reussite.greet.' + date, JSON.stringify(keys)), [day(0), shown] as const);
       await page.goto('/#home');
       await page.getByTestId('home-input').fill(lang === 'fr' ? 'appeler la banque demain' : 'call the bank tomorrow');
       await page.getByTestId('home-send').click();

@@ -25,7 +25,7 @@ import { refreshPushState } from '../app/push';
 import { Mark } from '../app/Mark';
 import { DoveClock } from '../app/DoveClock';
 import { eligibleLines, greetingLine, type GreetingKey } from '../domain/greeting';
-import { t, fmtDate } from '../i18n';
+import { lang, t, fmtDate } from '../i18n';
 
 function HomeMenu() {
   const to = (v: View) => { closeSheet(); go(v); };
@@ -46,6 +46,20 @@ function HomeMenu() {
 }
 
 // ---------- the greeting ----------
+const originalLanguages: Record<typeof lang.value, Partial<Record<GreetingKey, string>>> = {
+  en: {
+    greetMotto1: 'la', greetMotto2: 'la', greetMotto3: 'la', greetMotto4: 'la',
+    greetMotto5: 'la', greetMotto6: 'la', greetMotto7: 'la', greetMotto8: 'la',
+    greetMotto9: 'grc', greetMotto10: 'grc', greetMotto11: 'ar', greetMotto12: 'ar-Latn',
+    greetMotto13: 'es', greetMotto14: 'de',
+  },
+  fr: {
+    greetMotto7: 'grc', greetMotto8: 'la', greetMotto9: 'la', greetMotto10: 'it',
+    greetMotto13: 'la', greetMotto14: 'la', greetMotto15: 'ar', greetMotto16: 'es',
+    greetMotto17: 'de', greetMotto18: 'la',
+  },
+};
+
 /**
  * The line above the card: one sentence from the templates, filled with what is true today (src/domain/greeting.ts). It is chosen
  * when Home opens and kept while it stays open (unless what it says stops being true), and is not the same as one said earlier today
@@ -64,7 +78,16 @@ function GreetingLine() {
   if (!line) return null;
   // Short lines are set big, long ones smaller so they stay a few lines and never overflow (the list of hellos holds a word and whole sentences).
   const text = t(line.key, line.slots), size = text.length > 60 ? ' xlong' : text.length > 28 ? ' long' : '';
-  return <p class={'greetline' + size} data-testid="greeting-hello" data-key={line.key}>{text}</p>;
+  const language = originalLanguages[lang.value][line.key];
+  const parts = language ? text.split(/\s*:\s*/) : [];
+  // The plain-text dictionaries put Arabic script last.
+  if (language === 'ar') parts.reverse();
+  return <p class={'greetline' + size} data-testid="greeting-hello" data-key={line.key}>
+    {parts.length === 2 ? <>
+      <bdi lang={language} dir="auto">{parts[0]}</bdi>
+      <small lang={lang.value} dir="auto">{parts[1]}</small>
+    </> : text}
+  </p>;
 }
 
 // ---------- the line ----------

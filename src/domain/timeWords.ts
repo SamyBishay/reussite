@@ -48,6 +48,18 @@ export function timeRole(f: string): 'appointment' | 'slot' | null {
   return COMING.test(f) || event(f) ? 'appointment' : null;
 }
 
+/** Not the departure itself: a call about it, what is bought for it. */
+const NOT_OF = '(?<!' + B + '(?:' + any(['call', 'phone', 'ring', 'text', 'email', 'message', 'ask', 'tell', 'pay', 'wash', 'clean', 'fix', 'repair', 'about', 'appeler', 'payer', 'laver', 'nettoyer', 'reparer', 'declarer'])
+  + ' |' + FOR_IT + " (?:for |of |de |du |des |pour |d'))(?:(?:the|my|our|an?|le|la|les|une?|mon|ma) |l')?)";
+/** A departure or a waking: tickets and alarms are written on the 24-hour clock. "Car" is the French coach only, "coach" a trainer unless one takes it somewhere, and a hotel's check-in is no flight's. */
+const DEPARTURE = new RegExp(B + NOT_OF + any([
+  'train(?! (?:the|my|our|an?|for the) )', 'flight', 'plane', 'bus', 'ferry', 'boarding(?! school)', 'airport', '(?<!(?:hotel|hostel|airbnb) )check[- ]?in(?! (?:with|(?:at|to) the hotel|hotel))', 'alarm', 'wake up', 'get up(?! to )',
+  '(?<=(?:take|catch|get|board) (?:the |an? )?|^)coach(?! (?:meeting|call|session|sportif))', 'coach(?= (?:to|from|station) )',
+  'vol', 'avion', '(?<=(?:le|un|en|du) )car', 'embarquement', 'aeroport', 'reveil', '(?:me|se|nous) (?:reveiller|lever)',
+]) + E + '(?! ' + FOR_IT + E + ')', 'u');
+/** The line names a departure or a waking, so "3:30" in it is 03:30. */
+export const byTimetable = (f: string): boolean => DEPARTURE.test(f);
+
 /** "I have a call with Anna", "there's a concert", "j'ai un entretien": what stands before the event itself. */
 const HAVE = /^(?:(?:i|we) have(?: got)?|(?:i|we)'ve got|there's|there is|there are|j'ai|on a|nous avons|il y a|y a)(?: (?:an?|the|my|our|une?|le|la|les|des|mon|ma|notre)(?= )| (?=l'))? (?:l')?/u;
 

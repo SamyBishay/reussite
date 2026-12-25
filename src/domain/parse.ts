@@ -7,7 +7,7 @@ import type { ChangeSet } from '../ai/changeset';
 import type { SuitId, Task, Slot } from '../data/schema';
 import { findProject, guessSuit, type SuitHistory } from './guess';
 import { linkLength, openingLength, opensWithVerb, toListLength } from './verbs';
-import { APPOINTMENT, haveLength, timeRole, WORK } from './timeWords';
+import { APPOINTMENT, byTimetable, haveLength, timeRole, WORK } from './timeWords';
 import { addDays, type DayKey } from './dates';
 import { findByName, fold, norm, type Named } from './names';
 import { isoDow, type Repeat } from './repeat';
@@ -185,10 +185,15 @@ function timesIn(f: string, s: string): Tm[] {
   const shift = (h: number | null, min: number): string | null => (h === null ? null : ofMins(h * 60 + min));
   const read = (h: number): Partial<Tm> => (h >= 1 && h <= 12 ? { half: 'read' } : {});
   const addSaid = (m: RegExpExecArray, h: number, min = 0) => add(m, shift(spoken(h), min), read(h));
-  /** The same for figures, unless they are written on the 24-hour clock: "03:30". */
-  const addFigures = (m: RegExpExecArray, h: string, min: number) => {
+  /** The same for figures, unless they are on the 24-hour clock: "03:30", a departure or a waking ("flight 3:30", "alarm 6:30"),
+   * and "6h30" (`asH`), as who writes "h" writes 18h30 for the evening. */
+  const timetable = !part && byTimetable(f);
+  const addFigures = (m: RegExpExecArray, h: string, min: number, asH = false) => {
+    const n = Number(h);
     if (min > 59) return;
-    if (h.startsWith('0')) add(m, clock(Number(h), min)); else addSaid(m, Number(h), min);
+    if (h.startsWith('0')) add(m, clock(n, min));
+    else if (timetable || (asH && !part && n >= 5)) add(m, clock(n, min), read(n));
+    else addSaid(m, n, min);
   };
   const num = (w: string): number => HOUR_WORD[w] ?? Number(w);
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2}):(\\d{2})(?:\\s?' + AMPM + ')?' + END, 'gu'))) {
@@ -204,7 +209,7 @@ function timesIn(f: string, s: string): Tm[] {
     if (n < 5 && !marked) continue;
     if (m[2] && /^\s*(?:min|mn|minute)/u.test(f.slice(m.index + m[0].length))) continue;
     // "6h" alone is the 24-hour clock's; "à 6h" and "6h30" are read as said.
-    if (marked || m[2] || part) addFigures(m, m[1]!, min); else add(m, clock(n, min));
+    if (marked || m[2] || part) addFigures(m, m[1]!, min, true); else add(m, clock(n, min));
   }
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(?:noon|mid-?day|midi)(?:\\s+et\\s+(demie?|quart))?(?![\\p{L}\\p{N}-])', 'gu'))) add(m, m[1] ? (m[1] === 'quart' ? '12:15' : '12:30') : '12:00');
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(?:midnight|minuit)' + END, 'gu'))) add(m, '00:00', { midnight: true });

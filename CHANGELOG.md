@@ -10,7 +10,7 @@
 - Home's box leaves out “I need to”, “let's”, “il faut” and the like wherever they open the thing, not only at the start of the line: “tomorrow I also need to order the cake” is the card “Order the cake”.
 - Home asks less often what a time means: “pick up Tom friday at 6pm”, “brunch sunday at 11am”, “I have a call with Anna at 11am” and “aller chercher Tom à 14h” are appointments without a question. “Pharmacy at 5pm” still asks.
 - “Anna is coming on friday” and “the fair is on saturday” are cards now, read on your device. “Anna is a vegetarian” is still a fact for memory.
-- “3:30” is half past three in the afternoon, as “at 3” already was, and “dinner tonight 8:30” is the evening. For the night, write “03:30”, “3:30 am” or “2:00 tonight”.
+- “3:30” is half past three in the afternoon, as “at 3” already was, and “dinner tonight 8:30” is the evening. A departure or an alarm stays as tickets and clocks write it: “flight 3:30” is 03:30, “alarm 6:30” is 06:30. For the night, write “03:30”, “3:30 am” or “2:00 tonight”.
 - Home's box reads more days and times: “on the 26th”, “le 24”, “friday november 27th”, “wednesday next week”, “thursday morning at 8”, “at 10 with Anna”, “4:45 to 6”, “4pm maybe”, “in an hour”, “tonight's concert”.
 - What you say to the list stays out of the card: “create a task to water the ferns”, “add that I need to…”, “new task: …”, “ajoute à ma liste : …”.
 - A slot whose time has passed asks nothing: the card stays in today's hand, and in Start here, like any other.

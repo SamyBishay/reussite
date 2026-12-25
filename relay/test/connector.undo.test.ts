@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { openFromText, sealToText } from '../../src/sync/crypto';
 import { parse } from '../../src/data/hlc';
 import { SCHEMA_VERSION } from '../../src/data/schema';
+import { syncOnce } from '../../src/sync/run';
+import { FakeDevice } from '../../src/sync/testing';
 import { newApp, signIn, switchOn, tool } from './connector';
 import { call, url } from './helpers';
 import { View } from '../src/connector/view';
@@ -101,6 +103,24 @@ describe('undo', () => {
     await app.sync();
     expect(app.device.get('tasks', 't3')).toMatchObject({ status: 'open', doneDay: null, doneAt: null });
     expect(app.device.get('tasks', next.id)!._del).toBeDefined();
+  });
+
+  // The day's id is its date: a tombstone there took the next plan for that day away again at the first sync (2026-12-25).
+  it('a day dealt by the connector, undone, then dealt again on the phone stays dealt on every device', async () => {
+    const { app, tok } = await setup();
+    const other = new FakeDevice('other001'), k = day(3);
+    const everyone = async () => { await app.sync(); await syncOnce(other, app.client, { snapshotEvery: 1 }); await app.sync(); };
+    const q = await tool(tok, 'apply_changes', { changes: [{ op: 'day.update', date: k, plan: ['t1', 't2'] }] });
+    const r = await tool(tok, 'apply_changes', { confirm: /"confirm": "(c\w+)"/.exec(q.text)![1] });
+    await everyone();
+    expect(other.get('days', k)!.plan).toEqual(['t1', 't2']);
+    expect((await tool(tok, 'undo', { id: undoId(r.text) })).text).toContain(`Restored days/${k}: plan`);
+    await everyone();
+    expect(other.get('days', k)).toMatchObject({ date: k, plan: [] });
+    app.device.edit('days', k, { plan: ['t3'] });
+    await everyone();
+    for (const d of [app.device, other]) { expect(d.get('days', k)!._del).toBeUndefined(); expect(d.get('days', k)!.plan).toEqual(['t3']); }
+    expect((await tool(tok, 'get_day', { date: k })).text).toContain('Water the plants');
   });
 
   it('reverts a whole confirmed change-set by one id', async () => {

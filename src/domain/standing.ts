@@ -29,7 +29,7 @@ export const ended = (t: Pick<Task, 'until'>, k: DayKey): boolean => typeof t.un
 /**
  * One occurrence of a series called off ("no choir this Monday"): the day's copy, made dropped. It has the id the placed copy would have
  * (`copyId`), so nothing places it again, and the agenda, the calendar, the feed, the push and the connector, which all look for that
- * copy, show nothing for the day. The series goes on. Undone by removing it (a change-set's Undo) or by reopening the card.
+ * copy, show nothing for the day. The series goes on. Undone by reopening the card, by hand or by a change-set's Undo (src/ai/undo.ts).
  */
 export function skippedCopy(tpl: Pick<Task, 'at' | 'dur' | 'est'> & Partial<Pick<Task, 'timeZone'>>, templateId: string, k: DayKey): Partial<Task> {
   return { from: templateId, at: tpl.at ?? null, dur: tpl.dur ?? tpl.est ?? null, due: k, status: 'dropped', important: true, ...(tpl.timeZone ? { timeZone: tpl.timeZone } : {}) };

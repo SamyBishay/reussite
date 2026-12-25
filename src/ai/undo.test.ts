@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UndoLog, undoWrites } from './undo';
 import type { UndoDoc } from '../data/schema';
+import { DEFAULT_SETTINGS } from '../data/settings';
 
 const doc = (fields: Record<string, unknown>, hlc: Record<string, string>) => ({ ...fields, _hlc: hlc });
 
@@ -98,5 +99,38 @@ describe('undoWrites', () => {
     ]);
     expect(undoWrites(done, get, { now: T0 + 14 * 864e5 })).toEqual([{ c: 'tasks', id: 't1', patch: { status: 'open' } }]);
     expect(undoWrites(done, get)).toEqual([{ c: 'tasks', id: 't1', patch: { status: 'open' } }]);
+  });
+});
+
+// A day, the settings and a series' copy of one day are written again under the same id. A tombstone there would take the next plan with it.
+describe('undoing what stands under a fixed id', () => {
+  const h = (ms: number, node = 'd1') => String(ms).padStart(13, '0') + ':0000:' + node;
+  const T = Date.parse('2026-12-20T09:00:00Z'), DAY = '2026-12-28';
+  const made = (c: UndoDoc['c'], id: string): UndoDoc[] => [{ c, id, created: true, at: h(T) }];
+  const stamped = (fields: Record<string, unknown>, other: Record<string, string> = {}) => ({ ...fields, id: DAY, _v: 11, _hlc: { ...Object.fromEntries(Object.keys(fields).map(k => [k, h(T)])), ...other } });
+
+  it('a day a change-set wrote first is emptied, field by field, and keeps its date', () => {
+    const day = stamped({ date: DAY, plan: ['a', 'b'], first: { id: 'a', title: 'A' }, launches: [], closed: null });
+    expect(undoWrites(made('days', DAY), () => day)).toEqual([{ c: 'days', id: DAY, patch: { plan: [], first: null } }]);
+  });
+  it('what was written on that day since stays, and so does what came from another device', () => {
+    const day = stamped({ date: DAY, plan: ['a'], pick: 'a', first: { id: 'z', title: 'Z' } }, { pick: h(T + 60_000), first: h(T - 60_000, 'd2') });
+    expect(undoWrites(made('days', DAY), () => day)).toEqual([{ c: 'days', id: DAY, patch: { plan: [] }, kept: ['pick'] }]);
+  });
+  it('two change-sets on a new day are undone together, the last first', () => {
+    const docs: UndoDoc[] = [...made('days', DAY), { c: 'days', id: DAY, fields: { plan: { was: ['a'], now: ['a', 'b'] } }, at: h(T + 1000) }];
+    const day = stamped({ date: DAY, plan: ['a', 'b'] }, { plan: h(T + 1000) });
+    expect(undoWrites(docs, () => day)).toEqual([{ c: 'days', id: DAY, patch: { plan: ['a'] } }, { c: 'days', id: DAY, patch: { plan: [] } }]);
+  });
+  it('settings written first by a change-set go back to their defaults', () => {
+    const s = { dayStart: '07:30', language: 'fr', _hlc: { dayStart: h(T), language: h(T + 1) } };
+    expect(undoWrites(made('meta', 'settings'), () => s)).toEqual([{ c: 'meta', id: 'settings', patch: { dayStart: DEFAULT_SETTINGS.dayStart }, kept: ['language'] }]);
+  });
+  it('a day of a series called off is open again; if the series was made by the same change-set, both go', () => {
+    const copy = { id: 'choir-' + DAY, title: 'Choir', from: 'choir', due: DAY, status: 'dropped' };
+    const off = made('tasks', copy.id);
+    expect(undoWrites(off, () => copy)).toEqual([{ c: 'tasks', id: copy.id, patch: { status: 'open' } }]);
+    const both: UndoDoc[] = [...made('tasks', 'choir'), ...off];
+    expect(undoWrites(both, (_c, id) => (id === 'choir' ? { title: 'Choir' } : copy))).toEqual([{ c: 'tasks', id: copy.id, remove: true }, { c: 'tasks', id: 'choir', remove: true }]);
   });
 });

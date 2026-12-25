@@ -7,7 +7,7 @@ import { ReussiteDb, getLocal, setLocal } from '../data/db';
 import { create, patch, remove, fieldsOf, type Stored } from '../data/doc';
 import { createClock, tick, type Clock } from '../data/hlc';
 import { SCHEMA_VERSION, type UndoDoc, type Collection, type Day, type Project, type Session, type Task, type Place, type Decision, type Stay, type MemoryNote, type Exchange, type Address, type Person } from '../data/schema';
-import { normAddress, normDecision, normExchange, normNote, normPerson } from '../data/normalize';
+import { normAddress, normDay, normDecision, normExchange, normNote, normPerson } from '../data/normalize';
 import { whereNow, zoneOfPlace } from '../domain/places';
 import { localCards, zonesFor } from '../domain/cardZone';
 import { deviceZone } from '../domain/zones';
@@ -116,7 +116,7 @@ const live = <T>(c: Collection) => (docs: Stored<Record<string, unknown>>[]) => 
   for (const d of docs) {
     if (d._del) continue;
     const f = fieldsOf(d);
-    const norm = c === 'decisions' ? normDecision : c === 'memory' ? normNote : c === 'exchanges' ? normExchange : c === 'addresses' ? normAddress : c === 'people' ? normPerson : null;
+    const norm = c === 'decisions' ? normDecision : c === 'memory' ? normNote : c === 'exchanges' ? normExchange : c === 'days' ? normDay : c === 'addresses' ? normAddress : c === 'people' ? normPerson : null;
     m.set(d.id, { ...((norm ? norm(f) : f) as T), id: d.id });
   }
   return m;
@@ -203,7 +203,8 @@ export function recordWrites<T>(fn: () => Promise<T>): Promise<{ result: T; undo
 
 /**
  * Put back what recorded writes replaced. A field changed since is left alone; something the change-set
- * created is tombstoned. Returns how many documents were touched and how many fields were kept.
+ * created is tombstoned, except what is made again under the same id (a day: src/ai/undo.ts), which is emptied.
+ * Returns how many documents were touched and how many fields were kept.
  */
 export async function applyUndo(undo: UndoDoc[], at = Date.now()): Promise<{ restored: number; kept: number }> {
   const cur = new Map<string, Stored<Record<string, unknown>>>();
@@ -229,18 +230,22 @@ export async function applyUndo(undo: UndoDoc[], at = Date.now()): Promise<{ res
   return { restored, kept };
 }
 
-/** Create a document; returns its id. Every field gets the same fresh clock. */
+/**
+ * Create a document; returns its id. Every field gets the same fresh clock. A given id (a series' copy of a day) may already be taken by a
+ * document another device made, received since the screen was drawn: what is there stays. Creating never writes over a live document.
+ */
 export async function createDoc<T extends object>(c: Collection, fields: T, id = newId(c[0]!), cause = 'createDoc'): Promise<string> {
   if (!guard()) return id;
-  const doc = create(id, fields, SCHEMA_VERSION, tick(clock));
   const table = db.table_(c);
-  await db.transaction('rw', table, db.local, async () => {
+  const doc = await db.transaction('rw', table, db.local, async () => {
     const cur = await table.get(id);
-    await table.put(doc as never);
-    await recordCause(db, c, cur, doc as never, cause);
+    if (cur && !cur._del) return null;
+    const next = create(id, fields, SCHEMA_VERSION, tick(clock));
+    await table.put(next as never);
+    await recordCause(db, c, cur, next as never, cause);
+    return next;
   });
-  recording?.created(c, id, doc as never);
-  afterWrite();
+  if (doc) { recording?.created(c, id, doc as never); afterWrite(); }
   return id;
 }
 
@@ -264,12 +269,30 @@ export async function update<T extends object>(c: Collection, id: string, change
   }
 }
 
-/** Create the document if it's missing, otherwise patch it. */
-export async function upsert<T extends object>(c: Collection, id: string, fields: T, cause = 'upsert'): Promise<void> {
+/**
+ * Write `fields` on a document whose id is known beforehand (a day, the settings), making it with `fresh` too if this is its first write.
+ * The read and the write are one transaction: of two first writes at once, the second adds to the first instead of replacing it. Only what
+ * was said is written. A default nobody chose would carry a fresh clock, and beat the same field set earlier on another device.
+ */
+export async function upsert<T extends object>(c: Collection, id: string, fields: Partial<T>, cause = 'upsert', fresh: Partial<T> = {}): Promise<void> {
   if (!guard()) return;
-  const cur = await db.table_(c).get(id);
-  if (cur && !cur._del) await update(c, id, fields, cause);
-  else await createDoc(c, fields, id, cause);
+  const table = db.table_(c);
+  try {
+    const { was, now } = await db.transaction('rw', table, db.local, async () => {
+      const cur = await table.get(id);
+      const was = cur && !cur._del ? cur : undefined;
+      const now = was ? patch(was, fields as Record<string, unknown>, clock, SCHEMA_VERSION) : create(id, { ...fresh, ...fields }, SCHEMA_VERSION, tick(clock));
+      await table.put(now as never);
+      await recordCause(db, c, cur, now as never, cause);
+      return { was, now };
+    });
+    if (was) recording?.updated(c, id, was as never, now as never, Object.keys(fields));
+    else recording?.created(c, id, now as never);
+    afterWrite();
+  } catch (e) {
+    console.error(e);
+    toast(t('saveFailed'));
+  }
 }
 
 export async function removeDoc(c: Collection, id: string, cause = 'removeDoc'): Promise<void> {
@@ -296,4 +319,4 @@ export async function putMerged(writes: Write[]): Promise<void> {
   await writeMerged(db, writes);
 }
 
-export const saveSettings = (changes: Partial<Settings>, cause = 'saveSettings') => upsert('meta', 'settings', changes, cause);
+export const saveSettings = (changes: Partial<Settings>, cause = 'saveSettings') => upsert<Settings>('meta', 'settings', changes, cause);

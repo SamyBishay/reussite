@@ -3,7 +3,10 @@
 // it back, and leaves alone any field changed since. Pure: the app (store.ts `recordWrites` and
 // `applyUndo`) and the relay (Edits, `undo`) do the reading and writing.
 import type { Collection, UndoDoc } from '../data/schema';
+import { isMetaKey } from '../data/doc';
 import { parse } from '../data/hlc';
+import { DEFAULT_SETTINGS } from '../data/settings';
+import { copyId } from '../domain/standing';
 
 type Fields = Record<string, unknown>;
 /** A stored document as the log needs it: its fields, and the clock of each. */
@@ -72,6 +75,18 @@ export interface UndoOpts {
 
 type Live = Fields & { _hlc?: Record<string, string> };
 
+/**
+ * What a day or the settings go back to when a change-set wrote them first. They are never "made" the way a card is: a day's id is its date,
+ * and it will be written again under it. A tombstone has no way back (`merge` keeps it for good), so one there would take every later plan
+ * for that day with it at the next sync. Undo empties the fields the change-set wrote instead, and leaves the others.
+ */
+const emptied = (c: Collection, k: string, v: unknown): unknown => (c === 'meta' ? (DEFAULT_SETTINGS as unknown as Fields)[k] ?? null : Array.isArray(v) ? [] : null);
+const standsForItself = (c: Collection) => c === 'days' || c === 'meta';
+
+/** A day of a series called off by making its copy dropped (`skippedCopy`). The copy's id is the day's too: undone, it is the day's open card, not a tombstone. */
+const calledOff = (d: UndoDoc, cur: Fields, made: ReadonlySet<string>) =>
+  d.c === 'tasks' && cur.status === 'dropped' && typeof cur.from === 'string' && d.id === copyId(cur.from, String(cur.due)) && !made.has('tasks/' + cur.from);
+
 /** Fields written after the change-sets, by their clocks (`at`, the newest clock they wrote on it); [] when the caller gave no clocks. */
 function since(at: string | undefined, cur: Live): string[] {
   const hlc = cur._hlc;
@@ -90,7 +105,8 @@ function since(at: string | undefined, cur: Live): string[] {
  * otherwise it stays, and the fields written since count as kept. A field is put back only if it
  * still holds what the change-set wrote. A timer the change-set stopped is started again only within
  * FRESH_MS of it; after that `started` stays empty and the session that saved the timer's time stays.
- * A document removed by the change-set stays removed: a tombstone has no way back.
+ * A document removed by the change-set stays removed: a tombstone has no way back. That is why a day, the settings
+ * and a called-off day of a series, which are written again under the same id, are never tombstoned (`emptied`, `calledOff`).
  */
 export function undoWrites(docs: UndoDoc[], get: (c: Collection, id: string) => Live | undefined, o: UndoOpts = {}): UndoStep[] {
   const stale = (d: UndoDoc) => o.now === undefined || !d.at || o.now - parse(d.at).wall > FRESH_MS;
@@ -99,6 +115,7 @@ export function undoWrites(docs: UndoDoc[], get: (c: Collection, id: string) => 
   const lastAt = new Map<string, string>();
   for (const d of docs) { const k = d.c + '/' + d.id; if (d.at && d.at > (lastAt.get(k) ?? '')) lastAt.set(k, d.at); }
   const view = new Map<string, Live | undefined>();
+  const made = new Set(docs.filter(d => d.created).map(d => d.c + '/' + d.id));
   const read = (d: UndoDoc) => { const k = d.c + '/' + d.id; return view.has(k) ? view.get(k) : get(d.c, d.id); };
   const out: UndoStep[] = [];
   for (const d of [...docs].reverse()) {
@@ -108,7 +125,20 @@ export function undoWrites(docs: UndoDoc[], get: (c: Collection, id: string) => 
       if (!cur) continue;
       if (d.c === 'sessions' && timed.has(String(cur.taskId))) continue;
       const later = since(lastAt.get(key), cur);
-      if (later.length) out.push({ c: d.c, id: d.id, kept: later });
+      if (standsForItself(d.c)) {
+        const node = d.at && parse(d.at).node; // a field from another device, merged in since, is not this change-set's
+        const patch: Fields = {};
+        for (const [k, v] of Object.entries(cur)) {
+          if (isMetaKey(k) || (d.c === 'days' && k === 'date') || later.includes(k)) continue;
+          const by = cur._hlc?.[k];
+          if (node && by && parse(by).node !== node) continue;
+          if (!same(v, emptied(d.c, k, v))) patch[k] = emptied(d.c, k, v);
+        }
+        const any = Object.keys(patch).length > 0;
+        if (any) view.set(key, { ...cur, ...patch });
+        if (any || later.length) out.push({ c: d.c, id: d.id, ...(any ? { patch } : {}), ...(later.length ? { kept: later } : {}) });
+      } else if (later.length) out.push({ c: d.c, id: d.id, kept: later });
+      else if (calledOff(d, cur, made)) { out.push({ c: d.c, id: d.id, patch: { status: 'open' } }); view.set(key, { ...cur, status: 'open' }); }
       else if (o.used?.(d.c, d.id)) out.push({ c: d.c, id: d.id, inUse: true });
       else { out.push({ c: d.c, id: d.id, remove: true }); view.set(key, undefined); }
       continue;

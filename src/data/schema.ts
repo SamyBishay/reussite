@@ -338,7 +338,7 @@ export interface Person {
 export interface UndoDoc {
   c: Collection;
   id: string;
-  /** Made by this change-set: undone with a tombstone, if nothing was written to it since. */
+  /** Made by this change-set: undone with a tombstone, if nothing was written to it since (a day is emptied instead: src/ai/undo.ts). */
   created?: true;
   /** Removed by this change-set (tombstoned). */
   removed?: true;

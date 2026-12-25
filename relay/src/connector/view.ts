@@ -3,7 +3,7 @@
 // so a tool that only needs tasks never touches sessions.
 import type { Address, Day, Decision, Exchange, MemoryNote, Place, Project, Session, Stay, Task } from '../../../src/data/schema';
 import { fieldsOf } from '../../../src/data/doc';
-import { normDecision, normExchange, normNote } from '../../../src/data/normalize';
+import { normDay, normDecision, normExchange, normNote } from '../../../src/data/normalize';
 import { withDefaults, type Settings } from '../../../src/data/settings';
 import { whereNow, zoneOfPlace } from '../../../src/domain/places';
 import { wallOf } from '../../../src/domain/zone';
@@ -62,7 +62,7 @@ export class View {
   localize<T extends Task>(t: T): T { return localCard(t, this.places, this.projects, this.zones); }
   get sessions() { return this.live<Session>('sessions'); }
   get projects() { return this.live<Project>('projects'); }
-  get days() { return this.live<Day>('days'); }
+  get days() { return this.live<Day>('days', normDay); }
   get places() { return this.live<Place>('places'); }
   get stays() { return this.live<Stay>('stays'); }
   get decisions() { return this.live<Decision>('decisions', normDecision); }

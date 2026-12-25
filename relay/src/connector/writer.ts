@@ -34,7 +34,7 @@ export function docWriter(e: Edits, view: View, now: () => Date = () => new Date
       for (const [k2, plan] of releaseFrom(others, k, p.plan.filter(id => !had.has(id)))) e.update('days', k2, { plan });
     }
     if (e.get('days', k)) e.update('days', k, p);
-    else create('days', { date: k, plan: [], launches: [], first: null, checkin: null, closed: null, summary: null, ...p }, k);
+    else create('days', { date: k, ...p }, k); // only what is written, as in the app's `upsert`
   };
   /** Steps of the project already done and held only by the cold part (not loaded): enough of them to count as "two or more". */
   const coldDone = (pid: string): TaskDoc[] =>

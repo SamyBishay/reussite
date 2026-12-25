@@ -46,8 +46,7 @@ export async function writeDay(k: string, p: Partial<Day>, claim?: string[], cau
     const had = new Set(rawPlan(k));
     for (const [k2, plan] of releaseFrom(days.value, k, claim ?? p.plan!.filter(id => !had.has(id)))) await update<Day>('days', k2, { plan }, cause);
   }
-  if (days.value.has(k)) return update<Day>('days', k, p, cause);
-  return upsert<Day>('days', k, { date: k, plan: [], launches: [], first: null, checkin: null, closed: null, summary: null, ...p }, cause);
+  return upsert<Day>('days', k, p, cause, { date: k });
 }
 
 const storedPlan = async (k: string): Promise<string[]> => { const d = await db.days.get(k) as (Partial<Day> & { _del?: unknown }) | undefined; return d && !d._del && Array.isArray(d.plan) ? d.plan : []; };
@@ -395,7 +394,11 @@ export async function placeStandingToday(): Promise<void> {
     const id = copyId(tpl.id, day);
     if (placing.has(id) || tasks.value.has(id)) continue;
     placing.add(id);
-    try { await cloneTemplate(tpl.id, k, undefined, {}, id, 'placeStandingToday'); } finally { placing.delete(id); }
+    try {
+      // Read from storage, not the screen: another device's copy (played, or called off) may have arrived a moment ago.
+      const there = await db.tasks.get(id) as { _del?: unknown } | undefined;
+      if (!there || there._del) await cloneTemplate(tpl.id, k, undefined, {}, id, 'placeStandingToday');
+    } finally { placing.delete(id); }
   }
 }
 /**

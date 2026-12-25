@@ -1,13 +1,16 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { applyUndo, createDoc, db, exchanges, getClock, memory, projects, days, recordWrites, removeDoc, start, tasks, update } from './store';
-import { carry, finishTask, removeToday, setFirst } from './actions';
+import { applyUndo, createDoc, db, exchanges, getClock, memory, projects, days, recordWrites, removeDoc, saveSettings, settings, start, tasks, update } from './store';
+import { carry, dayPatch, finishTask, placeStandingToday, removeToday, setFirst, skipStanding } from './actions';
 import { newTaskFields } from '../domain/effects';
 import { dexieSyncStore } from '../data/syncstore';
 import { decodeBatch, encodeBatch } from '../sync/wire';
 import { openFromText, sealToText } from '../sync/crypto';
 import { deriveKeys, generateKey } from '../sync/keys';
 import { SCHEMA_VERSION } from '../data/schema';
+import { create, merge } from '../data/doc';
+import { createClock, tick } from '../data/hlc';
+import { copyId } from '../domain/standing';
 
 describe('memory and exchanges in the store', () => {
   it('mirrors notes and exchanges as signals, filled with defaults, and a removed one leaves the signal', async () => {
@@ -115,5 +118,80 @@ describe('one list per card', () => {
     await settle();
     expect(days.value.get('2030-01-01')!.plan).toEqual([]);
     expect(days.value.get('2030-01-02')!.plan).toEqual(['ob', 'oa']);
+  });
+});
+
+describe('the first write of a day', () => {
+  const at = async (k: string) => (await db.table_('days').get(k)) as unknown as Record<string, unknown> & { _hlc: Record<string, string>; _del?: string };
+
+  it('two at once keep both', async () => {
+    await start();
+    const k = '2031-02-01';
+    await Promise.all([dayPatch(k, { plan: ['a', 'b'] }), dayPatch(k, { checkin: '2031-02-01T08:00:00Z' })]);
+    expect(await at(k)).toMatchObject({ plan: ['a', 'b'], checkin: '2031-02-01T08:00:00Z' });
+    await Promise.all([saveSettings({ dayStart: '07:30' }), saveSettings({ eveningAt: '21:30' })]);
+    await settle();
+    expect(settings.value).toMatchObject({ dayStart: '07:30', eveningAt: '21:30' });
+  });
+
+  it('writes only what was said, so nothing another device set before is emptied; the screen still reads whole days', async () => {
+    await start();
+    const k = '2031-02-02';
+    await dayPatch(k, { pick: 'a' });
+    const here = await at(k);
+    expect(Object.keys(here._hlc).sort()).toEqual(['date', 'pick']);
+    await settle();
+    expect(days.value.get(k)).toMatchObject({ date: k, pick: 'a', plan: [], launches: [], first: null, checkin: null, closed: null });
+    // The evening before, on another device that this one had not heard from yet.
+    const other = create(k, { date: k, plan: ['a', 'b'], first: { id: 'a', title: 'A' } }, SCHEMA_VERSION, tick(createClock('laptop01'), Date.now() - 36_000_00));
+    expect(merge(here as never, other as never)).toMatchObject({ pick: 'a', plan: ['a', 'b'], first: { id: 'a' } });
+  });
+
+  it('undone and planned again, a day keeps its new plan after a sync', async () => {
+    await start();
+    const k = '2031-02-03';
+    const { undo } = await recordWrites(() => dayPatch(k, { plan: ['a'] }));
+    const elsewhere = await at(k); // another device has it by now
+    await settle();
+    await applyUndo(undo);
+    const undone = await at(k);
+    expect(undone._del).toBeUndefined();
+    expect(undone.plan).toEqual([]);
+    const elsewhereUndone = merge(elsewhere as never, undone as never);
+    await dayPatch(k, { plan: ['b'] });
+    const synced = merge(elsewhereUndone, (await at(k)) as never) as unknown as Record<string, unknown>;
+    expect(synced._del).toBeUndefined();
+    expect(synced.plan).toEqual(['b']);
+  });
+});
+
+describe('a series and its copy of a day', () => {
+  const series = (id: string) => createDoc('tasks', newTaskFields('Choir ' + id, 'C', null, { template: true, weekdays: [1, 2, 3, 4, 5, 6, 7], at: '23:58', dur: 1 }, new Map(), new Date().toISOString(), 1), id);
+
+  it('a day called off and undone has its card again, on this device and on the others', async () => {
+    await start();
+    await series('ch1');
+    await settle();
+    const k = '2031-03-03', id = copyId('ch1', k);
+    const { undo } = await recordWrites(() => skipStanding('ch1', k));
+    expect((await db.table_('tasks').get(id))!.status).toBe('dropped');
+    await settle();
+    await applyUndo(undo);
+    const copy = (await db.table_('tasks').get(id))!;
+    expect(copy._del).toBeUndefined();
+    expect(copy).toMatchObject({ status: 'open', due: k, from: 'ch1' });
+  });
+
+  it('a copy another device already called off is not made again over it', async () => {
+    await start();
+    await series('ch2');
+    await settle();
+    const now = new Date(), k = (await import('./store')).today.value, id = copyId('ch2', k);
+    // It arrived by sync a moment ago: stored, and not on the screen yet.
+    await db.table_('tasks').put(create(id, { ...newTaskFields('Choir ch2', 'C', null, { from: 'ch2', due: k, at: '23:58', status: 'dropped' }, new Map(), now.toISOString(), 1) }, SCHEMA_VERSION, tick(createClock('laptop01'))) as never);
+    await placeStandingToday();
+    expect((await db.table_('tasks').get(id))!.status).toBe('dropped');
+    await createDoc('tasks', { title: 'x', status: 'open' }, id);
+    expect((await db.table_('tasks').get(id))!).toMatchObject({ title: 'Choir ch2', status: 'dropped' });
   });
 });

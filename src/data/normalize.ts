@@ -1,7 +1,7 @@
 // Read any stored decision as the v2 shape (brief §9). v1 decisions had a free-text problem
 // and items as [text, weight]; both still read. Unknown fields are kept.
 import { normItems, COLUMNS, type Option } from '../domain/decision';
-import { MEMORY_KINDS, VERDICTS, type Address, type Decision, type Person, type Verdict, type Visit, type Exchange, type ExchangeTurn, type MemoryKind, type MemoryLine, type MemoryNote, type Problem, type UndoDoc } from './schema';
+import { MEMORY_KINDS, VERDICTS, type Address, type Day, type Decision, type Person, type Verdict, type Visit, type Exchange, type ExchangeTurn, type MemoryKind, type MemoryLine, type MemoryNote, type Problem, type UndoDoc } from './schema';
 
 const PROBLEM_KEYS: (keyof Problem)[] = ['what', 'should', 'gap', 'constraints', 'deadline', 'control'];
 const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
@@ -52,6 +52,10 @@ export function normDecision(raw: Record<string, unknown>): Decision {
     history: arr(raw.history),
   };
 }
+
+/** Read any stored day with the fields every screen counts on: it is stored with only what was written to it (`upsert` in src/app/store.ts). */
+export const normDay = (raw: Record<string, unknown>): Day =>
+  ({ plan: [], launches: [], first: null, checkin: null, closed: null, summary: null, ...raw }) as unknown as Day;
 
 /** Read any stored memory note with every field filled. Lines without an id get a stable one from their position. */
 export function normNote(raw: Record<string, unknown>): MemoryNote {

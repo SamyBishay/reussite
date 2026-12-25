@@ -8,6 +8,7 @@
 - When you type on Home, the box sits right above the keyboard.
 - The installed app no longer opens on an empty screen when an update arrives half finished; one that already does mends itself with this version.
 - Home's box leaves out “I need to”, “let's”, “il faut” and the like wherever they open the thing, not only at the start of the line: “tomorrow I also need to order the cake” is the card “Order the cake”.
+- Home asks less often what a time means: “pick up Tom friday at 6pm”, “brunch sunday at 11am”, “I have a call with Anna at 11am” and “aller chercher Tom à 14h” are appointments without a question. “Pharmacy at 5pm” still asks.
 - A slot whose time has passed asks nothing: the card stays in today's hand, and in Start here, like any other.
 - A slot and the hand agree. Give a card a slot and it is in that day's hand; take it off that hand and the slot comes off.
 - With the connector, your AI chat app can read a change log: what was written lately, when, by which device and action, with no text of yours in it.

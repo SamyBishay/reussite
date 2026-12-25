@@ -7,6 +7,7 @@ import type { ChangeSet } from '../ai/changeset';
 import type { SuitId, Task, Slot } from '../data/schema';
 import { findProject, guessSuit, type SuitHistory } from './guess';
 import { openingLength, opensWithVerb } from './verbs';
+import { APPOINTMENT, haveLength, timeRole, WORK } from './timeWords';
 import { addDays, type DayKey } from './dates';
 import { findByName, fold, norm, type Named } from './names';
 import { isoDow, type Repeat } from './repeat';
@@ -442,15 +443,11 @@ function tidy(w: Work, hasTime: boolean): string {
 interface Parts { title: string; said: number; slot?: Slot; clarify?: boolean; conflict?: boolean; at?: string; dueAt?: string; dur?: number; est?: number; due?: DayKey; until?: DayKey; where?: string; recur?: Recurrence }
 
 const SLOT_LEAD = /^(?:block(?: off| out)?(?: time)?|set aside|time ?block|work slot|slot|bloquer|bloque|(?:reserver )?(?:un )?creneau)(?=\s|:)/u;
-const APPOINTMENT = /^(?:appointment|meeting|meet|dentist|doctor|lunch|dinner|breakfast|drinks|visit|interview|train|flight|choir|rehearsal|standup|class|lesson|session|concert|conference|webinar|call with|call the|rendez[- ]vous|rdv|reunion|entretien|dentiste|medecin|dejeuner|diner|petit dejeuner|verre|visite|vol|chorale|repetition|cours|seance|appel avec|appeler (?:la|le|les))\b/u;
-const WORK = /^(?:work(?: on)?|focus on|do|write|draft|read|study|revise|prepare|review|edit|clean|tidy|pay|file|submit|send|finish|plan|research|code|practice|practise|sort|complete|travailler|faire|rediger|ecrire|lire|relire|etudier|reviser|preparer|corriger|ranger|payer|envoyer|finir|terminer|remplir|trier|declarer)\b/u;
-
-/** Only a consistent prior choice for exactly this title can settle an ambiguous time.
+/** The title's own words say what its time means; else only a consistent prior choice for exactly this title settles it.
  * Corrections teach by changing the card itself. There is no extra history to sync or delete. */
 function meaning(title: string, ctx: ParseContext) {
-  const f = fold(title);
-  if (APPOINTMENT.test(f)) return 'appointment';
-  if (WORK.test(f)) return 'slot';
+  const said = timeRole(fold(title));
+  if (said) return said;
   const key = norm(title);
   const votes = new Set<string>();
   for (const t of ctx.tasks) {
@@ -476,8 +473,10 @@ function extract(text: string, ctx: ParseContext): Parts {
   const where = takePlace(w, ctx.places);
   if (explicit) w.take(/^[\s:]*(?:(?:for|to|pour|de|du temps pour)\s+)+/u);
   if (time && deadline) w.take(/,\s*work on it\s*$/u);
-  const rest = tidy(w, !!time), lead = rest.slice(0, openingLength(rest));
-  const p: Parts = { title: upper(rest.slice(lead.length)), said: words(lead) };
+  const rest = tidy(w, !!time), lead = rest.slice(0, openingLength(rest)), bare = rest.slice(lead.length);
+  // "I have a call with Anna" at a time, or an event on a day: the event is the title.
+  const have = time || day || deadline ? haveLength(fold(bare), !!time) : 0;
+  const p: Parts = { title: upper(bare.slice(have)), said: words(lead) };
   if (recur) p.recur = recur;
   if (until) p.until = until;
   if (where) p.where = where;
@@ -494,7 +493,7 @@ function extract(text: string, ctx: ParseContext): Parts {
     return p;
   }
   const dur = time.dur ?? len;
-  const role = explicit ? 'slot' : recur || !p.title ? 'appointment' : meaning(p.title, ctx);
+  const role = explicit ? 'slot' : recur || have || !p.title ? 'appointment' : meaning(p.title, ctx);
   if (role === 'slot' || (role === 'ask' && deadline && !/^(call|appeler)\b/u.test(fold(p.title)))) {
     p.slot = { day: day ?? dayOfTime(time.at, ctx), at: time.at, dur: Math.max(5, dur ?? 30) };
     if (deadline) p.due = deadline.day ?? p.slot.day;

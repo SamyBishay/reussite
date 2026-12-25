@@ -11,7 +11,8 @@ function shapeOf(p: HomeParse): Want {
   if (p.kind === 'sheet') return { sheet: true };
   if (p.kind === 'unknown') return { unknown: p.reason };
   if (p.kind === 'act') return p.act === 'pause' ? { timer: 'pause' } : p.act === 'start' ? { timer: 'start', id: p.id! } : { spent: p.id!, min: p.min! };
-  const each = p.cs.changes.map((ch): Want => {
+  const asks = new Set(p.clarify);
+  const each = p.cs.changes.map((ch, i): Want => {
     if (ch.op === 'task.done') return { done: ch.id, ...(ch.day ? { day: ch.day } : {}) };
     if (ch.op === 'task.drop') return { drop: ch.id };
     if (ch.op === 'task.update') {
@@ -32,20 +33,21 @@ function shapeOf(p: HomeParse): Want {
     card.suit = (set.suit as Card['suit']) ?? null;
     card.project = (set.project as string | undefined) ?? null;
     card.first = (set.starter as Card['first']) ?? null;
+    card.asks = asks.has(i);
     return { add: [card] };
   });
   if (each.length === 1) return each[0]!;
   return each.every(w => 'add' in w) ? { add: each.flatMap(w => (w as { add: Card[] }).add) } : { all: each };
 }
 
-/** The corpus says a card's suit, project and first move only where the line is about them: elsewhere they are not compared. */
+/** The corpus says a card's suit, project, first move and question only where the line is about them: elsewhere they are not compared. */
 function strip(want: Want, got: Want): Want {
   if ('all' in got && 'all' in want) return { all: got.all.map((g, i) => (want.all[i] ? strip(want.all[i]!, g) : g)) };
   if (!('add' in got) || !('add' in want)) return got;
   return { add: got.add.map((g, i) => {
     const w = want.add[i];
     const out: Card = { ...g };
-    for (const k of ['suit', 'project', 'first'] as const) if (!w || !(k in w)) delete out[k];
+    for (const k of ['suit', 'project', 'first', 'asks'] as const) if (!w || !(k in w)) delete out[k];
     return out;
   }) };
 }

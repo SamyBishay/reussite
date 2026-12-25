@@ -50,7 +50,7 @@ Réussite also gives the new card its **suit** when the words point to one: "pay
 
 **A time.** 19:00, 7pm, at 19h, noon, half past two, quarter to five, 3 o'clock, "by midnight"; or 19h, 19h30, à 19h, midi, midi et demi, vers 19h, à 15 heures, à 3 heures et demie. "9:00" with no day means today, or tomorrow if it has already passed. A range such as 14h-15h30 or "de 14h à 15h30" sets the time and the length.
 
-**Three kinds of time.** “Dentist Friday at 14:00” is an appointment. “Write the report Thursday 14:00–15:00, due Friday at 17:00” sets aside an hour of work on Thursday and a deadline on Friday. If the time is ambiguous, choose its meaning before saving. The confirmation shows the appointment, work slot or deadline, and tapping it opens the relevant editor. The card form groups these fields under When?
+**Three kinds of time.** “Dentist Friday at 14:00” is an appointment. “Write the report Thursday 14:00–15:00, due Friday at 17:00” sets aside an hour of work on Thursday and a deadline on Friday. “Pick up Tom Friday at 6pm”, “brunch Sunday at 11am”, “Anna is leaving at 6pm” and “I have a call at 11am” are appointments too, and a line that opens with work (“write”, “prepare”) sets work time aside. When the words don't say (“pharmacy at 5pm”), choose the meaning before saving. The confirmation shows the appointment, work slot or deadline, and tapping it opens the relevant editor. The card form groups these fields under When?
 
 **A length.** 45 min, 2h30, for 2 hours, for an hour, about 20 minutes, "tidy the desk, half an hour"; or pendant 2 heures, environ 20 minutes, ", une demi-heure". "5h" and more, or "at 19h", is a time, not a length.
 

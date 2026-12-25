@@ -5,11 +5,13 @@ import type { ParseContext, Unknown } from './parse';
 import { suggestFirstMove, type FirstMove } from './firstMove';
 import type { SuitId } from '../data/schema';
 
-/** A card a line makes. `suit`, `project` and `first` are compared only when the case gives them (null: there must be none). */
+/** A card a line makes. `suit`, `project`, `first` and `asks` are compared only when the case gives them (null or false: there must be none). */
 export interface Card {
   t: string; slot?: { day: string; at: string; dur: number }; due?: string; dueAt?: string; at?: string; dur?: number; est?: number; where?: string;
   urgent?: true; important?: true; waiting?: true; nudge?: string;
   suit?: SuitId | null; project?: string | null; first?: FirstMove | null;
+  /** The line stops to ask whether its time is an appointment, work time or a deadline. */
+  asks?: boolean;
 }
 export type Want =
   | { add: Card[] }
@@ -223,6 +225,37 @@ export const CORPUS: Case[] = [
     ['drinks tonight at 8', add({ t: 'Drinks', due: '2026-11-14', at: '20:00' })],
     ['train tomorrow morning at 7', add({ t: 'Train', due: '2026-11-15', at: '07:00' })],
     ['dîner ce soir à 8 heures', add({ t: 'Dîner', due: '2026-11-14', at: '20:00' })],
+  ]),
+
+  // What a time means: an appointment when the words say so, wherever they stand; a work verb makes it work time; else the line asks.
+  ...c('meaning', [
+    ['go to the pool sunday at 10am with Tom', add({ t: 'Go to the pool with Tom', due: '2026-11-15', at: '10:00', asks: false })],
+    ['pick up Tom friday at 6pm', add({ t: 'Pick up Tom', due: '2026-11-20', at: '18:00', asks: false })],
+    ['take Anna to the station at 5pm', add({ t: 'Take Anna to the station', due: '2026-11-14', at: '17:00', asks: false })],
+    ['brunch sunday at 11am', add({ t: 'Brunch', due: '2026-11-15', at: '11:00', asks: false })],
+    ["Anna's birthday party at 8pm", add({ t: "Anna's birthday party", due: '2026-11-14', at: '20:00', asks: false })],
+    ['Tom leaves for the station at 8am on thursday', add({ t: 'Tom leaves for the station', due: '2026-11-19', at: '08:00', asks: false })],
+    ['the gardener is coming thursday at 9:00', add({ t: 'The gardener is coming', due: '2026-11-19', at: '09:00', asks: false })],
+    ['I have a call with Anna at 11am', add({ t: 'Call with Anna', due: '2026-11-14', at: '11:00', asks: false })],
+    ["there's a concert friday at 8pm", add({ t: 'Concert', due: '2026-11-20', at: '20:00', asks: false })],
+    ['tomorrow I have piano lesson at 5pm', add({ t: 'Piano lesson', due: '2026-11-15', at: '17:00', asks: false })],
+    ['aller chercher Tom vendredi à 14h', add({ t: 'Aller chercher Tom', due: '2026-11-20', at: '14:00', asks: false })],
+    ["j'ai un appel avec Anna à 11h", add({ t: 'Appel avec Anna', due: '2026-11-14', at: '11:00', asks: false })],
+    ['Anna arrive demain à 18h', add({ t: 'Anna arrive', due: '2026-11-15', at: '18:00', asks: false })],
+    ['anniversaire de Tom samedi à 19h', add({ t: 'Anniversaire de Tom', due: '2026-11-21', at: '19:00', asks: false })],
+    ['write the speech at 3pm', add({ t: 'Write the speech', slot: { day: '2026-11-14', at: '15:00', dur: 30 }, asks: false })],
+    ['work on the wedding speech at 3pm', add({ t: 'Work on the wedding speech', slot: { day: '2026-11-14', at: '15:00', dur: 30 }, asks: false })],
+    ['send the form by 5pm', add({ t: 'Send the form', due: '2026-11-14', dueAt: '17:00', asks: false })],
+    // Not said: the question is right there.
+    ['pharmacy at 5pm', add({ t: 'Pharmacy', due: '2026-11-14', at: '17:00', asks: true })],
+    ['taxes at 4pm', add({ t: 'Taxes', due: '2026-11-14', at: '16:00', asks: true })],
+    ['call Anna monday at 10am', add({ t: 'Call Anna', due: '2026-11-16', at: '10:00', asks: true })],
+    // An event only named, by a thing made or bought for it or by what is done about it.
+    ['wedding speech at 3pm', add({ t: 'Wedding speech', due: '2026-11-14', at: '15:00', asks: true })],
+    ['book the concert tickets at 10am', add({ t: 'Book the concert tickets', due: '2026-11-15', at: '10:00', asks: true })],
+    ["gâteau d'anniversaire à 15h", add({ t: "Gâteau d'anniversaire", due: '2026-11-14', at: '15:00', asks: true })],
+    // "I have" with no day or time is a fact about now: the words stay.
+    ['I have a question for the landlord', add({ t: 'I have a question for the landlord' })],
   ]),
 
   ...c('slot', [

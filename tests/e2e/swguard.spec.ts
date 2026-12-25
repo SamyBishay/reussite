@@ -52,7 +52,10 @@ test('a broken file that was kept is passed over: the app opens', async ({ page,
 
 test('a version that is only half there is not installed, and is once it is whole', async ({ page, host, browserName }) => {
   test.skip(browserName === 'firefox', 'Playwright cannot make Firefox look for a changed worker');
-  host.missing = /assets\/nav-/; // a script the page needs, and the worker keeps
+  // A script the page needs, and the worker keeps: the main one, by what it is. It was `nav-…`, a small file that Vite 8.4 stopped making, and then nothing was missing.
+  const script = mainScript();
+  expect(readFileSync(join(process.cwd(), 'dist', 'sw.js'), 'utf8'), 'the worker keeps it').toContain(script);
+  host.missing = new RegExp(script.replaceAll('.', '\\.'));
   await page.goto(host.url);
   const worker = () => page.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!(r?.active ?? r?.waiting); });
   // Asked for by hand: the app itself cannot start without that script.

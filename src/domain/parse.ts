@@ -58,14 +58,19 @@ export const PLAIN_WORDS = 8;
 // ---------- the working text ----------
 // `f` is `s` folded (accents dropped, lower case, same length), so a match found in one cuts both.
 
+/** "Là" keeps its accent: "Anna est là vendredi" has neither the "la" of "la semaine prochaine" nor a word left hanging. */
+const foldLine = (s: string): string => fold(s).replace(/(?<!\p{L})la(?!\p{L})/gu, (m, i: number) => (s[i + 1]!.toLowerCase() === 'à' ? 'là' : m));
+/** What stands where something was cut out: a space to every pattern, and `takeIs` can tell where the day or the time was. */
+const HOLE = '\u205f';
+
 class Work {
   s: string;
   f: string;
-  constructor(text: string) { this.s = text.normalize('NFC'); this.f = fold(this.s); }
+  constructor(text: string) { this.s = text.normalize('NFC').replaceAll(HOLE, ' '); this.f = foldLine(this.s); }
   /** The first match of `re` (on the folded text), cut out. */
   take(re: RegExp): RegExpExecArray | null {
     const m = re.exec(this.f);
-    if (m) { this.was = [this.s, this.f]; this.put(m.index, m[0].length, ' '); }
+    if (m) { this.was = [this.s, this.f]; this.put(m.index, m[0].length, HOLE); }
     return m;
   }
   /** Put back what the last `take` cut (it matched, but turned out not to be what it looked like). */
@@ -267,7 +272,7 @@ function takeWordLength(w: Work, afterBlock: boolean): number | null {
     if (!m) continue;
     // The captured group, if the phrase has one, is the first after the lead.
     const inner = new RegExp(phrase, 'u').exec(m[0])!;
-    w.put(m.index, m[0].length, m[0].startsWith(',') ? ',' : m[0].startsWith('(') ? '(' : ' ');
+    w.put(m.index, m[0].length, m[0].startsWith(',') ? ',' : m[0].startsWith('(') ? '(' : HOLE);
     return value(inner);
   }
   return null;
@@ -279,7 +284,7 @@ function takeDuration(w: Work, afterBlock = false): number | null {
   const n = Number(m[1]!.replace(',', '.'));
   const total = Math.round(m[2] ? n * 60 + Number(m[3] ?? 0) : n);
   if (!(total >= 1 && total <= 1440)) return null;
-  w.put(m.index, m[0].length, ' ');
+  w.put(m.index, m[0].length, HOLE);
   return total;
 }
 
@@ -288,7 +293,7 @@ function takeTime(w: Work): { at: string; dur?: number } | null {
   const a = ts[0];
   if (!a) return null;
   const r = rangeOf(w.f, ts);
-  w.put(a.start, (r?.end ?? a.end) - a.start, ' ');
+  w.put(a.start, (r?.end ?? a.end) - a.start, HOLE);
   return { at: a.at, dur: r?.dur };
 }
 
@@ -317,13 +322,13 @@ function takeDeadline(w: Work, today: DayKey): { day?: DayKey; time?: string } |
     const day = phrase && takeDate(new Work(phrase), today);
     if (phrase && !day) continue;
     const start = prefix?.index ?? left?.index ?? tm.start;
-    w.put(start, tm.end - start + (right?.[0].length ?? suffix?.[0].length ?? 0), ' ');
+    w.put(start, tm.end - start + (right?.[0].length ?? suffix?.[0].length ?? 0), HOLE);
     return { ...(day ? { day } : {}), time: tm.midnight ? '23:59' : tm.at };
   }
   const m = DEADLINE_DAY.exec(w.f);
   if (m) {
     const day = takeDate(new Work(m[1]!), today);
-    if (day) { w.put(m.index, m[0].length, ' '); return { day }; }
+    if (day) { w.put(m.index, m[0].length, HOLE); return { day }; }
   }
   return null;
 }
@@ -401,6 +406,9 @@ function takeUntil(w: Work, today: DayKey): DayKey | null {
   return null;
 }
 
+/** What comes before "at X" when "at X" is what is said ("be at the clinic", "look at the slides"), not where a thing happens. */
+const BEING = new RegExp(NOT_WORD + '(?:be|is|are|am|look(?:ing)?|etre|est|sont|sera)\\s*$', 'u');
+
 /** "at <a place the person has>": the place, and it leaves the title. */
 function takePlace(w: Work, places: Named[]): string | null {
   const byLength = [...places].sort((a, b) => norm(b.name).length - norm(a.name).length);
@@ -410,12 +418,18 @@ function takePlace(w: Work, places: Named[]): string | null {
     const name = words.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("[^\\p{L}\\p{N}]+");
     const m = new RegExp(NOT_WORD + "(?:at|a|in|dans|chez|au|aux|@)\\s+(?:(?:the|le|la)\\s+|l')?" + name + END, 'u').exec(w.f);
     if (!m) continue;
-    // "at Hill House 602": the room is part of what the card says, so the words stay in the title; the place is set all the same.
-    if (!/^\s*\d/.test(w.f.slice(m.index + m[0].length))) w.put(m.index, m[0].length, ' ');
+    // "at Hill House 602", "Tom is at Office": the room, or being there, is what the card says, so the words stay in the title; the place is set all the same.
+    if (!/^\s*\d/.test(w.f.slice(m.index + m[0].length)) && !BEING.test(w.f.slice(0, m.index))) w.put(m.index, m[0].length, HOLE);
     return p.id;
   }
   return null;
 }
+
+/** "The fair is [on friday]", "[tomorrow] is the opening": the "is" that touched the day or the time goes with it. True when there was one. */
+const IS = '(?:is|are|will\\s+be|est|sont|sera|seront)';
+const IS_BEFORE = new RegExp('(?<=\\S)\\s+(?:(?:that|which|qui)\\s+)?' + IS + '(?:\\s+(?:on|at))?\\s*(?=' + HOLE + ')', 'u');
+const IS_AFTER = new RegExp('^\\s*' + HOLE + "[\\s,]*(?:" + IS + "|it's|that's|c'est)\\s+(?=\\S)", 'u');
+const takeIs = (w: Work): boolean => !!(w.take(IS_BEFORE) ?? w.take(IS_AFTER));
 
 const ARTICLE = /^(?:the|my|our|a|an|this|that|la|le|les|l'|un|une|mon|ma|mes|notre|ce|cette)(?![\p{L}\p{N}])/u;
 const DANGLING = /(?:^|\s)(?:on|by|for|at|to|the|and|le|la|les|pour|a|et|de|du|before|avant|vers|until|every|chaque)$/u;
@@ -424,12 +438,12 @@ const DANGLING = /(?:^|\s)(?:on|by|for|at|to|the|and|le|la|les|pour|a|et|de|du|b
 function tidy(w: Work, hasTime: boolean): string {
   if (hasTime) {
     const m = /(?<=\s)(at|a)\s+(?=\S)/u.exec(w.f);
-    if (m && (m[1] === 'at' || w.s[m.index] === 'à' || w.s[m.index] === 'À') && !ARTICLE.test(w.f.slice(m.index + m[0].length)) && w.f.slice(0, m.index).trim()) w.put(m.index, m[0].length, ', ');
+    if (m && (m[1] === 'at' || w.s[m.index] === 'à' || w.s[m.index] === 'À') && !ARTICLE.test(w.f.slice(m.index + m[0].length)) && w.f.slice(0, m.index).trim() && !BEING.test(w.f.slice(0, m.index))) w.put(m.index, m[0].length, ', ');
   }
   let s = w.s.replace(/[(\[]\s*[)\]]/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,;:.])/g, '$1').replace(/([,;:])\s*(?:[,;:]\s*)+/g, '$1 ').trim();
   for (;;) {
     const next = s.replace(/^[\s,;:.\-–—]+/, '').replace(/[\s,;:.\-–—]+$/, '').replace(/[\s,]+$/, '');
-    const f = fold(next);
+    const f = foldLine(next);
     const d = DANGLING.exec(f);
     const cut = d ? next.slice(0, d.index) : next;
     if (cut === s) break;
@@ -473,6 +487,7 @@ function extract(text: string, ctx: ParseContext): Parts {
   const where = takePlace(w, ctx.places);
   if (explicit) w.take(/^[\s:]*(?:(?:for|to|pour|de|du temps pour)\s+)+/u);
   if (time && deadline) w.take(/,\s*work on it\s*$/u);
+  const is = (time || day || deadline) && takeIs(w);
   const rest = tidy(w, !!time), lead = rest.slice(0, openingLength(rest)), bare = rest.slice(lead.length);
   // "I have a call with Anna" at a time, or an event on a day: the event is the title.
   const have = time || day || deadline ? haveLength(fold(bare), !!time) : 0;
@@ -493,7 +508,8 @@ function extract(text: string, ctx: ParseContext): Parts {
     return p;
   }
   const dur = time.dur ?? len;
-  const role = explicit ? 'slot' : recur || have || !p.title ? 'appointment' : meaning(p.title, ctx);
+  const said = explicit ? 'slot' : recur || have || !p.title ? 'appointment' : meaning(p.title, ctx);
+  const role = said === 'ask' && is ? 'appointment' : said; // "the quiz with Tom is thursday at 8pm" says when something happens
   if (role === 'slot' || (role === 'ask' && deadline && !/^(call|appeler)\b/u.test(fold(p.title)))) {
     p.slot = { day: day ?? dayOfTime(time.at, ctx), at: time.at, dur: Math.max(5, dur ?? 30) };
     if (deadline) p.due = deadline.day ?? p.slot.day;
@@ -519,7 +535,17 @@ export function timeHint(text: string, ctx: ParseContext) {
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const QUESTION = /^(?:what|what's|whats|who|whom|whose|when|why|how|which|qui|quoi|quand|pourquoi|comment|quel|quels|quelle|quelles|combien|est-ce)(?![\p{L}\p{N}])/u;
-const STATEMENT = /^\p{Lu}[\p{L}'-]*\s+(?:is|was|has|had|likes|lives|works|est|etait|a|aime|habite|travaille)\s/u;
+const FACT_VERB = '(is|was|has|had|likes|lives|works|est|etait|a|aime|habite|travaille)';
+const STATEMENT = new RegExp("^\\p{Lu}[\\p{L}'-]*\\s+" + FACT_VERB + '\\s', 'u');
+const NOTED = new RegExp('^' + FACT_VERB + '(?= |$)', 'u');
+/** What stays a fact though it names a day: a habit ("le lundi"), how long it has been or will be so, and the past ("est partie lundi", "is born"). */
+const NOT_THEN = new RegExp(NOT_WORD + "(?:le\\s+" + WD + "(?!\\s+(?:\\d|prochain|en\\s))|until|till|since|depuis|jusqu'(?:a|au|en)|(?:is|est|sont)\\s+(?:born|gone|(?:parti|venu|revenu|sorti|ne|mort|alle|arrive|rentre|tombe|passe|reste)e?s?))" + END, 'u');
+/** "Anna is coming on friday", "Tom works sunday": something that happens on a day or at a time, so a card and not a fact. */
+function happens(text: string, verb: string, ctx: ParseContext): boolean {
+  const w = new Work(text);
+  if (!/^(?:is|works|est|travaille)$/.test(verb) || NOT_THEN.test(w.f) || takeRecurrence(w)) return false;
+  return !!takeTime(w) || !!takeDate(w, ctx.today);
+}
 
 const BULLET = /^\s*(?:[-*•·–—]\s+|\d{1,2}[.)]\s+|\[[ xX]?\]\s*)/u;
 /** The text without a list's bullet or number, an "R:" prefix, or a leading "add"/"ajouter"/"remind me to". */
@@ -778,7 +804,8 @@ function parseOne(input: string, ctx: ParseContext): HomeParse {
   const n = norm(text);
   // English imperatives with an article ("Write a letter") resemble a French name followed by "a".
   const article = /^\w+ a /u.test(f) && (opensWithVerb(f) || WORK.test(f));
-  if ((!article && STATEMENT.test(text)) || names.some(x => n.startsWith(x + ' ') && /^(?:is|was|has|had|likes|lives|works|est|etait|a|aime|habite|travaille)$/.test(n.slice(x.length + 1).split(' ')[0]!))) return unknown('memory');
+  const verb = (article ? null : STATEMENT.exec(text)?.[1]) ?? names.map(x => (n.startsWith(x + ' ') ? NOTED.exec(n.slice(x.length + 1))?.[1] : null)).find(Boolean);
+  if (verb && !happens(text, verb, ctx)) return unknown('memory');
 
   // Something waited for: its name, and the day to be asked about it if the line gives one.
   const wait = WAITING.exec(f);

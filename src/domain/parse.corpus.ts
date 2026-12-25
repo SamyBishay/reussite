@@ -258,6 +258,33 @@ export const CORPUS: Case[] = [
     ['I have a question for the landlord', add({ t: 'I have a question for the landlord' })],
   ]),
 
+  // What someone does or what happens, said with its day: a card. Without a day, in the past, or a habit: a fact, for memory.
+  ...c('said', [
+    ['Anna is coming on friday', add({ t: 'Anna is coming', due: '2026-11-20' })],
+    ['Anna is coming on friday at 4pm', add({ t: 'Anna is coming', due: '2026-11-20', at: '16:00', asks: false })],
+    ['Tom works sunday', add({ t: 'Tom works', due: '2026-11-15' })],
+    ['Tomorrow is the opening of the fair', add({ t: 'The opening of the fair', due: '2026-11-15' })],
+    ['the fair is on friday', add({ t: 'The fair', due: '2026-11-20' })],
+    ['the concert is at 8pm on friday', add({ t: 'The concert', due: '2026-11-20', at: '20:00', asks: false })],
+    ['choir practice is tomorrow at 7pm', add({ t: 'Choir practice', due: '2026-11-15', at: '19:00', asks: false })],
+    ['la kermesse est vendredi', add({ t: 'La kermesse', due: '2026-11-20' })],
+    ['Anna est là vendredi', add({ t: 'Anna est là', due: '2026-11-20' })],
+    ['Tom is at Office friday', add({ t: 'Tom is at Office', due: '2026-11-20', where: 'pl-office' })],
+    ['be at Hill House friday at 9am', add({ t: 'Be at Hill House', due: '2026-11-20', at: '09:00', where: 'pl-hill', asks: false })],
+    ['Tom is at Gino friday at 8pm', add({ t: 'Tom is at Gino', due: '2026-11-20', at: '20:00' })],
+    ['check that the oven is off tomorrow', add({ t: 'Check that the oven is off', due: '2026-11-15' })],
+    ['Anna is a vegetarian', { unknown: 'memory' }],
+    ['Anna is away on mondays', { unknown: 'memory' }],
+    ['Anna est en congé le lundi', { unknown: 'memory' }],
+    ['Anna is away until friday', { unknown: 'memory' }],
+    ['Anna was here on friday', { unknown: 'memory' }],
+    ['Anna est partie lundi', { unknown: 'memory' }],
+    ['Tom lives in Lyon', { unknown: 'memory' }],
+    ['Tom has a meeting friday at 10am', { unknown: 'memory' }],
+    ['the photos are for monday', { move: 't-photos', due: '2026-11-16' }],
+    ['dentist is done', { done: 't-dentist' }],
+  ]),
+
   ...c('slot', [
     ['Set aside 1h tomorrow at 9am for taxes', add({ t: 'Taxes', slot: { day: '2026-11-15', at: '09:00', dur: 60 } })],
     ['Study tomorrow from 2 to 3pm', add({ t: 'Study', slot: { day: '2026-11-15', at: '14:00', dur: 60 } })],

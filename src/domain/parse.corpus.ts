@@ -227,6 +227,33 @@ export const CORPUS: Case[] = [
     ['dîner ce soir à 8 heures', add({ t: 'Dîner', due: '2026-11-14', at: '20:00' })],
   ]),
 
+  // Figures with minutes and no am, pm or leading zero read as a person says them: one to six is the afternoon, seven to eleven the morning.
+  ...c('clock', [
+    ['be at the clinic tomorrow at 2:15', add({ t: 'Be at the clinic', due: '2026-11-15', at: '14:15' })],
+    ['dentist friday 5:45', add({ t: 'Dentist', due: '2026-11-20', at: '17:45' })],
+    ['chorale lundi à 3:15', add({ t: 'Chorale', due: '2026-11-16', at: '15:15' })],
+    ['dentiste demain à 2h30', add({ t: 'Dentiste', due: '2026-11-15', at: '14:30' })],
+    ['dentiste demain à 2h', add({ t: 'Dentiste', due: '2026-11-15', at: '14:00' })],
+    ['send the form by 5:30', add({ t: 'Send the form', due: '2026-11-14', dueAt: '17:30' })],
+    ['lunch monday 12:30', add({ t: 'Lunch', due: '2026-11-16', at: '12:30' })],
+    ['dinner tonight 8:30', add({ t: 'Dinner', due: '2026-11-14', at: '20:30' })],
+    ['party tonight 10:30', add({ t: 'Party', due: '2026-11-14', at: '22:30' })],
+    ['dîner ce soir 8h30', add({ t: 'Dîner', due: '2026-11-14', at: '20:30' })],
+    ['breakfast tomorrow morning 11:30', add({ t: 'Breakfast', due: '2026-11-15', at: '11:30' })],
+    ['train friday 7:40', add({ t: 'Train', due: '2026-11-20', at: '07:40' })],
+    ['call the school 9:00', add({ t: 'Call the school', due: '2026-11-15', at: '09:00' })],
+    // The night, when the line says it: a leading zero, am, or a night word with one to five.
+    ['bins out 2:00 tonight', add({ t: 'Bins out', due: '2026-11-14', at: '02:00' })],
+    ['bins out tonight at 2', add({ t: 'Bins out', due: '2026-11-14', at: '02:00' })],
+    ['drinks tonight at 12:30', add({ t: 'Drinks', due: '2026-11-14', at: '00:30' })],
+    ['sortir les poubelles cette nuit à 2:00', add({ t: 'Sortir les poubelles', due: '2026-11-14', at: '02:00' })],
+    ['night bus 2:10', add({ t: 'Night bus', due: '2026-11-14', at: '02:10' })],
+    ['taxi 03:30', add({ t: 'Taxi', due: '2026-11-14', at: '03:30' })],
+    ['taxi friday 3:30 am', add({ t: 'Taxi', due: '2026-11-20', at: '03:30' })],
+    ['taxi vendredi à 03h30', add({ t: 'Taxi', due: '2026-11-20', at: '03:30' })],
+    ['walk 2h30', add({ t: 'Walk', est: 150 })],
+  ]),
+
   // What a time means: an appointment when the words say so, wherever they stand; a work verb makes it work time; else the line asks.
   ...c('meaning', [
     ['go to the pool sunday at 10am with Tom', add({ t: 'Go to the pool with Tom', due: '2026-11-15', at: '10:00', asks: false })],

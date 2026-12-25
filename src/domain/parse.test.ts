@@ -117,7 +117,7 @@ describe('times and lengths', () => {
     ['dentist 19h30', '19:30'],
     ['dentist 19 h 30', '19:30'],
     ['dentist vers 8h', '08:00'],
-    ['dentist à 2h', '02:00'],
+    ['dentist à 2h', '14:00'],
     ['dentist 6h', '06:00'],
     ['lunch noon', '12:00'],
     ['déjeuner à midi', '12:00'],
@@ -165,8 +165,11 @@ describe('times and lengths', () => {
     expect(made('call mum 21:00', at('2026-10-20T18:00:00Z'))).toMatchObject({ due: '2026-10-20', at: '21:00' });
     // 00:30 on the 21st with the day starting at 04:00 is still the 20th: 9:00 is later this calendar day, the 21st
     expect(made('call mum 9:00', at('2026-10-20T22:30:00Z'))).toMatchObject({ due: '2026-10-21', at: '09:00' });
+    // "2:00" is the afternoon, as "at 2" is: passed at 20:00, so tomorrow's
+    expect(made('take the bins out 2:00', at('2026-10-20T18:00:00Z'))).toMatchObject({ due: '2026-10-21', at: '14:00' });
     // a time before the day starts belongs to the end of today (02:00 the next calendar day): not passed at 20:00
-    expect(made('take the bins out 2:00', at('2026-10-20T18:00:00Z'))).toMatchObject({ due: '2026-10-20', at: '02:00' });
+    expect(made('take the bins out 2:00 tonight', at('2026-10-20T18:00:00Z'))).toMatchObject({ due: '2026-10-20', at: '02:00' });
+    expect(made('take the bins out 02:00', at('2026-10-20T18:00:00Z'))).toMatchObject({ due: '2026-10-20', at: '02:00' });
     // a date said is kept, passed or not
     expect(made('call mum 9:00 today', at('2026-10-20T18:00:00Z'))).toMatchObject({ due: '2026-10-20' });
   });

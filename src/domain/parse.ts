@@ -133,6 +133,13 @@ const AT_RE = /(?<!\p{L})(?:at|a|vers|around|@|from|de|des)\s*$/u;
 const HOUR_WORD: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
 const HOUR_W = '(\\d{1,2}|' + Object.keys(HOUR_WORD).join('|') + ')';
 
+/** The part of the day a line names, in the order they win. */
+const PARTS: ['morning' | 'afternoon' | 'night', RegExp][] = [
+  ['morning', new RegExp(NOT_WORD + '(?:morning|matin)' + END, 'u')],
+  ['afternoon', new RegExp(NOT_WORD + '(?:evening|afternoon|apres[- ]midi)' + END, 'u')],
+  ['night', new RegExp(NOT_WORD + '(?:tonight|night|soir|nuit)' + END, 'u')],
+];
+
 interface Tm { at: string; start: number; end: number; midnight?: boolean }
 /** Every clock time in `f`, in order. Folded text in, positions in it out; `s` tells "à" from "a". */
 function timesIn(f: string, s: string): Tm[] {
@@ -148,18 +155,22 @@ function timesIn(f: string, s: string): Tm[] {
     const start = pre && aOk && (m.index - pre[0].length === 0 || /[\s,;(]/.test(f[m.index - pre[0].length - 1] ?? ' ')) ? m.index - pre[0].length : m.index;
     out.push({ at, start, end: m.index + m[0].length, ...(midnight ? { midnight } : {}) });
   };
-  // An hour said with no "am", "pm" or 24-hour figure ("at 3", "half past two", "à 8 heures"): the line's own words decide
-  // (morning, tonight), else one to six are the afternoon and seven to eleven the morning.
+  // An hour said with no "am", "pm" or 24-hour figure ("at 3", "3:30", "half past two", "à 8 heures"): the line's own words decide
+  // (morning, afternoon, tonight), else one to six are the afternoon and seven to eleven the morning. The night's own hours,
+  // twelve to four, stay the night's ("2:00 tonight").
+  const part = PARTS.find(([, re]) => re.test(f))?.[0];
   const spoken = (h: number): number | null => {
     if (h < 0 || h > 23) return null;
     if (h === 0 || h > 12) return h;
-    if (/(?<![\p{L}\p{N}])(?:morning|matin)(?![\p{L}\p{N}])/u.test(f)) return h % 12;
-    if (/(?<![\p{L}\p{N}])(?:tonight|evening|afternoon|soir|apres-midi|apres midi)(?![\p{L}\p{N}])/u.test(f)) return (h % 12) + 12;
-    return h === 12 ? 12 : h <= 6 ? h + 12 : h;
+    if (part === 'night') return h % 12 < 5 ? h % 12 : h + 12;
+    if (h === 12) return 12;
+    return part === 'morning' ? h : part === 'afternoon' || h <= 6 ? h + 12 : h;
   };
+  /** The same for figures, unless they are written on the 24-hour clock: "03:30". */
+  const figures = (h: string, min: number): string | null => (min > 59 ? null : h.startsWith('0') ? clock(Number(h), min) : shift(spoken(Number(h)), min));
   const shift = (h: number | null, min: number): string | null => (h === null ? null : hm(Math.floor(((h * 60 + min + 1440) % 1440) / 60), (h * 60 + min + 1440) % 60));
   const num = (w: string): number => HOUR_WORD[w] ?? Number(w);
-  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2}):(\\d{2})(?:\\s?' + AMPM + ')?' + END, 'gu'))) add(m, clock(Number(m[1]), Number(m[2]), m[3]));
+  for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2}):(\\d{2})(?:\\s?' + AMPM + ')?' + END, 'gu'))) add(m, m[3] ? clock(Number(m[1]), Number(m[2]), m[3]) : figures(m[1]!, Number(m[2])));
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})\\s?' + AMPM + END, 'gu'))) add(m, clock(Number(m[1]), 0, m[2]));
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(\\d{1,2})\\s?h(?:\\s?(\\d{2}))?' + END, 'gu'))) {
     const n = Number(m[1]), min = m[2] ? Number(m[2]) : 0;
@@ -169,7 +180,8 @@ function timesIn(f: string, s: string): Tm[] {
     const marked = AT_RE.test(before);
     if (n < 5 && !marked) continue;
     if (m[2] && /^\s*(?:min|mn|minute)/u.test(f.slice(m.index + m[0].length))) continue;
-    add(m, clock(n, min));
+    // "6h" alone is the 24-hour clock's; "à 6h" and "6h30" are read as said.
+    add(m, marked || m[2] || part ? figures(m[1]!, min) : clock(n, min));
   }
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(?:noon|midi)(?:\\s+et\\s+(demie?|quart))?(?![\\p{L}\\p{N}-])', 'gu'))) add(m, m[1] ? (m[1] === 'quart' ? '12:15' : '12:30') : '12:00');
   for (const m of f.matchAll(new RegExp(NOT_WORD + '(?:midnight|minuit)' + END, 'gu'))) add(m, '00:00', true);
@@ -345,7 +357,7 @@ function takeDate(w: Work, today: DayKey): DayKey | null {
   if (tryRe(new RegExp(NOT_WORD + '(\\d{4})-(\\d{2})-(\\d{2})' + END, 'u'))) { const k = key(Number(m![1]), Number(m![2]), Number(m![3])); if (k) return k; w.undo(); }
   if (tryRe(new RegExp(NOT_WORD + PRE + '(?:the\\s+)?day\\s+after\\s+tomorrow' + END, 'u')) || tryRe(new RegExp(NOT_WORD + PRE + 'apres[- ]demain' + MORN + END, 'u'))) return addDays(today, 2);
   if (tryRe(new RegExp(NOT_WORD + PRE + '(?:tomorrow|tmrw|demain)' + MORN + END, 'u'))) return addDays(today, 1);
-  if (tryRe(new RegExp(NOT_WORD + PRE + "(?:today|aujourd'hui|tonight|ce\\s+soir|ce\\s+matin|cet\\s+apres-midi|this\\s+(?:morning|evening|afternoon))" + END, 'u'))) return today;
+  if (tryRe(new RegExp(NOT_WORD + PRE + "(?:today|aujourd'hui|tonight|ce\\s+soir|cette\\s+nuit|ce\\s+matin|cet\\s+apres-midi|this\\s+(?:morning|evening|afternoon))" + END, 'u'))) return today;
   if (tryRe(new RegExp(NOT_WORD + '(?:in|dans)\\s+(\\d+|' + Object.keys(COUNT_WORD).join('|') + ')\\s+(days?|jours?|weeks?|semaines?|months?|mois)' + END, 'u'))) {
     const n = COUNT_WORD[m![1]!] ?? Number(m![1]), u = m![2]!;
     // "Dans huit jours" is a week and "dans quinze jours" two, as French counts them.

@@ -41,6 +41,12 @@ export function isAllowedLink(url: string | null | undefined): boolean {
   return true;
 }
 
+/**
+ * A link that does something by itself when it is tapped, with no screen of its own to stop at: a shortcut can send, pay or delete.
+ * The person can put one on a card like any link. One that comes from an AI is never applied at once (`isLowRisk`): they see it first.
+ */
+export const runsByItself = (url: unknown): boolean => typeof url === 'string' && schemeOf(url) === 'shortcuts:';
+
 export interface Platform { ios: boolean; standalone: boolean; mobile: boolean }
 
 /** Just what detectPlatform reads, so this file also compiles where there is no DOM (the relay Worker). */

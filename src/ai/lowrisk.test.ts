@@ -38,6 +38,17 @@ describe('one low-risk change', () => {
     // a decision is a step too, but one that opens the review
     expect(low([{ op: 'task.create', set: { title: 'Choose a flat', kind: 'decision' } }])).toBe(false);
   });
+  it('is not a card whose link runs a shortcut by itself, unless the person wrote it', () => {
+    const add = (link: string) => [{ op: 'task.create', set: { title: 'Open the log', link } }];
+    expect(low(add('https://example.org/log'))).toBe(true);
+    expect(low(add('tel:+33123456789'))).toBe(true);
+    expect(low(add('shortcuts://run-shortcut?name=Log'))).toBe(false);
+    expect(low(add(' Shortcuts://x-callback-url/run-shortcut?name=Log'))).toBe(false);
+    const c = { ...cs(add('shortcuts://run-shortcut?name=Log')), by: 'me' as const };
+    expect(isLowRisk(c, planChanges(c, snap(), gen))).toBe(true);
+    // It is kept, and the review and the connector's diff show it whole.
+    expect(planChanges(cs(add('shortcuts://run-shortcut?name=Log')), snap(), gen).items[0]!.diffs).toContainEqual({ field: 'link', before: undefined, after: 'shortcuts://run-shortcut?name=Log' });
+  });
   it('says which changes came to nothing', () => {
     const c = cs([{ op: 'task.drop', id: 't1' }, { op: 'task.update', id: 'nope', set: { due: '2026-10-10' } }, { op: 'task.drop', id: 't3' }]);
     expect(planChanges(c, snap(), gen).skippedAt).toEqual([1, 2]);

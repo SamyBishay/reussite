@@ -160,10 +160,14 @@ function TurnOffSheet() {
   );
 }
 
-/** Delete everywhere also takes this device's calendar feed and notifications off the relay. Other devices' rows are out of reach and expire (DECISIONS). */
-async function leaveRelay() {
-  if (feedId.value) await feedOff();
+/**
+ * Delete everywhere also takes this device's calendar feed and notifications off the relay. Other devices' rows are out of reach and expire (DECISIONS).
+ * False when the calendar's address could not be deleted yet.
+ */
+async function leaveRelay(): Promise<boolean> {
+  const gone = feedId.value ? await feedOff() : true;
   if (pushOn.value) await disablePush();
+  return gone;
 }
 
 function DeleteSheet() {
@@ -171,7 +175,7 @@ function DeleteSheet() {
   const [err, setErr] = useState('');
   const word = t('syncDeleteWord');
   const go = async () => {
-    try { await deleteEverywhere(); await leaveRelay(); closeSheet(); toast(t('syncDeleted')); }
+    try { await deleteEverywhere(); const gone = await leaveRelay(); closeSheet(); toast(gone ? t('syncDeleted') : t('syncDeleted') + ' ' + t('feedOffLater')); }
     catch (e) { setErr(t('syncFailed', { code: e instanceof RelayError ? e.code : 'error' })); }
   };
   return (

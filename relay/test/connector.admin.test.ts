@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { b64uEncode } from '../../src/sync/bytes';
 import { openFromText } from '../../src/sync/crypto';
 import { generateKey } from '../../src/sync/keys';
-import { initialize, newApp, rpc, signIn, switchOn, tool } from './connector';
+import type { Env } from '../src/env';
+import { unwrap, wrap } from '../src/connector/wrap';
+import { initialize, maintain, newApp, rpc, signIn, switchOn, tool } from './connector';
 import { call, newSpace, push, url } from './helpers';
 
 const count = async (table: string, space: string) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE space = ?`).bind(space).first<{ n: number }>())!.n;
@@ -51,6 +53,20 @@ describe('switching on', () => {
     const devices = await app.client.devices();
     expect(devices.find(d => d.device === 'connector')?.name).toBe('Connector');
     expect((await call('GET', url(app.keys, '/connector'), app.keys)).body).toEqual({ on: true, lastUsed: null, url: 'https://relay.test/mcp' });
+  });
+
+  it('keeps the key alone, not the secret that writes to the space; a row from before loses it at the next upkeep', async () => {
+    const app = await newApp(), space = app.keys.spaceId, E = env as unknown as Env;
+    app.device.add('tasks', 't1', { title: 'x' });
+    await app.sync();
+    const { access } = await signIn((await switchOn(app)).body.code);
+    const k = b64uEncode(app.keys.encKeyRaw);
+    const stored = async () => unwrap(E, space, (await env.DB.prepare('SELECT wrapped FROM connector WHERE space = ?').bind(space).first<{ wrapped: string }>())!.wrapped);
+    expect(await stored()).toEqual({ k });
+    await env.DB.prepare('UPDATE connector SET wrapped = ?1, feed_dirty = 1 WHERE space = ?2').bind(await wrap(E, space, { k, a: app.keys.authSecret }), space).run();
+    expect(await maintain(space)).toHaveLength(1);
+    expect(await stored()).toEqual({ k });
+    expect((await tool(access, 'today')).isError).toBe(false);
   });
 
   it('works for a space with nothing in it yet, and again (a fresh code each time)', async () => {
@@ -143,6 +159,20 @@ describe('switching off', () => {
     await app.client.deleteSpace();
     for (const t of ['connector', 'connector_codes', 'connector_pending', 'connector_undo']) expect(await count(t, app.keys.spaceId)).toBe(0);
     expect((await rpc(access, 'tools/list')).status).toBe(401);
+  });
+});
+
+describe('Delete everywhere', () => {
+  it('deletes the deck and the key even when the sign-ins cannot be reached (KV is out of writes for the day)', async () => {
+    const app = await newApp(), space = app.keys.spaceId;
+    app.device.add('tasks', 't1', { title: 'x' });
+    await app.sync();
+    const { access } = await signIn((await switchOn(app)).body.code);
+    const broken = new Proxy(env.OAUTH_KV as object, { get: () => async () => { throw new Error('KV: daily limit'); } });
+    expect((await call('DELETE', url(app.keys), app.keys, { env: { OAUTH_KV: broken as never, OAUTH_PROVIDER: undefined } })).status).toBe(200);
+    for (const table of ['batches', 'connector', 'connector_codes', 'devices']) expect([table, await count(table, space)]).toEqual([table, 0]);
+    // The sign-in is still in KV, and opens nothing.
+    expect((await rpc(access, 'tools/list')).status).not.toBe(200);
   });
 });
 

@@ -11,7 +11,7 @@ import { importEncKey } from '../../../src/sync/keys';
 import type { Env } from '../env';
 import { refreshFeed } from './feed';
 import { compact, COMPACT_TAIL, loadCold, loadSpace, needsCold } from './space';
-import { unwrap } from './wrap';
+import { unwrap, wrap } from './wrap';
 
 /** The cron expression in wrangler.jsonc that runs this; any other one is the push tick (src/index.ts). */
 export const MAINTAIN_CRON = '*/5 * * * *';
@@ -43,7 +43,10 @@ export async function runMaintenance(env: Env, now = Date.now()): Promise<Mainta
   // Before the work: a run that dies from here on still sends this space to the back of the line.
   await env.DB.prepare('UPDATE connector SET last_maintained = ?1 WHERE space = ?2').bind(now, p.space).run();
 
-  const keys = { spaceId: p.space, encKey: await importEncKey(b64uDecode((await unwrap(env, p.space, p.wrapped)).k)) };
+  const { k, a } = await unwrap(env, p.space, p.wrapped);
+  // A row from when the auth secret was kept beside the key: the connector never used it, so it goes.
+  if (a !== undefined) await env.DB.prepare('UPDATE connector SET wrapped = ?3 WHERE space = ?1 AND wrapped = ?2').bind(p.space, p.wrapped, await wrap(env, p.space, { k })).run();
+  const keys = { spaceId: p.space, encKey: await importEncKey(b64uDecode(k)) };
   // No cache in either direction: this runs in an isolate of its own, and a copy it left would be one more thing to keep right.
   const s = await loadSpace(env, p.space, keys, { wall: p.wall, counter: p.counter }, null);
   if (s.newer) return { space: p.space, job: null, done: false }; // a newer app than this relay understands: touch nothing

@@ -391,6 +391,7 @@ export const frAi: Partial<Strings> = {
   feedRegenerated: 'Nouvelle adresse créée.',
   feedRefresh: 'Votre appli de calendrier décide à quelle fréquence elle actualise le flux (Google Agenda peut mettre des heures) : ne comptez pas dessus pour les rappels. Les rappels viennent des notifications.',
   feedUploadFailed: 'Impossible de joindre le relais. Nouvel essai bientôt.',
+  feedOffLater: 'L’adresse du calendrier marche encore : le relais n’a pas répondu. Réussite la supprimera à la prochaine ouverture.',
   feedCopyBlocked: 'La copie a été bloquée ici. Sélectionnez l’adresse et copiez-la à la main.',
   feedTooBig: 'Le flux est trop gros pour être envoyé.',
   notifySection: 'Notifications',

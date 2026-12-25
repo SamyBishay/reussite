@@ -4,7 +4,8 @@
 import { b64uDecode, b64uEncode, concat, fromUtf8, utf8 } from '../../../src/sync/bytes';
 import type { Env } from '../env';
 
-export interface Wrapped { k: string; a: string }
+/** `k`: the space's key. `a`: the space's auth secret, kept beside it until 2026-12-25 and never used; maintain.ts takes it out of the rows from before. */
+export interface Wrapped { k: string; a?: string }
 
 const cache = new Map<string, Promise<{ aes: CryptoKey; hmac: CryptoKey }>>();
 

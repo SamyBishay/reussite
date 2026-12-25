@@ -26,7 +26,7 @@ function Feed() {
     <div data-testid="calendar-feed">
       <label class="tog">
         <input type="checkbox" checked={on} disabled={(!base && !on) || feedBusy.value} data-testid="feed-switch"
-          onChange={e => { setAsk(false); void ((e.target as HTMLInputElement).checked ? feedOn() : feedOff()); }} /> {t('feedSwitch')}
+          onChange={e => { setAsk(false); void ((e.target as HTMLInputElement).checked ? feedOn() : feedOff().then(gone => { if (!gone) toast(t('feedOffLater')); })); }} /> {t('feedSwitch')}
       </label>
       {!on && <p class="hint">{base ? t('feedIntro') : t('feedNoRelay')}</p>}
       {on && (

@@ -53,7 +53,6 @@ async function switchOn(req: Request, env: Env, space: string): Promise<Response
   }
   const gate = await ipGate(req, env);
   if (gate) return gate;
-  const bearer = /^Bearer ([A-Za-z0-9_-]{20,64})$/.exec(req.headers.get('Authorization') ?? '')?.[1];
   const auth = await authorize(req, env, space, { create: true });
   if (!auth.ok) return auth.res;
   if (!wrapKeyReady(env)) return fail('connector_unavailable', 503); // the secret isn't set: store nothing
@@ -61,7 +60,7 @@ async function switchOn(req: Request, env: Env, space: string): Promise<Response
   if (!(await keyFits(env, space, raw))) return fail('wrong_key', 409);
 
   const now = Date.now();
-  const wrapped = await wrap(env, space, { k: key, a: bearer! });
+  const wrapped = await wrap(env, space, { k: key });
   const label = await sealToText({ spaceId: space, encKey: await importEncKey(raw) }, { name: CONNECTOR_NAME });
   await env.DB.batch([
     // A new activation, unless it is already on: then the key is renewed and the grants stay.

@@ -197,14 +197,18 @@ export async function regenerateFeed(): Promise<void> {
   if (fid && secret) await retire({ fid, secret });
 }
 
-/** Switch the calendar off, on every device: the feed is deleted from the relay. */
-export async function feedOff(): Promise<void> {
+/**
+ * Switch the calendar off, on every device: the feed is deleted from the relay. False when the relay could not be told: the address
+ * still answers with the last text it was given, and every start of the app tries again (`forget`).
+ */
+export async function feedOff(): Promise<boolean> {
   feedId.value = null; feedError.value = null; // the switch answers at once
   const fid = await getLocal<string>(db, K.id), secret = await getLocal<string>(db, K.secret);
   await setLocal(db, K.on, false); await setLocal(db, K.id, ''); await setLocal(db, K.secret, ''); await setLocal(db, K.hash, '');
   await settled(); // no upload starts now; the one under way finishes before the delete
   await saveSettings({ feedShared: 'off' });
   if (fid && secret) await retire({ fid, secret });
+  return !(await getLocal<Old[]>(db, K.old))?.length;
 }
 
 let started = false;

@@ -55,14 +55,14 @@ describe('the feed text', () => {
         task('wa', { title: 'Open WhatsApp and answer your messages', template: true, weekdays: [1, 2, 3, 4, 5, 6, 7], at: '20:00', dur: 20, status: 'dropped' }),
         choir({ status: 'done' }),
         task('prep', { title: 'Prepare the guest room', at: '22:30', due: '2026-10-25', status: 'dropped' }),
-        task('arrive', { title: 'Farid arrives', at: '09:00', due: '2026-10-26', status: 'done' }),
+        task('arrive', { title: 'Robin arrives', at: '09:00', due: '2026-10-26', status: 'done' }),
         task('gym', { title: 'Gym', template: true, weekdays: [3], at: '07:00' }),
         task('gym-c', { title: 'Gym', from: 'gym', at: '07:00', due: '2026-10-21', status: 'dropped' }),
         task('nour', { title: 'Go out with Nour', at: '20:00', due: '2026-10-28', dur: 120 }),
       ],
     });
     const t = feedText(w, agendaSettings(), '2026-10-20', 'labels', itr, 0);
-    expect(t).not.toMatch(/WhatsApp|Choir|guest room|Farid/);
+    expect(t).not.toMatch(/WhatsApp|Choir|guest room|Robin/);
     expect(t).toContain('UID:fixed:nour:2026-10-28@');
     expect(t).not.toContain('UID:fixed:gym:2026-10-21@'); // the dropped copy takes that day's event away
     expect(t).toContain('UID:fixed:gym:2026-10-28@');
@@ -134,6 +134,23 @@ describe('uploading', () => {
     const m = calls.length;
     await uploadFeed();
     expect(calls.length).toBe(m);
+  });
+
+  it('says so when the relay could not delete the address, and deletes it at the next chance', async () => {
+    await feedOn();
+    const cur = feedId.value!, deletes = () => calls.filter(c => c.method === 'DELETE' && c.url.endsWith(cur)).length;
+    const online = globalThis.fetch;
+    vi.stubGlobal('fetch', async () => { throw new TypeError('offline'); });
+    expect(await feedOff()).toBe(false);
+    expect(feedId.value).toBeNull(); // off here all the same
+    vi.stubGlobal('fetch', online);
+    expect(deletes()).toBe(0);
+    await uploadFeed(); // what every start does
+    expect(deletes()).toBe(1);
+    await uploadFeed();
+    expect(deletes()).toBe(1);
+    await feedOn();
+    expect(await feedOff()).toBe(true);
   });
 
   it('writes an unchanged feed again after a week, so the relay never forgets one in use', async () => {

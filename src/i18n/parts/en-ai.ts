@@ -305,6 +305,7 @@ export const enAi = {
   feedDetailWarn: 'What the feed says is not end-to-end encrypted: the relay stores it as plain text and whoever runs it can read it.',
   feedRefresh: 'Your calendar app decides how often it refreshes the feed (Google Calendar can take hours), so do not count on it for reminders. Reminders come from notifications.',
   feedUploadFailed: 'Could not reach the relay. It will try again.',
+  feedOffLater: 'The calendar address still works: the relay could not be reached. Réussite deletes it the next time you open it.',
   feedCopyBlocked: 'Copy was blocked here. Select the address and copy it by hand.',
   feedTooBig: 'The feed is too big to upload.',
   // Settings → Notifications (phase 3b step 3)

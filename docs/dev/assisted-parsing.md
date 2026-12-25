@@ -15,7 +15,7 @@ The relay stores and logs none of the text. Cloudflare says that it keeps no inp
 
 ## Cost and limits
 
-The free plan gives 10,000 neurons per UTC day, then answers with an error ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), read 22 December 2026). On Workers Paid, more is billed: the relay's own stop at 9,000 is what holds the cost at nothing. A note of the benchmark takes about 7 neurons, so a day holds about 1,250. `capture_use` has the day's counts:
+The free plan gives 10,000 neurons per UTC day, then answers with an error ([pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), read 22 December 2026). On Workers Paid, more is billed: the relay's own stop at 9,000 is what holds the cost at nothing. A note of the benchmark takes about 7 neurons, so a day holds about 1,250. `capture_use` has the day's total:
 
 `npx wrangler d1 execute prod-d1 --remote --command "SELECT day, n FROM capture_use WHERE key = 'all'"`
 
@@ -26,7 +26,7 @@ The free plan gives 10,000 neurons per UTC day, then answers with an error ([pri
 | One address, a minute | 10 requests | `RATE_CAPTURE_IP_PER_MIN` |
 | One request | 4,000 characters, 80 cards | `src/ai/capture.ts` |
 
-There are no accounts, so someone determined can use up a day's allowance. They cannot make a bill. An address is counted by a keyed hash that changes every day and is deleted the next.
+There are no accounts, so someone determined can use up a day's allowance. They cannot make a bill. An address is counted like everywhere else on the relay ([sync.md](sync.md#relay-endpoints), "How the limits count"): by a keyed hash that changes every day and is deleted when the day is over. A request over the limit writes nothing.
 
 ## Quality
 

@@ -49,8 +49,9 @@
   // equal MAINTAIN_CRON in src/connector/maintain.ts: index.ts tells the two apart by it.
   "triggers": { "crons": ["* * * * *", "*/5 * * * *"] },
   // Workers logs and invocation metrics (dashboard: Workers & Pages, the Worker, Observability), so a request that the
-  // free plan kills for CPU (error 1102) can be seen. Nothing personal is logged: no code in the relay prints a list,
-  // a title, a key or a token (the only logs are error names; docs/dev/infra.md). Sampling 1 keeps every invocation.
+  // free plan kills for CPU (error 1102) can be seen. The relay itself prints nothing personal: no list, title, key or
+  // token (only error names). But Cloudflare keeps a line for every invocation (sampling 1) with the request's address and
+  // headers, for up to 7 days: a calendar's address, which is a secret, and the caller's IP. docs/dev/infra.md says how to stop that.
   "observability": { "enabled": true, "head_sampling_rate": 1 }
   // Secrets, set with `wrangler secret put` (never in this file). Locally: relay/.dev.vars (see .dev.vars.example).
   //   CONNECTOR_WRAP_KEY  base64 of 32 random bytes; wraps the space keys the connector holds.

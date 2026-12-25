@@ -150,3 +150,9 @@ test.describe('assisted capture', () => {
     await expect(page.getByTestId('capture')).toHaveCount(0);
   });
 });
+
+test('the relay of these tests has no AI: no run reaches Cloudflare', async ({ request }) => {
+  // `--local` (playwright.config.ts) was lost between two npm scripts until 25 December 2026: every run opened a session on the account signed in here, and none could start without one.
+  const r = await request.post('http://localhost:8787/v1/capture?hands', { headers: { Origin: 'http://localhost:4174' }, data: { text: 'buy milk', day: '2026-11-14', now: '10:00' } });
+  expect(r.status(), 'the real model answers 200').toBe(502);
+});

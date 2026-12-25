@@ -237,6 +237,12 @@ export async function addCard(page: Page, title: string) {
   await expect(page.getByTestId('sheet')).toBeHidden();
 }
 
+/** The same on Today, once the card is Start here, for a test that goes on with "the first card": the sheet closes before the card is written, so for a moment the first card is still another one. */
+export async function addFirstCard(page: Page, title: string) {
+  await addCard(page, title);
+  await expect(page.getByTestId('first')).toContainText(title);
+}
+
 /**
  * Plan this trip, from a stay in Settings. This restores one place and one upcoming stay on top of what the app holds (a backup merges), then opens
  * the trip sheet. The button shows only with a cloud AI (a key on this device, or the connector), so set one up first.

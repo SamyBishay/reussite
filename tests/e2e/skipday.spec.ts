@@ -1,7 +1,7 @@
 // One day of a weekly series called off (2026-11-16): the series' sheet has "Skip <date>" for the next day it comes on. That day's card
 // is dropped and is not placed again; the series goes on. The connector's side (task.drop with a day) is relay/test/connector.standing.test.ts.
 import { test, expect, type Page } from '@playwright/test';
-import { morningClock, importSample, expandSheet, addCard, noSideways } from './helpers';
+import { morningClock, importSample, expandSheet, addFirstCard, noSideways } from './helpers';
 
 const sheet = (page: Page) => page.getByTestId('sheet');
 const todayName = () => {
@@ -14,7 +14,7 @@ test('Skip on a series calls off its next day only: the card leaves today and is
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await morningClock(page);
   await importSample(page);
-  await addCard(page, 'Choir, Hill House 602');
+  await addFirstCard(page, 'Choir, Hill House 602');
   const id = (await page.getByTestId('first').getAttribute('data-task'))!;
   await page.getByTestId('first').locator('p.t').click();
   await sheet(page).getByTestId('task-more').locator('summary').click();

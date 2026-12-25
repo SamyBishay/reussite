@@ -189,6 +189,7 @@ export const frSteps: Partial<Strings> = {
   // phase 1: check-in
   ciStep: 'Point du matin · {n} sur {of}',
   ciCarriedTitle: 'Restées ouvertes hier',
+  ciCarriedTitleEarlier: 'Restées ouvertes les jours passés',
   ciCarriedHint: 'Une à la fois. Rien ne bouge tant que vous n’avez pas choisi.',
   ciMissedTitle: 'Les rendez-vous passés',
   carryAnotherDay: 'Un autre jour',

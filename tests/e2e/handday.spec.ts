@@ -102,6 +102,30 @@ test.describe('a new install, which deals on one screen', () => {
   });
 });
 
+test('a card typed for a day that was skipped is asked about when the person is back, with its day (320×568, the longer French)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await start(page);
+  await setLanguage(page, 'fr');
+  await goTab(page, 'home');
+  await say(page, W.fr.bread); // for Sunday 15 November
+  await expect(page.getByTestId('time-hand')).toBeVisible();
+  await page.clock.setFixedTime(new Date(2026, 10, 18, 10)); // Wednesday: Sunday was not yesterday
+  await page.reload();
+  await goTab(page, 'today');
+  await page.getByTestId('attention-toggle').click();
+  await expect(page.getByTestId('carry-card')).toContainText('Des cartes des jours passés sont encore ouvertes');
+  await noSideways(page, 'the line on Today');
+  await page.getByTestId('carry-open').click();
+  await expect(page.getByTestId('carried-sheet')).toContainText('Restées ouvertes les jours passés');
+  await expect(page.getByTestId('carried-card')).toContainText(W.fr.title);
+  await expect(page.getByTestId('carried-from')).toHaveText(/^Dans la main dim\. 15 nov\.$/);
+  await noSideways(page, 'the card to decide');
+  await page.getByTestId('carried-today').click();
+  await expect.poll(() => hand(page, '2026-11-18')).toEqual([W.fr.title]);
+  expect(await hand(page, TOMORROW)).toEqual([]);
+  await expect(page.getByTestId('carry-card')).toHaveCount(0);
+});
+
 test('Undo takes back the card and its place in the hand', async ({ page }) => {
   await start(page);
   await say(page, 'buy bread tomorrow');

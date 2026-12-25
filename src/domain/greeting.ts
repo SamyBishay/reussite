@@ -7,16 +7,12 @@
 //    day, a set of mottos (festina lente and its kin, 13 Dec) and a few for the hour. It says nothing about the day and asks for nothing. It is drawn at random; a greeting is not repeated within a day while
 //    another is eligible, and it works without an AI: the line stays the same with an AI on.
 
-import type { DayKey } from './dates';
-import type { Exchange, Task } from '../data/schema';
-import { putInHand } from './hands';
-
 export interface GreetingInput {
   /** Today's list was closed. */
   closed: boolean;
   /** How many steps today's list holds. */
   planned: number;
-  /** The hand was dealt: by a flow, or card by card somewhere else than Home's box (`fromTheBox`). */
+  /** The hand was dealt: by a flow, or card by card somewhere else than Home's box (`fromTheBox`, hands.ts). */
   dealt: boolean;
   /** A timer is running (a step, or a fixed-time item being timed). */
   running: boolean;
@@ -35,26 +31,6 @@ export function greeting(i: GreetingInput): Greeting | null {
   if (i.closed || i.running) return null;
   if (!i.planned || !i.dealt) return { kind: 'plan' };
   return i.hasFirst ? null : { kind: 'allDone' };
-}
-
-/** This many cards of the deck put in a hand at once is a hand dealt (Deal the day asks for three), as when an AI asked on Home deals it. */
-const A_DEAL = 3;
-/**
- * The cards of day `k`'s hand that Home's box put there: a card typed for the day, an appointment typed on it, a card moved to it. Read from the
- * Undo records of its exchanges. A hand that holds nothing else has not been dealt, so Plan the day stays.
- */
-export function fromTheBox(exchanges: Iterable<Pick<Exchange, 'src' | 'changes' | 'undo' | 'undone'>>, k: DayKey, card: (id: string) => Pick<Task, 'at' | 'due'> | undefined): Set<string> {
-  const out = new Set<string>();
-  for (const ex of exchanges) {
-    if (ex.src !== 'home') continue;
-    for (const docs of ex.changes.filter(cs => !ex.undone.includes(cs)).map(cs => ex.undo[cs] ?? [])) {
-      const made = new Set(docs.filter(d => d.c === 'tasks' && d.created).map(d => d.id));
-      for (const id of made) if (card(id)?.at && card(id)?.due === k) out.add(id);
-      const put = putInHand(docs.find(d => d.c === 'days' && d.id === k)), picked = put.filter(id => !made.has(id));
-      for (const id of put) if (made.has(id) || picked.length < A_DEAL) out.add(id);
-    }
-  }
-  return out;
 }
 
 // ---------- the line ----------

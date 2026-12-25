@@ -202,6 +202,7 @@ export const enSteps = {
   // phase 1: check-in
   ciStep: 'Check-in · {n} of {of}',
   ciCarriedTitle: 'Left open yesterday',
+  ciCarriedTitleEarlier: 'Left open on earlier days',
   ciCarriedHint: 'One at a time. Nothing moves until you choose.',
   ciMissedTitle: 'Appointments that have passed',
   carryAnotherDay: 'Another day',

@@ -1,6 +1,9 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createDoc, db, days, exchanges, sessions, settings, start, tasks, update } from './store';
+import { clockNow, createDoc, db, days, exchanges, sessions, settings, start, tasks, today, update } from './store';
+import { carriedOn, skippedOpen } from './model';
+import { planOn } from './actions';
+import { addDays } from '../domain/dates';
 import { withDefaults } from '../data/settings';
 import { setKey } from '../ai/ask';
 import { setLocal } from '../data/db';
@@ -322,6 +325,35 @@ describe('Undo long after', () => {
     await settle();
     expect(tasks.value.get('s1')).toMatchObject({ status: 'open', started: null });
     expect([...sessions.value.values()]).toHaveLength(1);
+  });
+});
+
+describe('a card typed for a day that was skipped', () => {
+  it('is asked about when the person is back, until it is answered or undone; one planned by hand is asked about the next day only', async () => {
+    const left = () => carriedOn().map(id => tasks.value.get(id)!.title).sort();
+    const go = (iso: string) => { vi.setSystemTime(new Date(iso)); clockNow.value = Date.now(); };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      go('2030-02-04T10:00:00Z');
+      await step('mine', 'Planned by hand');
+      await planOn('mine', '2030-02-05');
+      await submitHome('buy bread tomorrow');
+      await submitHome('post the letter in two days');
+      go('2030-02-04T12:00:00Z'); // later: an exchange of its own
+      await submitHome('water the ferns in two days');
+      await settle();
+      go('2030-02-06T10:00:00Z'); // the day after the first: yesterday's cards, as ever
+      expect(left()).toEqual(['Buy bread', 'Planned by hand']);
+      expect(skippedOpen()).toEqual([]);
+      go('2030-02-10T10:00:00Z');
+      expect(left()).toEqual(['Buy bread', 'Post the letter', 'Water the ferns']);
+      await planOn([...tasks.value.values()].find(x => x.title === 'Buy bread')!.id, '2030-02-12'); // Another day
+      await undoExchange([...exchanges.value.values()].find(x => x.text.startsWith('water'))!.id);
+      await settle();
+      expect(left()).toEqual(['Post the letter']);
+      go('2030-03-10T10:00:00Z'); // two weeks at most, as for a passed appointment
+      expect(left()).toEqual([]);
+    } finally { vi.useRealTimers(); clockNow.value = Date.now(); }
   });
 });
 

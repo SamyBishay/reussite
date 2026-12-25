@@ -9,7 +9,7 @@ import { suitsLine, dismissSuitsLine } from '../app/onboarding';
 import { SUIT_ORDER } from '../data/settings';
 import { decisionsToCheck, carriedOn, greetingNow, appointmentsToAsk } from '../app/model';
 import { reviewDue, ReviewBanner } from '../app/ReviewBanner';
-import { openCarried, MissedCard } from '../app/CarryUi';
+import { carryText, openCarried, MissedCard } from '../app/CarryUi';
 import { KeyCard } from '../app/SyncSettings';
 import { syncOn, keySaved } from '../app/sync';
 import { openCheckin } from '../flows/checkin';
@@ -40,7 +40,7 @@ export function entries(): Entry[] {
   if (still) add('still:' + still.id, <StillBanner />);
   if (syncOn.value && !keySaved.value) add('key', <KeyCard />);
   for (const dc of decisionsToCheck(k)) add('decision:' + dc.id, <div class="banner" data-testid="decision-check"><p>{t('checkDecision', { title: dc.title })}</p><button class="btn small" type="button" onClick={() => openDecisionPage(dc.id, true)}>{t('checkNow')}</button></div>);
-  if (carriedOn(k).length) add('carry:' + k, <div class="banner" data-testid="carry-nudge"><p>{t('carryText')}</p><button class="btn small" type="button" onClick={openCarried}>{t('carryButton')}</button></div>);
+  if (carriedOn(k).length) add('carry:' + k, <div class="banner" data-testid="carry-nudge"><p>{carryText()}</p><button class="btn small" type="button" onClick={openCarried}>{t('carryButton')}</button></div>);
   const missed = appointmentsToAsk()[0];
   if (missed) add('missed:' + missed.id, <MissedCard key={missed.id} id={missed.id} on={missed.day} onNext={() => {}} />);
   if (reviewDue(k)) add('review:' + k, <ReviewBanner day={k} />);

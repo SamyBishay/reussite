@@ -3,7 +3,7 @@
 import type { Day, Decision, MemoryNote, Place, Project, Session, Stay, Task } from '../data/schema';
 import type { Point } from './estimates';
 import { SOURCE_WEIGHT } from './estimates';
-import type { DayKey } from './dates';
+import { addDays, type DayKey } from './dates';
 import { quadrant, type Quadrant } from './tasks';
 import { onPage, type PlaceMap } from './places';
 import { readSlot } from './slots';
@@ -145,6 +145,15 @@ export const yesterdayOpen = (d: Pick<Data, 'days' | 'tasks'>, k: DayKey, prev: 
   const plan = rawPlan(d.days, k);
   return rawPlan(d.days, prev).filter(id => isOpen(d.tasks.get(id)) && !plan.includes(id) && ownerDay(d, id) === prev && !((readSlot(d.tasks.get(id)!.slot)?.day ?? '') > k));
 };
+
+/**
+ * The cards Home's box put in the hand of a day before yesterday (`typed`: `fromTheBox`, hands.ts), still open and in no later hand, each with that
+ * day, the oldest first. A day said on Home was a deadline until 25 December 2026, in sight until it was answered. A hand is only asked about the
+ * next day, so without this a day away from the app would lose the card.
+ */
+export const typedOpen = (d: Pick<Data, 'days' | 'tasks'>, k: DayKey, typed: ReadonlyMap<DayKey, ReadonlySet<string>>): { id: string; day: DayKey }[] =>
+  [...typed].filter(([day]) => day < addDays(k, -1)).sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([day, ids]) => yesterdayOpen(d, k, day).filter(id => ids.has(id)).map(id => ({ id, day })));
 
 /** Decisions whose check date has come. */
 export const decisionsToCheck = (decisions: Iterable<WithId<Decision>>, k: DayKey) => [...decisions].filter(d => d.status === 'decided' && d.reviewOn && d.reviewOn <= k);

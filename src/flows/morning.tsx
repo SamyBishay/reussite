@@ -2,11 +2,12 @@
 // turn is a proposal in five sections worded and ranked by the AI from the candidates of `proposeDay` (src/domain/propose.ts); each item is
 // kept, swapped or skipped with a tap; a short exchange adjusts it; it ends in one change-set on the existing review screen. The ritual
 // (src/flows/checkin.tsx) is one tap away and unchanged.
-import { SlotBefore } from '../app/SlotUi';
+import { SlotBefore, deadlineWhen } from '../app/SlotUi';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { today, projects, here, settings } from '../app/store';
 import { placeName } from '../app/sheets';
-import { T, proposalFor, rawPlan, personal, planEst } from '../app/model';
+import { T, proposalFor, rawPlan, personal, planEst, handDay } from '../app/model';
+import { addDays } from '../domain/dates';
 import { dayPatch, planDaySlots } from '../app/actions';
 import { recordPlanning } from '../app/home';
 import { openSheet, closeSheet } from '../app/sheet';
@@ -114,6 +115,7 @@ function Morning() {
   };
 
   const row = (it: DraftItem, section: Section) => {
+    const from = it.why === 'carried' && it.id ? handDay(it.id) : undefined, skipped = from && from < addDays(k, -1);
     const why = it.why ? WHY[it.why] : null;
     const tk = it.id ? T(it.id) : undefined;
     const options = !it.locked && !it.skipped ? swapOptions(draft!, section, it, p) : [];
@@ -127,7 +129,7 @@ function Morning() {
             <Title s={it.why === 'fixed' && tk?.at ? withTime(title(it), tk.at) : title(it)} />
             {it.step && <> <span class="tag" data-testid="morning-new">{t('mornNew')}</span></>}
           </p>
-          <p class="meta">{[why ? t(why) : '', it.why === 'check' ? t('mornCheckQ') : estOf(it)].filter(Boolean).join(' · ')}</p>
+          <p class="meta">{[skipped ? t('hand') + ' ' + deadlineWhen(from) : why ? t(why) : '', it.why === 'check' ? t('mornCheckQ') : estOf(it)].filter(Boolean).join(' · ')}</p>
           {tk && !it.skipped && <SlotBefore tk={tk} still />}
           {it.line && !it.skipped && <p class="hint morn-line" data-testid="morning-line">{it.line}</p>}
           {picking && (

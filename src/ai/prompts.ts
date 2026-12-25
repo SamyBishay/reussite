@@ -22,7 +22,7 @@ const STEP_JSON = '{"title": "...", "starter": "...", "est": 15}';
 // ---------- 2. Deal the day ----------
 export function planPrompt(inp: PlanInput, rule: Plan, fixed: { title: string; at: string; dur: number }[]): P {
   const system = systemPrompt(`Improve today's hand, which fixed rules dealt. You may reorder it, pick between candidates, write first moves ("starters") for cards that lack one, and split a card that is too big into smaller cards.
-Keep the rules, or your hand is thrown away: at most ${inp.maxWorkSteps} work cards (cards carried from yesterday may go past it by one); exactly one Protect card (role "protect", a Q2 card) when there is one to pick; exactly one standing obligation (role "obligation", only from the obligations listed); carried cards keep role "carried"; use only the ids you are given.
+Keep the rules, or your hand is thrown away: at most ${inp.maxWorkSteps} work cards (cards carried over may go past it by one); exactly one Protect card (role "protect", a Q2 card) when there is one to pick; exactly one standing obligation (role "obligation", only from the obligations listed); carried cards keep role "carried"; use only the ids you are given.
 ${STEP_RULES}
 Reply with JSON only:
 {"plan": [{"id": "...", "role": "carried|now|protect|quick|obligation|optional", "at": "HH:MM (obligation only)"}], "starters": [{"id": "...", "starter": "..."}], "split": [{"id": "...", "steps": [${STEP_JSON}]}], "note": "one or two sentences: what you changed and why"}
@@ -37,7 +37,7 @@ Reply with JSON only:
   const memo = memoryFor('', ids.map(id => T(id)).filter(x => !!x).map(x => x!));
   const user = join([
     header(), shape,
-    `Carried from yesterday: ${inp.carried.map(s => s.id).join(', ') || '(none)'}`,
+    `Carried over: ${inp.carried.map(s => s.id).join(', ') || '(none)'}`,
     STEP_HEADER + '\n' + stepLines(ids.map(id => ({ id }))),
     inp.obligations.length && 'Standing obligations (id | title | last done):\n' + inp.obligations.slice(0, 10).map(o => `${o.id} | ${one(T(o.id)?.title ?? '')} | ${o.lastDone ?? 'never'}`).join('\n'),
     'The hand the rules dealt (id | role | title):\n' + ruleLines,

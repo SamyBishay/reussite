@@ -16,6 +16,7 @@
 - “Call the garage and ask for the price” is one card, and a dictated “Brunch at 11. Buy a mat. I need to answer Tom.” is three: Home's box cuts at full stops and at “and I need to”, and keeps together what belongs together.
 - Home's box understands “the photos are pushed to wednesday” and “I'm done with the photos” about a card you have, and “when I'm in Lyon I need to…” is a card, not a question.
 - A day you type on Home is now a day to do the card, not a deadline: “buy bread tomorrow” goes in tomorrow's hand. For a deadline, say “by friday”, “before monday” or “due friday” (“avant vendredi”, “pour lundi”, “à rendre vendredi”). The line under Home says “In hand tomorrow”; tap it to move the card or make the day a deadline. “Move the photos to monday” puts them in Monday's hand. **Split into cards** does the same.
+- If you were away on a day you had typed a card for, Réussite asks about it when you are back, with the day it was for, for two weeks. Before, only yesterday's cards were asked about.
 - **Deal the day** stays behind the bell when the only cards in today's hand are the ones you typed on Home.
 - **Undo** takes a card back out of a day's hand even when you have added others to that day since.
 - A pasted line with thousands of spaces no longer freezes Home's box.

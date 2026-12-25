@@ -72,6 +72,7 @@ export const enCore = {
   allDone: 'Every card in today’s hand is played.',
   addOneOrClose: 'Add one more, or close the day.',
   carryText: 'Some cards from yesterday are still open. Nothing moves until you say.',
+  carryTextEarlier: 'Some cards from earlier days are still open. Nothing moves until you say.',
   carryButton: 'Decide them one at a time',
   start: 'Start',
   add: 'Add',

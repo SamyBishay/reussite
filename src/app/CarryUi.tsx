@@ -4,9 +4,9 @@
 // The ritual (src/flows/checkin.tsx) and the stand-alone sheet ("Decide them one at a time", from Today and the bell) share these.
 import { useEffect, useState } from 'preact/hooks';
 import { today, clockNow, toast, settings } from './store';
-import { T, isOpen, carriedOn, appointmentsToAsk, clockNow3, dayZone, timeOnDay, type T as Tk } from './model';
+import { T, isOpen, carriedOn, skippedOpen, handDay, appointmentsToAsk, clockNow3, dayZone, timeOnDay, type T as Tk } from './model';
 import { carry, planOn, shelve, droppedLine, finishTask, missAppointment, setSlot, patchTask } from './actions';
-import { openSlot, slotText } from './SlotUi';
+import { deadlineWhen, openSlot, slotText } from './SlotUi';
 import type { Slot } from '../data/schema';
 import { openSheet, closeSheet } from './sheet';
 import { Title, Meta } from './ui';
@@ -22,15 +22,21 @@ const DAYS_AHEAD = 6;
 const dayLabel = (k: string) => fmtDate(k, { weekday: 'short', day: 'numeric' });
 const DONE_MINUTES = [5, 15, 30, 60];
 
-/** One open step from yesterday and what to do with it. `release` false keeps it on yesterday's list too (the check-in writes the day's list itself). */
+/** What the screens that ask say: yesterday, or an earlier day when a card typed for a skipped one is among them. */
+export const carryText = () => t(skippedOpen().length ? 'carryTextEarlier' : 'carryText');
+export const carriedTitle = () => t(skippedOpen().length ? 'ciCarriedTitleEarlier' : 'ciCarriedTitle');
+
+/** One open step from yesterday, or from the skipped day it was typed for, and what to do with it. `release` false keeps it on that day's list too (the check-in writes the day's list itself). */
 export function CarriedCard({ tk, k, release, onNext }: { tk: Tk; k: string; release: boolean; onNext: () => void }) {
   const [mode, setMode] = useState<'ask' | 'day' | 'done'>('ask');
-  const heavy = (tk.carried || 0) >= 2;
+  const heavy = (tk.carried || 0) >= 2, y = addDays(k, -1);
+  const [its] = useState(() => { const d = handDay(tk.id); return d && d < y ? d : y; });
   const answer = async (f: () => Promise<unknown> | void) => { await f(); onNext(); };
   return (
     <div class="carrycard" data-testid="carried-card">
       <p class="t"><Title s={tk.title} /></p>
       <p class="meta"><Meta tk={tk} /></p>
+      {its < y && <p class="hint" data-testid="carried-from"><b>{t('hand')}</b> {deadlineWhen(its)}</p>}
       {heavy && <p class="hint" data-testid="carried-heavy">{t('ciHeavyHint')}</p>}
       {mode === 'ask' && (
         <>
@@ -50,7 +56,7 @@ export function CarriedCard({ tk, k, release, onNext }: { tk: Tk; k: string; rel
         <>
           <p class="hint">{t('carryWhichDay')}</p>
           <DayChips from={k} testid="carried-days" onPick={d => void answer(async () => { await planOn(tk.id, d); toast(t('plannedOn', { date: fmtDate(d) })); })}>
-            <button type="button" data-testid="carried-nodate" onClick={() => void answer(async () => { await shelve(tk.id, addDays(k, -1)); toast(t('carryShelved')); })}>{t('pickClear')}</button>
+            <button type="button" data-testid="carried-nodate" onClick={() => void answer(async () => { await shelve(tk.id, its); toast(t('carryShelved')); })}>{t('pickClear')}</button>
           </DayChips>
           <div class="go quiet"><button class="btn ghost small" type="button" onClick={() => setMode('ask')}>{t('cancel')}</button></div>
         </>
@@ -59,8 +65,8 @@ export function CarriedCard({ tk, k, release, onNext }: { tk: Tk; k: string; rel
         <>
           <p class="hint">{t('carryDoneHint')}</p>
           <div class="chips-pick small">
-            {DONE_MINUTES.map(m => <button type="button" onClick={() => void answer(() => finishTask(tk, m, addDays(k, -1)))}>{m === 60 ? '60+' : m}</button>)}
-            <button type="button" onClick={() => void answer(() => finishTask(tk, null, addDays(k, -1)))}>{t('didntTimeShort')}</button>
+            {DONE_MINUTES.map(m => <button type="button" onClick={() => void answer(() => finishTask(tk, m, its))}>{m === 60 ? '60+' : m}</button>)}
+            <button type="button" onClick={() => void answer(() => finishTask(tk, null, its))}>{t('didntTimeShort')}</button>
           </div>
           <div class="go quiet"><button class="btn ghost small" type="button" onClick={() => setMode('ask')}>{t('cancel')}</button></div>
         </>
@@ -148,11 +154,12 @@ export function MissedNow() {
   return x ? <MissedCard key={x.id} id={x.id} on={x.day} onNext={() => {}} /> : null;
 }
 
-/** Yesterday's open steps, decided one at a time in a sheet of their own (Today's card and the bell open it). */
+/** The open steps of yesterday (and those typed for a skipped day), decided one at a time in a sheet of their own (Today's card and the bell open it). */
 function CarriedSheet({ ids }: { ids: string[] }) {
+  const [title] = useState(carriedTitle);
   return (
     <div class="flow" data-testid="carried-sheet">
-      <h3>{t('ciCarriedTitle')}</h3>
+      <h3>{title}</h3>
       <CarriedFlow ids={ids} k={today.value} release onDone={closeSheet} />
     </div>
   );

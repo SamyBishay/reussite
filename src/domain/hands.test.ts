@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { settleHands, slotDay } from './hands';
-import { yesterdayOpen, type Data } from './lists';
+import type { Exchange } from '../data/schema';
+import { fromTheBox, settleHands, slotDay } from './hands';
+import { typedOpen, yesterdayOpen, type Data } from './lists';
 
 const today = '2026-12-14';
 const card = (slot: { day: string; at: string } | null, o: object = {}) => ({ status: 'open' as const, slot: slot ? { ...slot, dur: 30 } : null, ...o });
@@ -30,5 +31,34 @@ describe('slots and hands agree', () => {
     const tasks = new Map(Object.entries({ ahead: card({ day: '2026-12-15', at: '14:00' }), left: card({ day: '2026-12-13', at: '10:00' }) })) as unknown as Data['tasks'];
     const days = new Map([['2026-12-13', { plan: ['ahead', 'left'] }]]) as unknown as Data['days'];
     expect(yesterdayOpen({ tasks, days }, today, '2026-12-13')).toEqual(['left']);
+  });
+});
+
+describe('the cards Home’s box put in a hand', () => {
+  const K = '2026-11-14', task = (id: string) => ({ c: 'tasks' as const, id, created: true as const });
+  const hand = (now: string[], was: string[] = [], id = K) => ({ c: 'days' as const, id, fields: { plan: { was, now } } });
+  const ex = (undo: Exchange['undo'], o: Partial<Exchange> = {}) => ({ src: 'home' as const, changes: Object.keys(undo), undone: [], undo, ...o });
+  const of = (e: ReturnType<typeof ex>, card: Parameters<typeof fromTheBox>[3] = () => undefined) => [...(fromTheBox([e], K, K, card).get(K) ?? [])];
+  it('a card typed for the day, one moved to it, an appointment typed on it', () => {
+    expect(of(ex({ a: [task('t1'), hand(['t0', 't1'], ['t0'])] }))).toEqual(['t1']);
+    expect(of(ex({ a: [hand(['t2'])] }))).toEqual(['t2']);
+    expect(of(ex({ a: [task('t3'), task('t4')] }), id => ({ at: id === 't3' ? '14:00' : null, due: K }))).toEqual(['t3']);
+  });
+  it('not another day’s, one undone, one from outside Home, nor a hand of three an AI dealt from the deck', () => {
+    expect(of(ex({ a: [task('t1'), hand(['t1'], [], '2026-11-15')] }))).toEqual([]);
+    expect(of(ex({ a: [task('t1'), hand(['t1'])] }, { undone: ['a'] }))).toEqual([]);
+    expect(of(ex({ a: [task('t1'), hand(['t1'])] }, { src: 'inbox' }))).toEqual([]);
+    expect(of(ex({ a: [task('t1'), hand(['t1', 'x', 'y', 'z'])] }))).toEqual(['t1']);
+  });
+  it('a run of days in one pass, and a card typed for one of them that is still open there: not one answered since, nor one put there by hand', () => {
+    const e = ex({ a: [task('t1'), hand(['t1'], [], '2026-11-10')], b: [task('t2'), hand(['t2'], [], '2026-11-12')], c: [task('t3'), hand(['t3'], [], '2026-11-12')], d: [task('t4'), hand(['t4'], [], '2026-11-13')], e: [task('old'), hand(['old'], [], '2026-10-20')] });
+    const typed = fromTheBox([e], '2026-10-31', K, () => undefined);
+    expect([...typed]).toEqual([['2026-11-10', new Set(['t1'])], ['2026-11-12', new Set(['t2', 't3'])], ['2026-11-13', new Set(['t4'])]]);
+    const tasks = new Map(['t1', 't2', 't3', 't4', 'mine'].map(id => [id, { id, status: id === 't3' ? 'done' : 'open' }])) as unknown as Data['tasks'];
+    const days = new Map([['2026-11-10', ['t1', 'mine']], ['2026-11-12', ['t2', 't3']], ['2026-11-13', ['t4']]].map(([k, plan]) => [k, { plan }])) as unknown as Map<string, { plan: string[] }>;
+    const left = () => typedOpen({ tasks, days: new Map(days) as unknown as Data['days'] }, K, typed);
+    expect(left()).toEqual([{ id: 't1', day: '2026-11-10' }, { id: 't2', day: '2026-11-12' }]); // t4 is yesterday's, which `yesterdayOpen` asks about
+    days.set('2026-11-20', { plan: ['t1'] }); // Another day
+    expect(left()).toEqual([{ id: 't2', day: '2026-11-12' }]);
   });
 });

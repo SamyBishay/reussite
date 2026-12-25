@@ -11,7 +11,8 @@ import { minutesByTask, ratio as ratioOf } from '../domain/ratio';
 import { nudgesDue, waitingList } from '../domain/events';
 import { addDays } from '../domain/dates';
 import { fixedOnDay } from '../domain/agenda';
-import { fromTheBox, greeting, type LineInput } from '../domain/greeting';
+import { greeting, type LineInput } from '../domain/greeting';
+import { fromTheBox } from '../domain/hands';
 import { dayOrder, type DayOrder, type FixedItem } from '../domain/dayOrder';
 import { proposeDay, loadOf, type Proposal, type PropStep } from '../domain/propose';
 import { atOnDay, placeOfDay, wallOf } from '../domain/zone';
@@ -127,13 +128,18 @@ export const decisionsToCheck = (k = today.value) => L.decisionsToCheck(decision
 
 export const yesterdayOpen = (k = today.value) => L.yesterdayOpen({ days: days.value, tasks: tasks.value }, k, addDays(k, -1));
 
+/** What Home's box put in today's hand and in those of the two weeks before (the time a passed appointment is asked about too). */
+const typed = computed(() => fromTheBox(exchanges.value.values(), addDays(today.value, -14), today.value, T));
+/** The cards typed on Home for a day before yesterday and never answered (`typedOpen`, src/domain/lists.ts). */
+export const skippedOpen = (k = today.value): string[] => L.typedOpen({ days: days.value, tasks: tasks.value }, k, typed.value).map(x => x.id).filter(id => !T(id)?.at);
+
 /**
- * Yesterday's open steps to decide one at a time (Today / Another day / Drop it / Make it a decision): those still open and on no
- * later list. Never an appointment (`at`: a passed one is asked on its own day, Happened / Missed, `appointmentsToAsk`). A card whose
+ * The open steps to decide one at a time (Today / Another day / Drop it / Make it a decision): yesterday's, still open and on no
+ * later list, after those typed on Home for a day that was skipped. Never an appointment (`at`: a passed one is asked on its own day, Happened / Missed, `appointmentsToAsk`). A card whose
  * slot passed is carried like any other (DECISIONS 2026-12-14).
  */
 export const carriedOn = (k = today.value): string[] =>
-  yesterdayOpen(k).filter(id => { const x = T(id); return isOpen(x) && !x.at; });
+  [...skippedOpen(k), ...yesterdayOpen(k).filter(id => { const x = T(id); return isOpen(x) && !x.at; })];
 
 /** The clock the three rules read (src/domain/slots.ts): today, the reading where the person is, the day-start rule. */
 export const clockNow3 = (): Clock => ({ today: today.value, now: clockHHMM(), dayStart: settings.value.dayStart });
@@ -250,9 +256,9 @@ export const greetingNow = computed(() => {
   const k = today.value, o = dayOrderOf(k), first = o.order[0];
   // A fixed-time item whose time has passed is not a card played, nor one still to play: a day with only those has no list yet.
   const hand = dayCards(k).filter(id => !o.missed.includes(id) && !isWaiting(id) && showsInArea('today', T(id)!));
-  const boxed = fromTheBox(exchanges.value.values(), k, T);
+  const boxed = typed.value.get(k);
   return greeting({
-    closed: !!dayDoc(k)?.closed, planned: hand.length, dealt: !!dayDoc(k)?.checkin || hand.some(id => !boxed.has(id)), running: !!running(), hasFirst: !!first,
+    closed: !!dayDoc(k)?.closed, planned: hand.length, dealt: !!dayDoc(k)?.checkin || hand.some(id => !boxed?.has(id)), running: !!running(), hasFirst: !!first,
   });
 });
 

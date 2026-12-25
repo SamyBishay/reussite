@@ -10,7 +10,7 @@ import { areaName, placeName } from '../app/sheets';
 import { areasOnPage, HALF_DAY_AT, type Half, type HalfDay } from '../domain/areas';
 import { T, standingAt, rawPlan, dayDoc, candidates, isOpen, quad, blocked, inPlace, personal, planEst, lastDoneOf, cardsOn, minutesOn, timeOnDay, dayZone, dayOrderOf, carriedOn, appointmentsToAsk, type T as Tk } from '../app/model';
 import { dayPatch, cloneTemplate, addSession, newTaskDoc, startTask, planDaySlots } from '../app/actions';
-import { CarriedFlow, MissedFlow } from '../app/CarryUi';
+import { CarriedFlow, MissedFlow, carriedTitle } from '../app/CarryUi';
 import { openSheet, closeSheet } from '../app/sheet';
 import { Title, Meta, Est, Suit, quadName, suitName, timerLabel } from '../app/ui';
 import { flows } from '../app/sheets';
@@ -132,6 +132,7 @@ function Checkin() {
   const [started] = useState(() => Date.now());
   // Yesterday's open steps and timed items that passed, decided one at a time; fixed when the ritual opens, so the lists don't shift under the cards.
   const [carriedIds] = useState(() => carriedOn(k));
+  const [leftTitle] = useState(carriedTitle);
   // Passed appointments of any recent day (asked on their own day, never carried).
   const [missedIds] = useState(() => appointmentsToAsk());
   const [first] = useState<Screen>(carriedIds.length ? 'yesterday' : missedIds.length ? 'missed' : 'shape');
@@ -166,7 +167,7 @@ function Checkin() {
   if (screen === 'yesterday') return (
     <div class="flow" data-testid="ci-yesterday">
       <p class="eyebrow">{t('ciStep', { n: 1, of: STEPS })}</p>
-      <h3>{t('ciCarriedTitle')}</h3>
+      <h3>{leftTitle}</h3>
       <YesterdayLine y={y} />
       <p class="hint">{t('ciCarriedHint')}</p>
       <CarriedFlow ids={carriedIds} k={k} release={false} onDone={afterCarried} />

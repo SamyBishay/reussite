@@ -91,6 +91,27 @@ export const CORPUS: Case[] = [
     ['terminer le rapport', add({ t: 'Terminer le rapport' })],
   ]),
 
+  // Small words that say another thing than they seem to.
+  ...c('small', [
+    ['at Home Depot buy screws', add({ t: 'At Home Depot buy screws', where: 'pl-home' })],
+    ['pick up keys at Office tomorrow', add({ t: 'Pick up keys', due: '2026-11-15', where: 'pl-office' })],
+    ['ask the other shop Tom asked for', add({ t: 'Ask the other shop Tom asked for' })],
+    ['tomorrow ask the other shop Tom asked for', add({ t: 'Ask the other shop Tom asked for', due: '2026-11-15' })],
+    ["prendre Anna vendredi à 5h30 à l'aéroport", add({ t: "Prendre Anna à l'aéroport", due: '2026-11-20', at: '05:30' })],
+    ['the photos are pushed to wednesday', { move: 't-photos', due: '2026-11-18' }],
+    ['les photos sont décalées à mercredi', { move: 't-photos', due: '2026-11-18' }],
+    ['the swimming class is moved to wednesday', add({ t: 'The swimming class is moved', due: '2026-11-18' })],
+    ['waiting for you for dinner on friday at 8pm', add({ t: 'Waiting for you for dinner', due: '2026-11-20', at: '20:00' })],
+    ["when I'm in Lyon I need to buy the good mustard", add({ t: "When I'm in Lyon I need to buy the good mustard" })],
+    ["when I'm in Lyon I need to buy the mustard I like", add({ t: "When I'm in Lyon I need to buy the mustard I like" })],
+    ['quand je serai à Lyon je dois acheter de la moutarde', add({ t: 'Quand je serai à Lyon je dois acheter de la moutarde' })],
+    ['when do I need to pay the rent', { unknown: 'question' }],
+    ['quand dois-je payer le loyer', { unknown: 'question' }],
+    ['when is the bank open', { unknown: 'question' }],
+    ["I'm done with the photos", { done: 't-photos' }],
+    ["I'm done with Lyon", add({ t: "I'm done with Lyon" })],
+  ]),
+
   // What is said to the list, not about the thing: it goes. "Add to the slides" keeps its verb, "a card to the flower box" is a card.
   ...c('list', [
     ['add that I need to mow the lawn', add({ t: 'Mow the lawn' })],

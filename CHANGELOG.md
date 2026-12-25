@@ -14,6 +14,7 @@
 - Home's box reads more days and times: “on the 26th”, “le 24”, “friday november 27th”, “wednesday next week”, “thursday morning at 8”, “at 10 with Anna”, “4:45 to 6”, “4pm maybe”, “in an hour”, “tonight's concert”.
 - What you say to the list stays out of the card: “create a task to water the ferns”, “add that I need to…”, “new task: …”, “ajoute à ma liste : …”.
 - “Call the garage and ask for the price” is one card, and a dictated “Brunch at 11. Buy a mat. I need to answer Tom.” is three: Home's box cuts at full stops and at “and I need to”, and keeps together what belongs together.
+- Home's box understands “the photos are pushed to wednesday” and “I'm done with the photos” about a card you have, and “when I'm in Lyon I need to…” is a card, not a question.
 - A slot whose time has passed asks nothing: the card stays in today's hand, and in Start here, like any other.
 - A slot and the hand agree. Give a card a slot and it is in that day's hand; take it off that hand and the slot comes off.
 - With the connector, your AI chat app can read a change log: what was written lately, when, by which device and action, with no text of yours in it.

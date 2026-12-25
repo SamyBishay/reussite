@@ -46,8 +46,8 @@ The parser is pure and deterministic. It reads English and French at once, whate
 | Waited for | `waiting for X`, `waiting on X`, `wait for X`; a day gives the check date | `en attente de X`, `j'attends X`, `attendre X` | `task.create` with `kind: 'event'` (and `nudge`) |
 | A note | `note on X: …`, `X note: …`, `comment on X: …` | `note sur X : …`, `commentaire sur X : …` | `task.update` of `note`, the line after what it holds |
 | The timer | `start X`, `pause`, `stop the timer`, `X took 40 min`, `spent 25 minutes on X`, `25 min on X` | `démarrer X`, `lancer X`, `arrêter le chrono`, `X a pris 40 min`, `j'ai passé 1h30 sur X` | `act` |
-| Done, said | `I paid X`, `I've sent X`, `just finished X`, `X is done`, `done X and Y` | `j'ai payé X`, `X sont faits` | `task.done` (only when X names a card) |
-| Move, said | `X is for monday`, `X tomorrow instead`, `X rather friday` | `X est pour lundi`, `X plutôt vendredi` | `task.update` (only when X names a card) |
+| Done, said | `I paid X`, `I've sent X`, `just finished X`, `I'm done with X`, `X is done`, `done X and Y` | `j'ai payé X`, `X sont faits` | `task.done` (only when X names a card) |
+| Move, said | `X is for monday`, `X is pushed to monday`, `X tomorrow instead`, `X rather friday` | `X est pour lundi`, `X est décalé à lundi`, `X plutôt vendredi` | `task.update` (only when X names a card) |
 | Drop, said | `forget X`, `cancel X`, `remove X` | `laisser tomber X`, `annuler X`, `oublier X` | `task.drop` (only when X names a card; else a new card) |
 
 Rules that are easy to get wrong:
@@ -69,6 +69,7 @@ Rules that are easy to get wrong:
 - **The first move** (`starter`) is written from the title's verb (`suggestFirstMove`, `src/domain/firstMove.ts`, which also serves the first-card screen), through `ctx.firstMove`: the app passes a function that returns the sentence in the app's language ("pay" → "Open the bank app"). No known verb, no first move.
 - **The ticks** are read only at the two ends of the line: "urgent: …" or "important: …" before, ", important", "(urgent)", " - urgent", "asap", "!!" after. "An urgent letter" keeps its word.
 - **Waited for.** A line opening with "waiting for", "en attente de", "j'attends" makes a waited-for card (`kind: 'event'`) and never a thing to do; a day in the line is its check date (`nudge`). It is never given a suit or a first move.
+- **Small words.** "Waiting for you for dinner on friday" is an invitation, so an ordinary card with its day. "When I'm in Lyon I need to…" says when and is a card; "when do I need to…" is a question. A place you have, inside a longer name ("at Home Depot"), sets the place and keeps its words in the title. A small word at the end of the title ("for", "to") goes only when what followed it was cut: "the shop Tom asked for" keeps its own.
 - **A note** names an open card (a standing obligation too) by the same rules as done; the line after the colon goes on a new line after what the note holds. Applied at once.
 - **The timer.** "start X" starts a card only when X names one ("start the report"); with no such card, "start a blog" is a new card. "pause", "stop", "stop the timer", "arrêter le chrono" pause the one that runs. "X took 40 min", "spent 25 minutes on X", "25 min on X", "j'ai passé 1h30 sur X" log a session only when the length reads as nothing but a length and X names a card.
 - **Done, move and drop said as facts** ("I paid the rent", "rent is done", "les impôts sont faits", "the photos are for monday", "report tomorrow instead", "forget the photos", "cancel X") act only when the rest names a card; otherwise the line is read as a new card ("cancel the gym membership" with no such card is a thing to do). "done the report and the rent" ticks both when each names a card.

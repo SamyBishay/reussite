@@ -544,8 +544,8 @@ function takePlace(w: Work, places: Named[]): string | null {
     const name = words.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join("[^\\p{L}\\p{N}]+");
     const m = new RegExp(NOT_WORD + "(?:at|a|in|dans|chez|au|aux|@)\\s+(?:(?:the|le|la)\\s+|l')?" + name + END, 'u').exec(w.f);
     if (!m) continue;
-    // "at Hill House 602", "Tom is at Office": the room, or being there, is what the card says, so the words stay in the title; the place is set all the same.
-    if (!/^\s*\d/.test(w.f.slice(m.index + m[0].length)) && !BEING.test(w.f.slice(0, m.index))) w.put(m.index, m[0].length, HOLE);
+    // "at Hill House 602", "at Home Depot", "Tom is at Office": the room, a longer name, or being there, is what the card says, so the words stay in the title; the place is set all the same.
+    if (!/^[^\S\u205f]*[\d\p{Lu}]/u.test(w.s.slice(m.index + m[0].length)) && !BEING.test(w.f.slice(0, m.index))) w.put(m.index, m[0].length, HOLE);
     return p.id;
   }
   return null;
@@ -557,7 +557,7 @@ const IS_BEFORE = new RegExp("(?<=\\S)(?:\\s+(?:(?:that|which|qui)\\s+)?" + IS +
 const IS_AFTER = new RegExp('^\\s*' + HOLE + "[\\s,]*(?:" + IS + "|it's|that's|c'est)\\s+(?=\\S)", 'u');
 const takeIs = (w: Work): boolean => !!(w.take(IS_BEFORE) ?? w.take(IS_AFTER));
 
-const ARTICLE = /^(?:the|my|our|a|an|this|that|la|le|les|l'|un|une|mon|ma|mes|notre|ce|cette)(?![\p{L}\p{N}])/u;
+const ARTICLE = /^(?:l'|(?:the|my|our|a|an|this|that|la|le|les|un|une|mon|ma|mes|notre|ce|cette)(?![\p{L}\p{N}]))/u;
 const DANGLING = /(?:^|\s)(?:on|by|for|at|to|the|and|le|la|les|pour|a|et|de|du|before|avant|vers|until|every|chaque)$/u;
 
 /** What is left of the line, as a title: spaces and stray punctuation tidied, "at X" after a time read as ", X", first letter up. */
@@ -566,11 +566,13 @@ function tidy(w: Work, hasTime: boolean): string {
     const m = /(?<=\s)(at|a)\s+(?=\S)/u.exec(w.f);
     if (m && (m[1] === 'at' || w.s[m.index] === 'à' || w.s[m.index] === 'À') && !ARTICLE.test(w.f.slice(m.index + m[0].length)) && w.f.slice(0, m.index).trim() && !BEING.test(w.f.slice(0, m.index))) w.put(m.index, m[0].length, ', ');
   }
+  // A small word left at the end goes only when what followed it was cut: "the shop Tom asked for" keeps its own.
+  const open = new RegExp(HOLE + '[\\s,;:.\\-–—]*$', 'u').test(w.s);
   let s = w.s.replace(/[(\[]\s*[)\]]/g, ' ').replace(/\s+/g, ' ').replace(/\s+([,;:.])/g, '$1').replace(/([,;:])\s*(?:[,;:.]\s*)+/g, '$1 ').trim();
   for (;;) {
     const next = s.replace(/^[\s,;:.\-–—]+/, '').replace(/[\s,;:.\-–—]+$/, '').replace(/[\s,]+$/, '');
     const f = foldLine(next);
-    const d = DANGLING.exec(f);
+    const d = open ? DANGLING.exec(f) : null;
     const cut = d ? next.slice(0, d.index) : next;
     if (cut === s) break;
     s = cut;
@@ -665,6 +667,8 @@ export function timeHint(text: string, ctx: ParseContext) {
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
 const QUESTION = /^(?:what|what's|whats|who|whom|whose|when|why|how|which|qui|quoi|quand|pourquoi|comment|quel|quels|quelle|quelles|combien|est-ce)(?![\p{L}\p{N}])/u;
+/** "When I'm in Lyon I need to…" says when, and asks nothing. "When do I need to…" asks. */
+const WHEN_THEN = /^(?:when|quand)\s+(?!(?:do|does|did|is|are|was|were|am|will|would|should|can|could|must|have|has|est|sont|dois|doit|devons|faut|vais|va|peut|puis)(?!\p{L}))\S+\s+\S/u;
 const FACT_VERB = '(is|was|has|had|likes|lives|works|est|etait|a|aime|habite|travaille)';
 const STATEMENT = new RegExp("^\\p{Lu}[\\p{L}'-]*\\s+" + FACT_VERB + '\\s', 'u');
 const NOTED = new RegExp('^' + FACT_VERB + '(?= |$)', 'u');
@@ -676,6 +680,8 @@ function happens(text: string, verb: string, ctx: ParseContext): boolean {
   if (!/^(?:is|works|est|travaille)$/.test(verb) || NOT_THEN.test(w.f) || takeRecurrence(w)) return false;
   return !!takeTime(w) || !!takeSoon(w, ctx) || !!takeDate(w, ctx.today);
 }
+
+const saysWhen = (text: string, f: string): boolean => WHEN_THEN.test(f) && [...f.matchAll(/(?<=^\S+\s+\S+\s.*)\s(?=(?:i|we|je|on|nous|il)\s)/gu)].some(m => opensAnew(text.slice(m.index + 1)));
 
 const BULLET = /^\s*(?:[-*•·–—]\s+|\d{1,2}[.)]\s+|\[[ xX]?\]\s*)/u;
 /** The text without a list's bullet or number, an "R:" prefix, or what is said to the list ("add", "remind me to", "create a task to"). */
@@ -720,6 +726,7 @@ const DONE_SUF = new RegExp('^(.+?)\\s+(?:(?:is|are|est|sont)\\s+)?' + DONE_WORD
 const DID = [
   /^(?:i|i've|i have|we|we've|we have)\s+(?:just\s+|already\s+|finally\s+)?(?!need\s|feed\s|speed\s)(?:[a-z]+ed|paid|sent|done|made|bought|wrote|written|did|got|read|took|gave|went|built|sold|found|met)\s+(.+)$/u,
   /^just\s+(?:finished|did|done|completed)\s+(.+)$/u,
+  /^(?:i'm|i\s+am|we're|we\s+are)\s+(?:done|finished)\s+with\s+(.+)$/u,
   /^j'ai\s+(?:deja\s+|enfin\s+|bien\s+)?\p{L}+(?:e|i|u|it|is)\s+(.+)$/u,
 ];
 const DROP = /^(?:drop|abandon|scrap|supprime|supprimer|abandonne|abandonner)\s+(.+)$/u;
@@ -730,6 +737,7 @@ const ARROW = /^(.+?)\s*(?:→|->|=>)\s*(.+)$/u;
 const MOVE_TO = /\s(?:to|until|till|a|au|pour|jusqu'a|jusqu'au|vers)\s/gu;
 // A move said as a fact: "the photos are for monday", "report tomorrow instead", "les impôts plutôt vendredi". Only when the rest names a card.
 const MOVE_FOR = /^(.+?)\s+(?:is|are|est|sont)\s+(?:for|pour)\s+(.+)$/u;
+const MOVED = /^(.+?)\s+(?:is|are|was|were|(?:has|have)\s+been|got|est|sont|a\s+ete|ont\s+ete)\s+(?:pushed|moved|postponed|rescheduled|delayed|put|(?:repouss|decal|report|deplac)ee?s?)\s+(?:back\s+)?(?:to|until|till|a|au|pour|jusqu'a|jusqu'au)\s+(.+)$/u;
 const MOVE_INSTEAD = /^(.+)\s+(?:instead|plutot|finalement)$/u;
 const MOVE_RATHER = /^(.+?)\s+(?:plutot|finalement|rather)\s+(.+)$/u;
 // A line for a card's note: "note on the rent: …", "rent note: …", "note sur le loyer : …".
@@ -889,7 +897,7 @@ function command(text: string, f: string, ctx: ParseContext): HomeParse | 'no' {
     }
   } else if ((m = ARROW.exec(f)) && whenOnly(sub(m, 2), ctx)) return moveTo(sub(m, 1), sub(m, 2));
   // Said as a fact, and only about a card that exists.
-  if ((m = MOVE_FOR.exec(f)) || (m = MOVE_RATHER.exec(f))) { const r = moveTo(sub(m, 1), last(m, 2), true); if (r !== 'no') return r; }
+  if ((m = MOVED.exec(f)) || (m = MOVE_FOR.exec(f)) || (m = MOVE_RATHER.exec(f))) { const r = moveTo(sub(m, 1), last(m, 2), true); if (r !== 'no') return r; }
   if ((m = MOVE_INSTEAD.exec(f))) {
     // "report tomorrow instead": the day is the longest end of the rest that reads as one.
     const ws = sub(m, 1).split(/\s+/);
@@ -917,7 +925,7 @@ function takeFlags(text: string): { text: string; urgent: boolean; important: bo
 }
 
 // Something waited for, not a thing to do: "waiting for the bank to call back", "en attente de la réponse", "j'attends le devis".
-const WAITING = /^(?:waiting\s+(?:for|on)|wait\s+for|en\s+attente\s+(?:de\s+|d'|du\s+|des\s+)|j'attends|attendre)\s*(?=\S)/u;
+const WAITING = /^(?:waiting\s+(?:for|on)(?!\s+you(?!\s+to)(?!\p{L}))|wait\s+for|en\s+attente\s+(?:de\s+|d'|du\s+|des\s+)|j'attends|attendre)\s*(?=\S)/u;
 
 /** A title longer than this many words is not a card at all (a pasted paragraph): it opens the sheet, as it is. */
 const MAX_WORDS = 30;
@@ -929,7 +937,7 @@ function parseOne(input: string, ctx: ParseContext): HomeParse {
   const unknown = (reason: Unknown, prefill: Partial<Task> = draft(text)): HomeParse => ({ kind: 'unknown', reason, prefill });
   if (!/[\p{L}\p{N}]/u.test(text)) return unknown('empty', {});
   const noted = /^comment\s+(?:on|for|about|sur|pour)\s.+:/u.test(f); // "comment on the photos: …" is a note, not the French for "how"
-  if (text.endsWith('?') || (QUESTION.test(f) && !noted)) return unknown('question');
+  if (text.endsWith('?') || (QUESTION.test(f) && !noted && !saysWhen(text, f))) return unknown('question');
   const cmd = command(text, f, ctx);
   if (cmd !== 'no') return cmd;
   const names = (ctx.notes ?? []).map(norm).filter(n => n.length > 1);
